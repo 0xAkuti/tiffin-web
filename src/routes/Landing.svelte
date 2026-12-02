@@ -4,12 +4,21 @@
   import Icon from "../lib/ui/Icon.svelte";
   import Board from "../lib/ui/Board.svelte";
   import CopyField from "../lib/ui/CopyField.svelte";
+  import { isLinux, UDEV_COMMAND } from "../lib/platform";
 
-  const linux = /Linux/.test(navigator.userAgent) && !/Android/.test(navigator.userAgent);
-  const UDEV =
-    'SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1d50", ATTRS{idProduct}=="6197", TAG+="uaccess"';
-  const UDEV_CMD = `echo '${UDEV}' | sudo tee /etc/udev/rules.d/70-dabao.rules && sudo udevadm control --reload && sudo udevadm trigger`;
+  const linux = isLinux();
 </script>
+
+{#snippet udev()}
+  <div class="stack tight">
+    <p>
+      <strong>Linux lets the browser use the Dabao only with a permission rule.</strong>
+      Run this once, then unplug the Dabao and plug it back in:
+    </p>
+    <CopyField value={UDEV_COMMAND} label="Command" wrap />
+    <p class="faint small">It’s the rule <code>tiffin doctor --udev-rule</code> writes, if you use the Tiffin CLI.</p>
+  </div>
+{/snippet}
 
 <section class="hero">
   <div class="intro">
@@ -38,12 +47,31 @@
         <a class="btn ghost big" href={href("get")}>Browse apps</a>
       </div>
       {#if RELAY}
-        <button class="linklike small" onclick={() => session.connectRelay()}>Development: use the dev server’s relay</button>
+        <button class="linklike small dev" onclick={() => session.connectRelay()}>Development: use the dev server’s relay</button>
       {/if}
       <p class="faint small">Plug the Dabao in with USB and let it start, then pick it in the list your browser shows.</p>
     {/if}
 
-    {#if session.error}
+    {#if session.problem === "open"}
+      <div class="help card pad stack" role="alert">
+        <div class="notice danger"><Icon name="alert" /><span>{session.error}</span></div>
+        {#if linux}
+          {@render udev()}
+          <p class="muted small">Already set up? Then another program or tab is using the Dabao: close it and connect again.</p>
+        {:else}
+          <p>Another program or tab is probably using the Dabao (the Tiffin CLI, or this page in another tab). Close it and connect again.</p>
+        {/if}
+      </div>
+    {:else if session.problem === "notpicked"}
+      <div class="help card pad stack">
+        <h3>Didn’t see your Dabao in the list?</h3>
+        <ul class="tips">
+          <li>Check it’s plugged in with a data cable, and give it a few seconds to start.</li>
+          <li>It shows up only while it runs Tiffin, not while it waits in its bootloader.</li>
+        </ul>
+        {#if linux}{@render udev()}{/if}
+      </div>
+    {:else if session.error}
       <div class="notice danger" role="alert"><Icon name="alert" /><span>{session.error}</span></div>
     {/if}
   </div>
@@ -73,16 +101,6 @@
   </article>
 </section>
 
-{#if linux && session.status !== "unsupported"}
-  <details class="card pad linux">
-    <summary><strong>On Linux?</strong> <span class="muted">Let your browser use the Dabao (once).</span></summary>
-    <p class="muted small">
-      Linux lets only root open USB devices unless a rule says otherwise. This rule lets the person logged in use
-      a Dabao running Tiffin, then replug it:
-    </p>
-    <CopyField value={UDEV_CMD} label="Command" />
-  </details>
-{/if}
 
 <style>
   .hero {
@@ -100,6 +118,7 @@
     }
   }
   .intro {
+    min-width: 0;
     display: flex;
     flex-direction: column;
     gap: 18px;
@@ -154,13 +173,18 @@
     background: var(--brand-soft);
     color: var(--brand);
   }
-  .linux summary {
-    cursor: pointer;
+  .help {
+    box-shadow: none;
   }
-  .linux[open] summary {
-    margin-bottom: 12px;
+  .dev {
+    align-self: flex-start;
   }
-  .linux p {
-    margin-bottom: 12px;
+  .tight {
+    gap: 8px;
+  }
+  .tips {
+    margin: 0;
+    padding-left: 20px;
+    color: var(--ink-2);
   }
 </style>

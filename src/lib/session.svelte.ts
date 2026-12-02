@@ -16,6 +16,8 @@ class Session {
   snapshot = $state<Snapshot | null>(null);
   loading = $state(false);
   error = $state<string | null>(null);
+  /** why the last Connect didn't work: the Dabao couldn't be opened, or none was picked */
+  problem = $state<"open" | "notpicked" | null>(null);
   touch = $state<TouchPrompt | null>(null);
   label = $state("");
 
@@ -57,6 +59,7 @@ class Session {
   /** Asks the browser for a Dabao (its device picker). */
   async connect(): Promise<void> {
     this.error = null;
+    this.problem = null;
     let d: HIDDevice | null;
     try {
       d = await chooseDevice();
@@ -65,6 +68,7 @@ class Session {
       return;
     }
     if (d) await this.open(d, false);
+    else this.problem = "notpicked";
   }
 
   /** Development: the dev server's relay to a fake or remote Dabao. */
@@ -88,11 +92,15 @@ class Session {
       this.label = link.label;
       this.status = "connected";
       this.error = null;
+      this.problem = null;
       for (const w of this.waiters.splice(0)) w(true);
       await this.refresh();
     } catch (e) {
       this.status = was === "lost" ? "lost" : "idle";
-      if (!quiet) this.error = (e as Error).message;
+      if (!quiet) {
+        this.error = (e as Error).message;
+        this.problem = "open";
+      }
     }
   }
 

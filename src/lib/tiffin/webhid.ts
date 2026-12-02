@@ -65,9 +65,7 @@ export class HidLink implements Link {
       try {
         await device.open();
       } catch (e) {
-        throw new DeviceGone(
-          `The browser couldn't open the Dabao (${(e as Error).message}). Another program or tab may be using it.`,
-        );
+        throw new DeviceGone(`The browser couldn't open the Dabao (${(e as Error).message})`);
       }
     }
     return new HidLink(device);
