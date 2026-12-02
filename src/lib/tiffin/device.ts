@@ -1,0 +1,471 @@
+// SPDX-License-Identifier: Apache-2.0
+// What the Dabao's router, app manager and app store answer (tiffin tools/tiffinlib.py; docs
+// usb-router.md, hot-install.md, app-store.md, recovery.md). Every call here is one or a few
+// frames to the router ("-").
+
+import { gcmsiv } from "@noble/ciphers/aes.js";
+import { x25519 } from "@noble/curves/ed25519.js";
+import { hkdf } from "@noble/hashes/hkdf.js";
+import { sha256, sha512 } from "@noble/hashes/sha2.js";
+import { bytes, fromAscii, fromHex, getU16, getU32, hex, u16, u32, utf8, type Bytes } from "./bytes";
+import { ROUTER } from "./frames";
+import { TIMEOUT, TOUCH_TIMEOUT, type Transport } from "./transport";
+
+export class DeviceError extends Error {}
+
+// --- the router's app table ---
+
+export interface DeviceApp {
+  pid: number;
+  status: string;
+  appId: string | null;
+  version: number;
+  permissions: number;
+  /** hex prefix (16 digits) of the app's identity */
+  identity: string;
+  devKey: string;
+  /** loaded by the app manager (installed or until restart), not built into the firmware */
+  runtime: boolean;
+  ram: number | null;
+  ramLimit: number | null;
+  ramPeak: number | null;
+  /** seconds left in its touch window, or null if none is open */
+  touchLeft: number | null;
+}
+
+export interface StoppedApp {
+  appId: string;
+  version: number;
+  why: string;
+  ram: number;
+  code: number;
+  identity: string;
+  restartIn: number | null;
+}
+
+export interface AppTable {
+  apps: DeviceApp[];
+  stopped: StoppedApp[];
+  /** RAM a new app could be given now (bytes), if the device says */
+  room: number | null;
+}
+
+export async function deviceApps(t: Transport): Promise<AppTable> {
+  const text = fromAscii(await t.request(ROUTER, utf8("apps")));
+  const out: AppTable = { apps: [], stopped: [], room: null };
+  for (const line of text.split(/\r?\n/)) {
+    const f = line.split(" ");
+    if (f[0] === "-" && f[1] === "room" && f.length === 3) {
+      out.room = Number(f[2]);
+      continue;
+    }
+    if (f[0] === "-" && f[1] === "stopped" && f.length === 9) {
+      out.stopped.push({
+        appId: f[2],
+        version: Number(f[3]),
+        why: f[4],
+        ram: Number(f[5]),
+        code: Number(f[6]),
+        identity: f[7],
+        restartIn: f[8].startsWith("restart:") ? Number(f[8].slice(8)) : null,
+      });
+      continue;
+    }
+    // optional `name:value` fields after the 7 or 8 fixed ones
+    const extra: Record<string, string> = {};
+    while (f.length > 7 && f[f.length - 1].includes(":")) {
+      const kv = f.pop()!;
+      const i = kv.indexOf(":");
+      extra[kv.slice(0, i)] = kv.slice(i + 1);
+    }
+    if (f.length !== 7 && f.length !== 8) continue;
+    const a: DeviceApp = {
+      pid: Number(f[0]),
+      status: f[1],
+      appId: f[2] === "-" ? null : f[2],
+      version: Number(f[3]),
+      permissions: parseInt(f[4], 16),
+      identity: f[5],
+      devKey: f[6],
+      runtime: f.length === 8 && f[7] === "runtime",
+      ram: null,
+      ramLimit: null,
+      ramPeak: null,
+      touchLeft: /^\d+$/.test(extra.touch ?? "") ? Number(extra.touch) : null,
+    };
+    if ("ram" in extra) {
+      const r = extra.ram.split(":");
+      a.ram = Number(r[0]);
+      a.ramLimit = r[1] === "-" ? null : Number(r[1]);
+      a.ramPeak = r.length > 2 && Number(r[2]) ? Number(r[2]) : null;
+    }
+    out.apps.push(a);
+  }
+  return out;
+}
+
+// --- app manager (docs/hot-install.md) ---
+
+const MGR_BEGIN = 0x10,
+  MGR_CHUNK = 0x11,
+  MGR_COMMIT = 0x12,
+  MGR_UNLOAD = 0x13,
+  MGR_LOCK = 0x27;
+const MGR_STATUS: Record<number, string> = {
+  1: "The Dabao couldn't read the request",
+  2: "The app is too large for the Dabao",
+  3: "The app is damaged (its code doesn't match)",
+  4: "The Dabao refused the app (its signature, or it is already running)",
+  5: "Not enough memory on the Dabao: stop an app first",
+  6: "That app can't be stopped",
+  8: "Nobody touched the Dabao",
+  9: "The Dabao is already waiting for a touch",
+  10: "Refused on the Dabao",
+};
+export const CHUNK = 2043; // frame payload 2048 minus op and offset
+
+function mgrReply(r: Uint8Array): Bytes {
+  if (!r.length || r[0] !== 0) throw new DeviceError(MGR_STATUS[r.length ? r[0] : -1] ?? "No answer from the Dabao");
+  return r.slice(1);
+}
+
+export async function unloadApp(t: Transport, pid: number): Promise<void> {
+  mgrReply(await t.request(ROUTER, Uint8Array.of(MGR_UNLOAD, pid)));
+}
+
+/** Closes every touch window (docs/touch.md); returns how many were open. */
+export async function lock(t: Transport): Promise<number> {
+  return mgrReply(await t.request(ROUTER, Uint8Array.of(MGR_LOCK)))[0];
+}
+
+// --- app store (docs/app-store.md) ---
+
+const MGR_CHALLENGE = 0x15,
+  MGR_FORGET = 0x16,
+  MGR_STORE_LIST = 0x17,
+  MGR_PAIR = 0x18,
+  MGR_OWNER = 0x19,
+  MGR_UNPAIR = 0x25,
+  MGR_STORE_READ = 0x26,
+  MGR_PERSIST_STREAM = 0x28;
+const STORE_STATUS: Record<number, string> = {
+  1: "This browser isn't paired with the Dabao",
+  2: "No computer is paired with the Dabao yet",
+  3: "Already paired",
+  4: "The Dabao refused the app (its signature doesn't check out)",
+  5: "A newer version is installed",
+  6: "No room on the Dabao for this app: remove one first",
+  7: "The Dabao couldn't read the request",
+  8: "Out of order; try again",
+  9: "The upload was damaged; try again",
+  10: "The Dabao's storage failed",
+  11: "Not installed",
+  12: "The Dabao is already set up",
+  13: "The words didn't match; nothing was changed",
+  14: "The Dabao isn't set up yet",
+  15: "This backup belongs to another Dabao, or is damaged",
+};
+export const OWNER_PERSIST = 1,
+  OWNER_REMOVE = 2,
+  OWNER_SETUP = 3,
+  OWNER_RESET = 4,
+  OWNER_BACKUP = 5,
+  OWNER_RESTORE = 6,
+  OWNER_UNPAIR = 7;
+export const MAX_HOST_PART = 8192;
+const STORE_READ_MAX = 1024;
+
+/** Signs an owner message with this browser's key (paired with the Dabao). */
+export type Signer = (message: Bytes) => Promise<Bytes>;
+
+export function ownerMessage(op: number, challenge: Uint8Array, digest: Uint8Array): Bytes {
+  return bytes(utf8("tiffin.owner.v1\0"), [op], challenge, digest);
+}
+
+/** The payload of an app store (or setup) reply, or a DeviceError saying what went wrong. */
+export function storeReply(r: Uint8Array): Bytes {
+  if (r[0] === 7 && r.length === 5) {
+    const code = getU32(r, 1);
+    throw new DeviceError(STORE_STATUS[code] ?? `The Dabao said no (store error ${code})`);
+  }
+  return mgrReply(r);
+}
+
+const store = async (t: Transport, payload: Uint8Array, timeout = TIMEOUT) =>
+  storeReply(await t.request(ROUTER, payload, timeout));
+
+const challenge = async (t: Transport) => (await store(t, Uint8Array.of(MGR_CHALLENGE))).slice(0, 32);
+
+/** The paired computers' public keys. */
+export async function owners(t: Transport): Promise<Bytes[]> {
+  const r = await store(t, Uint8Array.of(MGR_OWNER));
+  return Array.from({ length: r[0] }, (_, i) => r.slice(4 + 32 * i, 36 + 32 * i));
+}
+
+/** Pairs a computer; the device waits for a 2-second hold of PB1. */
+export async function pair(t: Transport, pubkey: Uint8Array): Promise<void> {
+  await store(t, bytes([MGR_PAIR], pubkey), TOUCH_TIMEOUT);
+}
+
+export async function unpair(t: Transport, pubkey: Uint8Array, sign: Signer): Promise<void> {
+  const c = await challenge(t);
+  const sig = await sign(ownerMessage(OWNER_UNPAIR, c, sha512(pubkey)));
+  await store(t, bytes([MGR_UNPAIR], pubkey, sig));
+}
+
+function chunks(data: Uint8Array): [string, Uint8Array][] {
+  const out: [string, Uint8Array][] = [];
+  for (let off = 0; off < data.length; off += CHUNK)
+    out.push([ROUTER, bytes([MGR_CHUNK], u32(off), data.subarray(off, off + CHUNK))]);
+  return out;
+}
+
+export type Progress = (done: number, total: number) => void;
+
+async function sendChunks(t: Transport, data: Uint8Array, check: (r: Uint8Array) => void, progress?: Progress) {
+  const all = chunks(data);
+  // a few chunks per call, so progress moves and a cancelled page stops soon
+  for (let i = 0; i < all.length; i += 8) {
+    for (const r of await t.requestMany(all.slice(i, i + 8))) check(r);
+    progress?.(Math.min((i + 8) * CHUNK, data.length), data.length);
+  }
+}
+
+/** Uploads an image to load into RAM until the next restart (`startUploaded`). */
+export async function upload(t: Transport, image: Uint8Array, progress?: Progress): Promise<void> {
+  mgrReply(await t.request(ROUTER, bytes([MGR_BEGIN], u32(image.length), u32(image.length))));
+  await sendChunks(t, image, mgrReply, progress);
+}
+
+/** Uploads an app straight into the Dabao's store, signed by this browser's owner key. */
+export async function uploadKept(
+  t: Transport,
+  image: Uint8Array,
+  manifest: Uint8Array,
+  sign: Signer,
+  host: Uint8Array,
+  progress?: Progress,
+): Promise<void> {
+  const data = bytes(image, host);
+  const c = await challenge(t);
+  const digest = sha512(bytes(manifest, data));
+  const sig = await sign(ownerMessage(OWNER_PERSIST, c, digest));
+  storeReply(
+    await t.request(ROUTER, bytes([MGR_PERSIST_STREAM], sig, digest, manifest, u32(data.length), u32(image.length))),
+  );
+  await sendChunks(t, data, storeReply, progress);
+}
+
+/** Starts the uploaded app: (pid, identity). */
+export async function startUploaded(t: Transport, manifest: Uint8Array): Promise<{ pid: number; identity: Bytes }> {
+  const r = mgrReply(await t.request(ROUTER, bytes([MGR_COMMIT], manifest)));
+  return { pid: r[0], identity: r.slice(1, 33) };
+}
+
+export async function forgetApp(t: Transport, identity: Uint8Array, sign: Signer): Promise<void> {
+  const c = await challenge(t);
+  const sig = await sign(ownerMessage(OWNER_REMOVE, c, sha512(identity)));
+  await store(t, bytes([MGR_FORGET], identity, sig));
+}
+
+export interface StoredApp {
+  slot: number;
+  appId: string;
+  version: number;
+  identity: Bytes;
+  devPubkey: Bytes;
+  devKey: string;
+  bytes: number;
+  hostBytes: number;
+}
+
+export async function storedApps(t: Transport): Promise<StoredApp[]> {
+  const out: StoredApp[] = [];
+  let first = 0;
+  for (;;) {
+    // a reply that didn't fit in one frame ends with "+": ask again after the last slot
+    const lines = fromAscii(await store(t, Uint8Array.of(MGR_STORE_LIST, first)))
+      .split(/\r?\n/)
+      .filter((l) => l !== "");
+    for (const line of lines) {
+      const f = line.split(" ");
+      if (f.length !== 7) continue;
+      out.push({
+        slot: Number(f[0]),
+        appId: f[1],
+        version: Number(f[2]),
+        identity: fromHex(f[3]),
+        devPubkey: fromHex(f[4]),
+        devKey: f[4].slice(0, 16),
+        bytes: Number(f[5]),
+        hostBytes: Number(f[6]),
+      });
+    }
+    const last = out[out.length - 1];
+    if (!lines.length || lines[lines.length - 1] !== "+" || !last || last.slot + 1 <= first) return out;
+    first = last.slot + 1;
+  }
+}
+
+/** The host part (host.sig || host.json) the device keeps with a stored app; empty if none. */
+export async function storedHostPart(t: Transport, entry: StoredApp): Promise<Bytes> {
+  const off = entry.bytes;
+  const end = entry.bytes + Math.min(entry.hostBytes, MAX_HOST_PART);
+  const reqs: [string, Uint8Array][] = [];
+  for (let o = off; o < end; o += STORE_READ_MAX) reqs.push([ROUTER, bytes([MGR_STORE_READ, entry.slot], u32(o))]);
+  if (!reqs.length) return new Uint8Array(0);
+  const parts = (await t.requestMany(reqs)).map((r) => {
+    if (!r.length || r[0] !== 0) throw new DeviceError("Couldn't read the app's details from the Dabao");
+    return r.subarray(1);
+  });
+  return bytes(...parts).slice(0, end - off);
+}
+
+// --- device setup: the master secret and recovery words (docs/recovery.md) ---
+
+const MGR_SETUP_STATUS = 0x1a,
+  MGR_SETUP_START = 0x1b,
+  MGR_SETUP = 0x1c,
+  MGR_SETUP_CONFIRM = 0x1d,
+  MGR_RESET = 0x1e;
+export const SETUP_GENERATE = 1,
+  SETUP_IMPORT = 2;
+
+/** How the device's keys were made: 0 not set up, 2 or 3 a recovery phrase. */
+export async function setupStatus(t: Transport): Promise<number> {
+  return (await store(t, Uint8Array.of(MGR_SETUP_STATUS)))[0];
+}
+
+/** One setup, reset, backup or restore: the device's challenge and one-time key, and ours. */
+export class SetupSession {
+  private sk: Bytes;
+  readonly hostKey: Bytes;
+  private key: Bytes | null = null;
+
+  private constructor(
+    private t: Transport,
+    readonly challenge: Bytes,
+    readonly deviceKey: Bytes,
+  ) {
+    this.sk = x25519.utils.randomSecretKey();
+    this.hostKey = x25519.getPublicKey(this.sk);
+  }
+
+  static async start(t: Transport): Promise<SetupSession> {
+    const r = await store(t, Uint8Array.of(MGR_SETUP_START));
+    return new SetupSession(t, r.slice(0, 32), r.slice(32, 64));
+  }
+
+  private sessionKey(): Bytes {
+    if (!this.key) {
+      const shared = x25519.getSharedSecret(this.sk, this.deviceKey);
+      this.key = hkdf(sha256, shared, utf8("tiffin.setup.v1"), bytes(this.deviceKey, this.hostKey), 32);
+    }
+    return this.key;
+  }
+
+  /** Signs and sends the setup (the device asks for a touch). Generate returns the device's
+   * entropy (not kept until `confirm`); import returns null. */
+  async setup(mode: number, sign: Signer, entropy: Uint8Array | null = null, length = 32): Promise<Bytes | null> {
+    let sealed: Uint8Array = new Uint8Array(0);
+    if (mode === SETUP_IMPORT) {
+      if (!entropy) throw new Error("import needs the phrase's entropy");
+      length = entropy.length;
+      sealed = gcmsiv(this.sessionKey(), new Uint8Array(12)).encrypt(entropy);
+    }
+    const signed = bytes([mode, length], this.hostKey, this.deviceKey, sealed);
+    const sig = await sign(ownerMessage(OWNER_SETUP, this.challenge, sha512(signed)));
+    const padded = new Uint8Array(48);
+    padded.set(sealed);
+    const r = await setupCall(this.t, bytes([MGR_SETUP, mode, length], this.hostKey, padded, sig), TOUCH_TIMEOUT);
+    if (mode !== SETUP_GENERATE) return null;
+    const n = r[0];
+    if (n !== length || r.length < 1 + n + 16) throw new DeviceError("The Dabao's answer to setup is malformed");
+    const nonce = new Uint8Array(12);
+    nonce[0] = 1;
+    return gcmsiv(this.sessionKey(), nonce).decrypt(r.slice(1, 1 + n + 16));
+  }
+
+  /** Keeps the generated master on the device: proves we opened its phrase. */
+  async confirm(entropy: Uint8Array): Promise<void> {
+    const proof = hkdf(sha256, entropy, this.sessionKey(), utf8("tiffin.setup.confirm"), 32);
+    await setupCall(this.t, bytes([MGR_SETUP_CONFIRM], proof));
+  }
+
+  /** Erases the master and all app data (the device asks for a hold). */
+  async reset(sign: Signer): Promise<void> {
+    const sig = await sign(ownerMessage(OWNER_RESET, this.challenge, sha512(utf8("tiffin.reset.v1"))));
+    await setupCall(this.t, bytes([MGR_RESET], sig), TOUCH_TIMEOUT);
+  }
+}
+
+async function setupCall(t: Transport, payload: Uint8Array, timeout = TIMEOUT): Promise<Bytes> {
+  return storeReply(await t.request(ROUTER, payload, timeout));
+}
+
+// --- app data backup (docs/recovery.md) ---
+
+const MGR_BACKUP_BEGIN = 0x20,
+  MGR_BACKUP_READ = 0x21,
+  MGR_RESTORE_BEGIN = 0x22,
+  MGR_RESTORE_WRITE = 0x23,
+  MGR_RESTORE_COMMIT = 0x24;
+const BACKUP_HEADER = 28,
+  BACKUP_CHUNK = 1024 + 16;
+
+/** The chunk count of a backup file, or an error. */
+export function backupParse(data: Uint8Array): number {
+  if (data.length < BACKUP_HEADER || fromAscii(data.subarray(0, 4)) !== "TFNB")
+    throw new DeviceError("This isn't a Tiffin backup file");
+  const version = getU16(data, 4);
+  const count = getU16(data, 6);
+  const chunk = getU16(data, 8);
+  if (version !== 1 || chunk + 16 !== BACKUP_CHUNK || data.length !== BACKUP_HEADER + count * BACKUP_CHUNK)
+    throw new DeviceError("A Tiffin backup of another version, or cut short");
+  return count;
+}
+
+/** The device's app data, sealed for this device: the backup file's bytes. */
+export async function backupDevice(t: Transport, sign: Signer, progress?: Progress): Promise<Bytes> {
+  const s = await SetupSession.start(t);
+  const sig = await sign(ownerMessage(OWNER_BACKUP, s.challenge, sha512(utf8("tiffin.backup.v1"))));
+  const header = (await setupCall(t, bytes([MGR_BACKUP_BEGIN], sig))).slice(0, BACKUP_HEADER);
+  const count = getU16(header, 6);
+  const out: Uint8Array[] = [header];
+  for (let i = 0; i < count; i += 8) {
+    const reqs: [string, Uint8Array][] = [];
+    for (let j = i; j < Math.min(count, i + 8); j++) reqs.push([ROUTER, bytes([MGR_BACKUP_READ], u16(j))]);
+    for (const r of await t.requestMany(reqs)) {
+      if (r[0] !== 0 || r.length !== 1 + BACKUP_CHUNK)
+        throw new DeviceError(MGR_STATUS[r.length ? r[0] : -1] ?? "The Dabao gave a bad answer");
+      out.push(r.subarray(1));
+    }
+    progress?.(Math.min(i + 8, count), count);
+  }
+  const data = bytes(...out);
+  backupParse(data);
+  return data;
+}
+
+/** Replaces the device's app data with a backup's (the device asks for a hold). */
+export async function restoreDevice(t: Transport, data: Uint8Array, sign: Signer, beforeTouch?: () => void) {
+  const count = backupParse(data);
+  await setupCall(t, bytes([MGR_RESTORE_BEGIN], data.subarray(0, BACKUP_HEADER)));
+  const reqs: [string, Uint8Array][] = [];
+  for (let i = 0; i < count; i++)
+    reqs.push([
+      ROUTER,
+      bytes(
+        [MGR_RESTORE_WRITE],
+        u16(i),
+        data.subarray(BACKUP_HEADER + i * BACKUP_CHUNK, BACKUP_HEADER + (i + 1) * BACKUP_CHUNK),
+      ),
+    ]);
+  for (const r of await t.requestMany(reqs)) storeReply(r);
+  const s = await SetupSession.start(t);
+  const sig = await sign(ownerMessage(OWNER_RESTORE, s.challenge, sha512(data)));
+  beforeTouch?.();
+  await setupCall(t, bytes([MGR_RESTORE_COMMIT], sig), TOUCH_TIMEOUT);
+}
+
+export { hex };

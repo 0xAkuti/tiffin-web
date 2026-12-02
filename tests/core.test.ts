@@ -1,0 +1,131 @@
+// SPDX-License-Identifier: Apache-2.0
+// The core against the tiffin CLI's fake Dabao: the same device model the CLI's tests use.
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { beforeEach, describe, expect, it } from "vitest";
+import { Encrypter, Decrypter } from "age-encryption";
+import { hex } from "../src/lib/tiffin/bytes";
+import { Tiffin, type TouchPrompt } from "../src/lib/tiffin/core";
+import { Package } from "../src/lib/tiffin/package";
+import { resetPrefs } from "../src/lib/tiffin/prefs";
+import { AgeApp } from "../src/lib/tiffin/age";
+import { APPS, fakeAge, fakeDabao, memoryKeys } from "./fake";
+
+const pkg = (name: string) => new Package(readFileSync(join(APPS, name)), name);
+
+describe("the core against the fake Dabao", () => {
+  let tf: Tiffin;
+  let keys: ReturnType<typeof memoryKeys>;
+  let touches: (TouchPrompt | null)[];
+
+  beforeEach(() => {
+    resetPrefs();
+    const { t } = fakeDabao();
+    keys = memoryKeys();
+    tf = new Tiffin(() => t, async () => false, keys);
+    touches = [];
+    tf.onTouch = (p) => touches.push(p);
+  });
+
+  it("sees a fresh Dabao: firmware only, not set up, nobody paired", async () => {
+    const s = await tf.snapshot();
+    expect(s.apps).toEqual([]);
+    expect(s.firmware.map((a) => a.appId)).toEqual(["io.github.0xakuti.tiffin.dabao-console"]);
+    expect(s.origin).toBe(0);
+    expect(s.paired).toBe(false);
+  });
+
+  it("pairs with a hold, installs, learns the app back from the Dabao, runs its commands, removes it", async () => {
+    await tf.pair();
+    expect(touches).toEqual([{ what: "Pair this browser", hold: true }, null]);
+    const p = pkg("tiffin-hello-2.1.1.tfn");
+    const plan = await tf.plan(p, p.developerHex());
+    expect(plan).toMatchObject({ what: "Install", blocked: null, warnings: [] });
+    let progressed = 0;
+    await tf.install(p, { keep: true, source: "hello", progress: (d) => (progressed = d) });
+    expect(progressed).toBe(p.image.length + p.hostPart().length);
+
+    // a second browser: knows nothing, learns the computer side from the Dabao
+    resetPrefs();
+    const s = await tf.snapshot();
+    expect(s.paired).toBe(true);
+    const hello = s.apps.find((a) => a.appId === p.appId)!;
+    expect(hello).toMatchObject({ title: "Hello", place: "kept", state: "running", key: hex(p.identity).slice(0, 16) });
+    expect(hello.host?.cli?.name).toBe("hello");
+
+    const r = await tf.runCommand(hello.appId, hello.host!, hello.key, "hello", {});
+    expect(r.records?.[0].greeting).toBe("hello");
+
+    expect((await tf.plan(p)).what).toBe("Reinstall");
+
+    await tf.remove(p.appId);
+    expect((await tf.snapshot()).apps).toEqual([]);
+  });
+
+  it("installs until restart without pairing", async () => {
+    const p = pkg("tiffin-totp-2.2.1.tfn");
+    await tf.install(p, { keep: false, source: null });
+    const s = await tf.snapshot();
+    expect(s.apps.map((a) => [a.title, a.place, a.status])).toEqual([["Authenticator", "ram", "Until restart"]]);
+    expect(s.paired).toBe(false);
+  });
+
+  it("refuses to keep an app for a browser that isn't paired", async () => {
+    await expect(tf.install(pkg("tiffin-totp-2.2.1.tfn"), { keep: true, source: null })).rejects.toThrow(/isn't paired/);
+  });
+
+  it("warns when the developer differs from the index's", async () => {
+    const p = pkg("tiffin-hello-2.1.1.tfn");
+    const plan = await tf.plan(p, "00".repeat(32));
+    expect(plan.needsForce).toBe(true);
+    expect(plan.warnings[0]).toMatch(/impersonating/);
+  });
+
+  it("sets up with new words, backs up and restores, erases", async () => {
+    await tf.pair();
+    const { words, confirm } = await tf.setupNew(16);
+    expect(words).toHaveLength(12);
+    await confirm();
+    expect(await tf.setupStatus()).not.toBe(0);
+    await expect(tf.setupNew()).rejects.toThrow(/already set up/);
+    const backup = await tf.backup();
+    expect(new TextDecoder().decode(backup.subarray(0, 4))).toBe("TFNB");
+    await tf.restore(backup);
+    await tf.reset();
+    expect(await tf.setupStatus()).toBe(0);
+    expect(await tf.setupImport(words.join(" "))).toBe(12);
+  });
+
+  it("unpairs this browser", async () => {
+    const me = await tf.pair();
+    expect((await tf.computers()).map((c) => [c.key, c.mine])).toEqual([[me, true]]);
+    await tf.unpair(me);
+    expect(await tf.computers()).toEqual([]);
+  });
+});
+
+describe("age with the fake age app", () => {
+  it("encrypts to the Dabao's recipient and decrypts through it", async () => {
+    const app = new AgeApp(fakeAge());
+    const r = await app.recipients();
+    expect(r.x25519).toMatch(/^age1/);
+    expect(r.plugin).toMatch(/^AGE-PLUGIN-TIFFIN-1/);
+    const e = new Encrypter();
+    e.addRecipient(r.x25519);
+    const ct = await e.encrypt("a secret for the Dabao");
+    const d = new Decrypter();
+    let asked = 0;
+    d.addIdentity(app.identity(() => asked++));
+    expect(await d.decrypt(ct, "text")).toBe("a secret for the Dabao");
+    expect(asked).toBe(1);
+  });
+
+  it("says when a file isn't for this Dabao", async () => {
+    const app = new AgeApp(fakeAge());
+    const e = new Encrypter();
+    e.addRecipient("age1ql3z7hjy54pw3hyww5ayyfg7zqgvc7w3j2elw8zmrj2kg5sfn9aqmcac8p");
+    const d = new Decrypter();
+    d.addIdentity(app.identity(() => undefined));
+    await expect(d.decrypt(await e.encrypt("x"))).rejects.toThrow();
+  });
+});

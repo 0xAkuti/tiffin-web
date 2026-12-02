@@ -1,0 +1,236 @@
+// SPDX-License-Identifier: Apache-2.0
+// App packages (.tfn), tiffin-sdk docs/package-format.md (format 3): a zip of
+// tiffin-package.json, manifest.bin, app.img, app.elf, host.json and host.sig (the computer side,
+// signed for this app and version), and package.sig over all six. Checked here exactly as the
+// tiffin CLI checks them (tiffin tools/tiffin_cli/package.py).
+
+import { sha512 } from "@noble/hashes/sha2.js";
+import { unzipSync } from "fflate";
+import { validate, validateScreen, SchemaError, type Cli, type Screen } from "./appcli";
+import { bytes, equal, fromAscii, fromUtf8, getU32, hex, u32, utf8, type Bytes } from "./bytes";
+import { MAX_HOST_PART } from "./device";
+import { parseManifest, SYSTEM_PERMS, verifySig, type Manifest } from "./manifest";
+
+export const MAX_PACKAGE = 8 * 1024 * 1024;
+const FORMAT = 3;
+const PACKAGE_DOMAIN = utf8("tiffin.package.v3\0");
+const HOST_DOMAIN = utf8("tiffin.host.v1\0");
+const CODE_DOMAIN = utf8("tiffin.code.v1\0");
+const NAME_RE = /^[A-Za-z0-9_-]{1,64}$/;
+
+/** Built-in integrations an app can name instead of commands (tiffin docs/app-commands.md). */
+export const ADAPTERS = ["age-plugin", "browser"] as const;
+
+export class PackageError extends Error {}
+
+export interface HostTool {
+  name: string;
+  install?: string;
+  url?: string;
+}
+
+/** host.json: the computer side of an app. */
+export interface Host {
+  title: string;
+  about?: string;
+  adapter?: string;
+  host_tool?: HostTool;
+  cli?: Cli;
+  screen?: Screen;
+}
+
+/** RAM an image's code and data take when loaded into RAM (tiffin-sdk `image_span`). */
+export function imageSpan(image: Uint8Array): number {
+  if (image.length < 12) return 0;
+  const n = getU32(image, 8);
+  if (!n || image.length < 12 + 8 * n) return 0;
+  const first = getU32(image, 12);
+  const last = getU32(image, 12 + 8 * (n - 1));
+  const sf = getU32(image, 16 + 8 * (n - 1));
+  const lo = Math.floor(first / 4096) * 4096;
+  const hi = Math.ceil((last + (sf & 0xffffff)) / 4096) * 4096;
+  return Math.max(hi - lo, 0) + 4096;
+}
+
+export const imageCodeHash = (image: Uint8Array): Bytes => sha512(bytes(CODE_DOMAIN, image.subarray(4)));
+
+export const hostMessage = (identity: Uint8Array, appVersion: number, hostJson: Uint8Array): Bytes =>
+  bytes(HOST_DOMAIN, identity, u32(appVersion), sha512(hostJson));
+
+/** The computer side the device keeps with an app (host.sig || host.json), checked against
+ * the developer's key for this app and version. */
+export function openHostPart(blob: Uint8Array, devPubkey: Uint8Array, identity: Uint8Array, appVersion: number): Host {
+  if (blob.length < 66) throw new PackageError("no host part");
+  const sig = blob.subarray(0, 64);
+  const hostJson = blob.subarray(64);
+  if (!verifySig(devPubkey, sig, hostMessage(identity, appVersion, hostJson)))
+    throw new PackageError("its host part isn't signed by its developer");
+  let host: unknown;
+  try {
+    host = JSON.parse(fromUtf8(hostJson));
+  } catch {
+    throw new PackageError("its host part is not JSON");
+  }
+  checkHost(host);
+  return host;
+}
+
+export function checkHost(host: unknown): asserts host is Host {
+  const h = host as Record<string, unknown>;
+  if (!h || typeof h !== "object" || Array.isArray(h) || typeof h.title !== "string" || !h.title.trim())
+    throw new PackageError("host.json: no title");
+  if (h.title.length > 32 || String(h.about ?? "").length > 160)
+    throw new PackageError("host.json: title or about too long");
+  if (h.adapter != null && !(ADAPTERS as readonly string[]).includes(h.adapter as string))
+    throw new PackageError(`host.json: an adapter this app doesn't know (${JSON.stringify(h.adapter)})`);
+  const ht = h.host_tool as Record<string, unknown> | undefined;
+  if (ht != null && !(typeof ht === "object" && typeof ht.name === "string"))
+    throw new PackageError("host.json: bad host_tool");
+  try {
+    if (h.cli != null) validate(h.cli);
+    if (h.screen != null) {
+      if (h.cli == null) throw new SchemaError("a screen needs commands");
+      validateScreen(h.screen, h.cli as Cli);
+    }
+  } catch (e) {
+    if (e instanceof SchemaError) throw new PackageError(`its computer side is malformed (${e.message})`);
+    throw e;
+  }
+}
+
+export interface PackageMeta {
+  format: number;
+  name: string;
+  version?: string;
+  app_id: string;
+  app_version: number;
+  ram: number;
+}
+
+export class Package {
+  readonly metaJson: Bytes;
+  readonly manifestBytes: Bytes;
+  readonly image: Bytes;
+  readonly elf: Bytes;
+  readonly hostJson: Bytes;
+  readonly hostSig: Bytes;
+  readonly signature: Bytes;
+  readonly meta: PackageMeta;
+  readonly host: Host;
+  readonly m: Manifest;
+
+  constructor(
+    data: Uint8Array,
+    readonly fileName = "package.tfn",
+  ) {
+    let files: Record<string, Uint8Array>;
+    try {
+      if (data.length > MAX_PACKAGE) throw new Error("larger than a package can be");
+      let total = 0;
+      files = unzipSync(data, {
+        filter: (f) => {
+          total += f.originalSize;
+          if (total > MAX_PACKAGE) throw new Error("larger than a package can be");
+          return true;
+        },
+      });
+      if (!files["tiffin-package.json"]) throw new Error("no tiffin-package.json");
+      this.meta = JSON.parse(fromUtf8(files["tiffin-package.json"]));
+    } catch (e) {
+      throw new PackageError(`not a Tiffin package (${(e as Error).message})`);
+    }
+    if (!this.meta || typeof this.meta !== "object" || this.meta.format !== FORMAT)
+      throw new PackageError("an older or newer package format than this page reads");
+    try {
+      for (const n of ["manifest.bin", "app.img", "app.elf", "host.json", "host.sig", "package.sig"])
+        if (!files[n]) throw new Error(`no ${n}`);
+      this.host = JSON.parse(fromUtf8(files["host.json"]));
+    } catch (e) {
+      throw new PackageError(`not a Tiffin package (${(e as Error).message})`);
+    }
+    const f = (n: string) => files[n] as Bytes;
+    this.metaJson = f("tiffin-package.json");
+    this.manifestBytes = f("manifest.bin");
+    this.image = f("app.img");
+    this.elf = f("app.elf");
+    this.hostJson = f("host.json");
+    this.hostSig = f("host.sig");
+    this.signature = f("package.sig");
+    if (!this.host || typeof this.host !== "object" || Array.isArray(this.host))
+      throw new PackageError("host.json is not a table");
+    try {
+      this.m = parseManifest(this.manifestBytes);
+    } catch (e) {
+      throw new PackageError((e as Error).message);
+    }
+  }
+
+  get name(): string {
+    return this.meta.name;
+  }
+  get appId(): string {
+    return this.m.appId;
+  }
+  get appVersion(): number {
+    return this.m.version;
+  }
+  get version(): string {
+    return this.meta.version || String(this.m.version);
+  }
+  get developer(): Bytes {
+    return this.m.devPubkey;
+  }
+  get identity(): Bytes {
+    return this.m.identity;
+  }
+  get permissions(): number {
+    return this.m.permissions;
+  }
+  get ram(): number {
+    return this.m.ram;
+  }
+  get title(): string {
+    return this.host.title || this.appId;
+  }
+  get about(): string {
+    return this.host.about ?? "";
+  }
+
+  /** What the device keeps with the installed app. */
+  hostPart(): Bytes {
+    return bytes(this.hostSig, this.hostJson);
+  }
+
+  /** Throws PackageError if the package must not be installed. */
+  check(): void {
+    if (typeof this.name !== "string" || !NAME_RE.test(this.name))
+      throw new PackageError(`bad program name ${JSON.stringify(this.name)}`);
+    if (!verifySig(this.developer, this.m.signature, this.m.message))
+      throw new PackageError("the developer signature on the manifest is invalid");
+    if (fromAscii(this.image.subarray(0, 4)) !== "TFNI" || !equal(imageCodeHash(this.image), this.m.codeHash))
+      throw new PackageError("app.img is not the code the developer signed");
+    const msg = bytes(
+      PACKAGE_DOMAIN,
+      ...[this.metaJson, this.manifestBytes, this.image, this.elf, this.hostJson, this.hostSig].map((x) => sha512(x)),
+    );
+    if (this.signature.length !== 64 || !verifySig(this.developer, this.signature, msg))
+      throw new PackageError("the package signature is invalid (its contents changed after signing)");
+    if (!verifySig(this.developer, this.hostSig, hostMessage(this.identity, this.appVersion, this.hostJson)))
+      throw new PackageError("host.sig is not the developer's signature over host.json");
+    if (this.meta.app_id !== this.appId || this.meta.app_version !== this.appVersion || this.meta.ram !== this.ram)
+      throw new PackageError("tiffin-package.json does not match the signed manifest");
+    if (this.permissions & SYSTEM_PERMS)
+      throw new PackageError("it asks for system permissions, which only the firmware's own apps have");
+    if (this.hostPart().length > MAX_HOST_PART) throw new PackageError("its host part is too large");
+    checkHost(this.host);
+  }
+
+  /** Bytes of code and data the app takes when it runs. */
+  span(): number {
+    return imageSpan(this.image);
+  }
+
+  developerHex(): string {
+    return hex(this.developer);
+  }
+}
