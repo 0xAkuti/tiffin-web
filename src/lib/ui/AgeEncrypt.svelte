@@ -1,9 +1,10 @@
 <script lang="ts">
-  // Encrypt a file or a message with age. Needs only recipients: it works without a Dabao.
+  // Encrypt a file or a message with age. Needs only recipients: works without a Dabao.
   import { Encrypter, armor } from "age-encryption";
   import { message } from "../session.svelte";
   import { save } from "../format";
   import CopyField from "./CopyField.svelte";
+  import Dropzone from "./Dropzone.svelte";
   import Icon from "./Icon.svelte";
   import { toasts } from "./toast.svelte";
 
@@ -11,7 +12,7 @@
     fixed = [],
     extra = $bindable(""),
   }: {
-    /** recipients always used, with how to show them */
+    /** recipients always used, with a short label */
     fixed?: { label: string; recipient: string }[];
     extra?: string;
   } = $props();
@@ -21,8 +22,6 @@
   let text = $state("");
   let busy = $state(false);
   let armored = $state("");
-  let dragging = $state(false);
-  let input: HTMLInputElement | undefined = $state();
 
   const extraList = $derived(
     extra
@@ -52,62 +51,39 @@
       busy = false;
     }
   }
-
-  function drop(e: DragEvent) {
-    e.preventDefault();
-    dragging = false;
-    const f = e.dataTransfer?.files[0];
-    if (f) file = f;
-  }
 </script>
 
-<div class="stack">
+<div class="enc">
   <div class="seg" role="tablist" aria-label="What to encrypt">
-    <button role="tab" aria-selected={mode === "file"} class:on={mode === "file"} onclick={() => (mode = "file")}>A file</button>
-    <button role="tab" aria-selected={mode === "text"} class:on={mode === "text"} onclick={() => (mode = "text")}>A message</button>
+    <button role="tab" aria-selected={mode === "file"} onclick={() => (mode = "file")}>File</button>
+    <button role="tab" aria-selected={mode === "text"} onclick={() => (mode = "text")}>Message</button>
   </div>
 
   {#if mode === "file"}
-    <button
-      class="drop"
-      class:on={dragging}
-      class:has={!!file}
-      ondragover={(e) => { e.preventDefault(); dragging = true; }}
-      ondragleave={() => (dragging = false)}
-      ondrop={drop}
-      onclick={() => input?.click()}
-    >
-      <Icon name={file ? "file" : "upload"} size={26} />
-      {#if file}
-        <strong>{file.name}</strong><span class="muted small">{Math.ceil(file.size / 1024)} KiB · choose another</span>
-      {:else}
-        <strong>Drop a file here</strong><span class="muted small">or click to choose one. It never leaves this computer.</span>
-      {/if}
-    </button>
-    <input bind:this={input} type="file" hidden onchange={(e) => (file = e.currentTarget.files?.[0] ?? null)} />
+    <Dropzone bind:file label="Choose a file" />
   {:else}
-    <label class="field">Message<textarea bind:value={text} rows="5" placeholder="Only the recipients can read this"></textarea></label>
+    <label class="field"><span class="sr-only">Message</span><textarea bind:value={text} rows="5" placeholder="Write a message…" aria-label="Message"></textarea></label>
   {/if}
 
   <div class="to">
-    <span class="lbl">To</span>
+    <span class="faint small">To</span>
     {#each fixed as f (f.recipient)}
-      <span class="chip brand" title={f.recipient}><Icon name="key" size={13} /> {f.label}</span>
+      <span class="badge brand" title={f.recipient}><Icon name="key" size={12} /> {f.label}</span>
     {/each}
-    <label class="field grow">
-      <span class="sr-only">More recipients</span>
-      <input type="text" bind:value={extra} placeholder={fixed.length ? "More recipients (age1…), optional" : "Recipients: age1… or age1pq1…"} spellcheck="false" autocomplete="off" />
-    </label>
+    <input
+      type="text"
+      bind:value={extra}
+      placeholder={fixed.length ? "Add recipients (age1…)" : "age1… or age1pq1…"}
+      aria-label="Recipients"
+      spellcheck="false"
+      autocomplete="off"
+    />
   </div>
-  {#if bad.length}<p class="small" style="color:var(--danger)">Not an age recipient: {bad[0].slice(0, 24)}…</p>{/if}
+  {#if bad.length}<p class="small err">Not an age recipient: {bad[0].slice(0, 24)}…</p>{/if}
 
-  <div class="row">
-    <button
-      class="btn primary"
-      onclick={encrypt}
-      disabled={busy || !all.length || bad.length > 0 || (mode === "file" ? !file : !text)}
-    >
-      <Icon name="lock" size={18} />
+  <div>
+    <button class="btn primary" onclick={encrypt} disabled={busy || !all.length || bad.length > 0 || (mode === "file" ? !file : !text)}>
+      <Icon name="lock" size={16} />
       {busy ? "Encrypting…" : mode === "file" ? "Encrypt and save" : "Encrypt"}
     </button>
   </div>
@@ -118,50 +94,13 @@
 </div>
 
 <style>
-  .seg {
-    display: inline-flex;
-    align-self: flex-start;
-    padding: 4px;
-    border-radius: 999px;
-    background: var(--surface-2);
-  }
-  .seg button {
-    border: 0;
-    background: none;
-    padding: 6px 14px;
-    border-radius: 999px;
-    font: inherit;
-    font-weight: 600;
-    color: var(--ink-2);
-    cursor: pointer;
-  }
-  .seg button.on {
-    background: var(--surface);
-    color: var(--ink);
-    box-shadow: var(--shadow);
-  }
-  .drop {
+  .enc {
     display: flex;
     flex-direction: column;
-    align-items: center;
-    gap: 6px;
-    padding: 28px 16px;
-    border: 2px dashed var(--line);
-    border-radius: var(--radius);
-    background: none;
-    color: var(--ink-2);
-    font: inherit;
-    cursor: pointer;
-    text-align: center;
+    gap: 14px;
   }
-  .drop.on,
-  .drop:hover {
-    border-color: var(--brand);
-    color: var(--brand);
-  }
-  .drop.has {
-    border-style: solid;
-    color: var(--ink);
+  .seg {
+    align-self: flex-start;
   }
   .to {
     display: flex;
@@ -169,12 +108,11 @@
     align-items: center;
     gap: 8px;
   }
-  .lbl {
-    font-weight: 600;
-    color: var(--ink-2);
-  }
-  .grow {
+  .to input {
     flex: 1;
-    min-width: 220px;
+    min-width: 200px;
+  }
+  .err {
+    color: var(--danger);
   }
 </style>

@@ -1,15 +1,16 @@
 <script lang="ts">
   // An app's own screen, from its host.json (tiffin docs/app-commands.md): its list as rows, a
   // main action whose results join the rows (TOTP's codes, with a countdown), add, row actions.
+  // An add command that takes a base32 secret can be filled from an authenticator QR code.
   import { session, message } from "../session.svelte";
   import { command, refName, render, type Command, type Record_ } from "../tiffin/appcli";
   import { parseOtp, uniqueNames, type OtpAccount } from "../tiffin/otpauth";
-  import QrScan from "./QrScan.svelte";
   import type { AppView } from "../tiffin/core";
   import type { Host } from "../tiffin/package";
   import CommandForm from "./CommandForm.svelte";
   import Dialog from "./Dialog.svelte";
   import Icon from "./Icon.svelte";
+  import QrScan from "./QrScan.svelte";
   import { toasts } from "./toast.svelte";
 
   let { app, host }: { app: AppView; host: Host } = $props();
@@ -20,22 +21,24 @@
   const refreshCmd = $derived(screen.refresh ? command(cli, screen.refresh.command) : undefined);
   const addCmd = $derived(screen.add ? command(cli, refName(screen.add)!) : undefined);
   const countdown = $derived(screen.columns.find((c) => c.countdown)?.field);
-  const copyCol = $derived(screen.columns.find((c) => c.pad));
+  const codeCol = $derived(screen.columns.find((c) => c.pad));
+  const nameCol = $derived(screen.columns.find((c) => !c.pad && !c.countdown));
+  const takesSecret = $derived(!!addCmd?.args?.some((a) => a.type === "base32"));
 
   let rows = $state<Record_[]>([]);
   let loaded = $state(false);
   let error = $state("");
   let busy = $state(false);
-  // seconds left per row, ticking down; when it reaches 0 the row's fresh values are stale
+  // seconds left per row, ticking down; at 0 the row's fresh values are stale
   let left = $state<Record<string, number>>({});
   let fresh = $state<Record<string, Record_>>({});
   let spans = $state<Record<string, number>>({});
+  let copiedKey = $state("");
   let adding = $state(false);
   let addValues = $state<Record<string, string>>({});
   let confirming = $state<{ label: string; question: string; cmd: string; arg: string; value: string } | null>(null);
 
-  // --- adding from an authenticator QR code: for an add command that takes a base32 secret ---
-  const takesSecret = $derived(!!addCmd?.args?.some((a) => a.type === "base32"));
+  // --- adding from an authenticator QR code ---
   type Found = { a: OtpAccount; name: string; why: string | null; pick: boolean };
   let found = $state<Found[]>([]);
   let scanned = $state("");
@@ -44,7 +47,7 @@
   /** The add command's form values for an account, by what each argument takes. */
   function otpValues(c: Command, a: OtpAccount, name: string): { values: Record<string, string>; why: string | null } {
     const values: Record<string, string> = {};
-    let why: string | null = a.type === "hotp" ? "counter-based codes (HOTP) aren't supported" : null;
+    let why: string | null = a.type === "hotp" ? "Counter-based (HOTP), not supported" : null;
     let named = false;
     for (const arg of c.args ?? []) {
       if (arg.type === "base32") values[arg.name] = a.secret;
@@ -53,11 +56,11 @@
         named = true;
       } else if (arg.type === "choice" && arg.choices) {
         if (a.algorithm in arg.choices) values[arg.name] = a.algorithm;
-        else if (Object.keys(arg.choices).some((k) => /^(sha|md)/.test(k))) why ??= `${a.algorithm.toUpperCase()} isn't supported`;
+        else if (Object.keys(arg.choices).some((k) => /^(sha|md)/.test(k))) why ??= `${a.algorithm.toUpperCase()} not supported`;
       } else if (arg.type === "int") {
         const v = /digit/.test(arg.name) ? a.digits : /period|step|interval|second/.test(arg.name) ? a.period : null;
         if (v === null) continue;
-        if ((arg.min != null && v < arg.min) || (arg.max != null && v > arg.max)) why ??= `${v} ${arg.label ?? arg.name} isn't supported`;
+        if ((arg.min != null && v < arg.min) || (arg.max != null && v > arg.max)) why ??= `${v} ${arg.label ?? arg.name} not supported`;
         values[arg.name] = String(v);
       }
     }
@@ -104,7 +107,7 @@
       }
     }
     busy = false;
-    if (added) toasts.show(`Added ${added === 1 ? "1 account" : `${added} accounts`} to your Dabao`);
+    if (added) toasts.show(`Added ${added === 1 ? "1 account" : `${added} accounts`}`);
     if (failed.length) toasts.show(`Not added: ${failed.join("; ")}`, "error");
     if (!failed.length) adding = false;
     found = found.filter((f) => f.pick && failed.some((x) => x.startsWith(f.name)));
@@ -119,6 +122,8 @@
       qrError = "";
     }
   });
+
+  // --- the list ---
 
   const run = (name: string, values: Record<string, string | string[] | undefined>) =>
     session.tiffin.runCommand(app.appId, host, app.key, name, values);
@@ -185,11 +190,11 @@
   async function add() {
     if (!addCmd) return;
     busy = true;
+    const nameArg = addCmd.args?.find((a) => a.type === "text" && !a.many)?.name;
     try {
-      const r = await run(addCmd.name, addValues);
-      toasts.show(r.done ? r.done.replace(/^./, (c) => c.toUpperCase()) : "Done");
+      await run(addCmd.name, addValues);
+      toasts.show(nameArg && addValues[nameArg] ? `Added ${addValues[nameArg]}` : "Added");
       adding = false;
-      addValues = {};
       await load();
     } catch (e) {
       toasts.show(message(e), "error");
@@ -203,8 +208,8 @@
     const c = confirming;
     busy = true;
     try {
-      const r = await run(c.cmd, { [c.arg]: c.value });
-      toasts.show(r.done ? r.done.replace(/^./, (x) => x.toUpperCase()) : `${c.label}: done`);
+      await run(c.cmd, { [c.arg]: c.value });
+      toasts.show(`${c.label}: ${c.value}`);
       confirming = null;
       delete fresh[c.value];
       await load();
@@ -226,10 +231,9 @@
     };
   }
 
-  function cell(row: Record_, col: (typeof screen.columns)[number]): string {
-    const k = String(row[screen.key]);
-    const merged: Record_ = { ...row, ...(fresh[k] ?? {}) };
-    if (col.countdown) return left[k] ? `${left[k]}s` : "";
+  function value(row: Record_, col: (typeof screen.columns)[number] | undefined): string {
+    if (!col) return "";
+    const merged: Record_ = { ...row, ...(fresh[String(row[screen.key])] ?? {}) };
     const v = merged[col.field];
     if (v === undefined) return "";
     if (col.pad && typeof v === "number") {
@@ -243,104 +247,108 @@
   const grouped = (s: string) => (/^\d{6,8}$/.test(s) ? s.replace(/^(\d{3,4})(\d{3,4})$/, "$1 $2") : s);
 
   async function copy(row: Record_) {
-    if (!copyCol) return;
-    const v = cell(row, copyCol);
+    const v = value(row, codeCol);
     if (!v) return;
     await navigator.clipboard.writeText(v).catch(() => undefined);
-    toasts.show(`${row[screen.key]}: copied`);
+    copiedKey = String(row[screen.key]);
+    setTimeout(() => copiedKey === String(row[screen.key]) && (copiedKey = ""), 1500);
   }
 
+  // other columns than the name, the code and the countdown: a quiet second line
+  const extra = $derived(screen.columns.filter((c) => c !== nameCol && c !== codeCol && !c.countdown));
 </script>
 
-<section class="card screen">
-  <div class="bar">
-    <h2>{listCmd.label ?? "List"}</h2>
-    <div class="row">
-      {#if addCmd}
-        <button class="btn ghost small" onclick={() => (adding = true)}><Icon name="plus" size={16} /> {addCmd.label ?? "Add"}</button>
-      {/if}
-      {#if refreshCmd && rows.length}
-        <button class="btn primary small" onclick={refresh} disabled={busy}>
-          <Icon name="hand" size={16} /> {screen.refresh?.label ?? refreshCmd.label ?? "Refresh"}
-        </button>
-      {/if}
-    </div>
-  </div>
-
-  {#if error}
-    <div class="notice danger"><Icon name="alert" /><span>{error}</span></div>
-  {:else if !loaded}
-    <p class="muted pad">Loading…</p>
-  {:else if !rows.length}
-    <div class="empty">
-      <p class="muted">{screen.empty || listCmd.reply?.empty || "Nothing here yet."}</p>
-      {#if addCmd}<button class="btn primary" onclick={() => (adding = true)}><Icon name="plus" size={18} /> {addCmd.label ?? "Add"}</button>{/if}
-    </div>
-  {:else}
-    <ul class="rows">
-      {#each rows as row (String(row[screen.key]))}
-        {@const k = String(row[screen.key])}
-        <li class:live={!!fresh[k]}>
-          {#each screen.columns as col, i (col.field + i)}
-            {#if col.countdown}
-              {#if left[k]}
-                <span class="ring" style="--p:{(left[k] / Math.max(1, spans[k] ?? 30)) * 100}" title="{left[k]} seconds left" aria-label="{left[k]} seconds left">
-                  <span>{left[k]}</span>
-                </span>
-              {/if}
-            {:else if col.pad}
-              {#if cell(row, col)}
-                <button class="code" onclick={() => copy(row)} title="Copy">{grouped(cell(row, col))}</button>
-              {:else}
-                <span class="code placeholder" aria-label="Hidden until you show the codes">••• •••</span>
-              {/if}
-            {:else}
-              <span class={i === 0 ? "name" : "val muted"}>{cell(row, col)}</span>
-            {/if}
-          {/each}
-          {#each screen.actions ?? [] as action (action.command)}
-            <button class="btn icon ghost act" aria-label="{action.label ?? action.command} {k}" onclick={() => ask(row, action)}>
-              <Icon name={/remov|delet/i.test(action.command + (action.label ?? "")) ? "trash" : "next"} size={16} />
-            </button>
-          {/each}
-        </li>
-      {/each}
-    </ul>
-    {#if refreshCmd && !Object.keys(fresh).length}
-      <p class="faint small hint">{refreshCmd.touch ? `${screen.refresh?.label ?? "Refresh"} asks for a touch on the Dabao.` : ""}</p>
-    {/if}
+<div class="toolbar">
+  <span class="count faint small">{loaded && rows.length ? `${rows.length} ${(listCmd.label ?? "items").toLowerCase()}` : ""}</span>
+  {#if addCmd}
+    <button class="btn" onclick={() => (adding = true)}><Icon name="plus" size={16} /> {addCmd.label ?? "Add"}</button>
   {/if}
-</section>
+  {#if refreshCmd && rows.length}
+    <button class="btn primary" onclick={refresh} disabled={busy}>
+      <Icon name={refreshCmd.touch ? "hand" : "refresh"} size={16} /> {screen.refresh?.label ?? refreshCmd.label ?? "Refresh"}
+    </button>
+  {/if}
+</div>
+
+{#if error}
+  <div class="callout danger"><Icon name="alert" /><span>{error}</span></div>
+{:else if !loaded}
+  <div class="group">{#each [1, 2] as i (i)}<div class="row"><span class="sk"></span></div>{/each}</div>
+{:else if !rows.length}
+  <div class="empty">
+    <span class="eico"><Icon name="qr" size={26} /></span>
+    <p>{screen.empty || listCmd.reply?.empty || "Nothing here yet."}</p>
+    {#if addCmd}<button class="btn primary" onclick={() => (adding = true)}><Icon name="plus" size={16} /> {addCmd.label ?? "Add"}</button>{/if}
+  </div>
+{:else}
+  <ul class="group list">
+    {#each rows as row (String(row[screen.key]))}
+      {@const k = String(row[screen.key])}
+      {@const code = value(row, codeCol)}
+      <li class="row" class:live={!!fresh[k]}>
+        <span class="row-text">
+          <span class="nm">{value(row, nameCol)}</span>
+          {#if extra.length}<span class="sub">{extra.map((c) => value(row, c)).filter(Boolean).join(" · ")}</span>{/if}
+        </span>
+        {#if codeCol}
+          {#if code}
+            <button class="code" onclick={() => copy(row)} title="Copy" aria-label="Copy code for {k}">
+              {copiedKey === k ? "Copied" : grouped(code)}
+            </button>
+          {:else}
+            <span class="code hidden" aria-label="Hidden">••• •••</span>
+          {/if}
+        {/if}
+        {#if countdown}
+          <span class="ring" class:on={!!left[k]} style="--p:{left[k] ? (left[k] / Math.max(1, spans[k] ?? 30)) * 100 : 0}" aria-label={left[k] ? `${left[k]} seconds left` : undefined}>
+            {#if left[k]}<span>{left[k]}</span>{/if}
+          </span>
+        {/if}
+        {#each screen.actions ?? [] as action (action.command)}
+          <button class="btn quiet icon act" aria-label="{action.label ?? action.command} {k}" title={action.label ?? action.command} onclick={() => ask(row, action)}>
+            <Icon name={/remov|delet/i.test(action.command + (action.label ?? "")) ? "trash" : "next"} size={16} />
+          </button>
+        {/each}
+      </li>
+    {/each}
+  </ul>
+  {#if refreshCmd?.touch && !Object.keys(fresh).length}
+    <p class="faint small hint"><Icon name="hand" size={13} /> Codes appear after a touch on the Dabao.</p>
+  {/if}
+{/if}
 
 {#if addCmd}
   <Dialog bind:open={adding} title={addCmd.label ?? "Add"}>
     {#if found.length}
-      <p>This export holds {found.length} accounts. Pick the ones to keep on your Dabao:</p>
+      <p class="muted">{found.length} accounts found. Choose which to add:</p>
       <ul class="found">
         {#each found as f, i (i)}
           <li>
-            <label>
+            <label class:off={!!f.why}>
               <input type="checkbox" bind:checked={f.pick} disabled={!!f.why} />
-              <span class="fname"><strong>{f.name}</strong>{#if f.why}<span class="small" style="color:var(--danger)">{f.why}</span>{:else}<span class="faint small">{f.a.algorithm.toUpperCase()} · {f.a.digits} digits · {f.a.period} s</span>{/if}</span>
+              <span class="fname">
+                <span>{f.name}</span>
+                <span class="small" class:why={!!f.why}>{f.why ?? `${f.a.algorithm.toUpperCase()} · ${f.a.digits} digits · ${f.a.period}s`}</span>
+              </span>
             </label>
           </li>
         {/each}
       </ul>
     {:else}
-      {#if adding && takesSecret && !scanned}
+      {#if takesSecret && !scanned}
         <QrScan onfound={onQr} />
+        <div class="or"><span>or enter it yourself</span></div>
       {/if}
       {#if scanned}
-        <div class="notice brand"><Icon name="check" /><span>Found <strong>{scanned}</strong>. Check the name, then add it.</span></div>
+        <div class="callout ok"><Icon name="check-circle" /><span>Found <strong>{scanned}</strong></span></div>
       {/if}
-      {#if qrError}<div class="notice danger" role="alert"><Icon name="alert" /><span>{qrError}</span></div>{/if}
-      {#if takesSecret && !scanned}<p class="or faint small">or type the key the website shows</p>{/if}
+      {#if qrError}<div class="callout danger" role="alert"><Icon name="alert" /><span>{qrError}</span></div>{/if}
       <form id="add-form" onsubmit={(e) => { e.preventDefault(); void add(); }}>
         <CommandForm command={addCmd} bind:values={addValues} idPrefix="add" />
       </form>
     {/if}
     {#snippet actions()}
-      <button class="btn ghost" onclick={() => (adding = false)}>Cancel</button>
+      <button class="btn" onclick={() => (adding = false)}>Cancel</button>
       {#if found.length}
         {@const n = found.filter((f) => f.pick).length}
         <button class="btn primary" onclick={addMany} disabled={busy || !n}>{busy ? "Adding…" : `Add ${n === 1 ? "1 account" : `${n} accounts`}`}</button>
@@ -351,64 +359,49 @@
   </Dialog>
 {/if}
 
-<Dialog open={!!confirming} title={confirming?.label ?? ""} onclose={() => (confirming = null)}>
-  <p>{confirming?.question}</p>
+<Dialog open={!!confirming} title={confirming?.question ?? ""} onclose={() => (confirming = null)}>
   {#snippet actions()}
-    <button class="btn ghost" onclick={() => (confirming = null)}>Cancel</button>
+    <button class="btn" onclick={() => (confirming = null)}>Cancel</button>
     <button class="btn danger solid" onclick={act} disabled={busy}>{confirming?.label}</button>
   {/snippet}
 </Dialog>
 
 <style>
-  .screen {
-    margin-bottom: 16px;
-    overflow: hidden;
-  }
-  .bar {
+  .toolbar {
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    flex-wrap: wrap;
-    padding: 16px 20px;
-    border-bottom: 1px solid var(--line);
+    gap: 8px;
+    margin-bottom: 12px;
   }
-  .rows {
+  .count {
+    flex: 1;
+  }
+  .list {
     list-style: none;
     margin: 0;
     padding: 0;
   }
-  .rows li {
-    display: flex;
-    align-items: center;
-    gap: 14px;
+  .list .row {
     min-height: 64px;
-    padding: 10px 12px 10px 20px;
-    border-bottom: 1px solid var(--line);
+    padding: 8px 8px 8px 16px;
   }
-  .rows li:last-child {
-    border-bottom: 0;
-  }
-  .name {
-    flex: 1;
-    min-width: 0;
-    font-weight: 600;
+  .nm {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-  }
-  .val {
-    font-size: 0.9rem;
   }
   .code {
     border: 0;
     background: none;
     padding: 4px 8px;
-    border-radius: 8px;
+    border-radius: var(--r-sm);
     color: var(--ink);
-    font: 650 1.45rem/1 var(--mono);
-    letter-spacing: 0.04em;
+    font: 600 1.5rem/1 var(--mono);
+    letter-spacing: 0.02em;
+    font-variant-numeric: tabular-nums;
     cursor: pointer;
+    min-width: 6.2ch;
+    text-align: right;
   }
   .code:hover {
     background: var(--surface-2);
@@ -416,55 +409,101 @@
   .live .code {
     color: var(--brand);
   }
-  .placeholder {
-    color: var(--ink-3);
+  .code.hidden {
+    color: var(--line-strong);
     cursor: default;
-    letter-spacing: 0.1em;
+    letter-spacing: 0.06em;
   }
   .ring {
-    --p: 100;
+    --p: 0;
     position: relative;
-    width: 34px;
-    height: 34px;
-    flex: none;
-    border-radius: 50%;
-    display: grid;
-    place-items: center;
-    background: conic-gradient(var(--brand) calc(var(--p) * 1%), var(--surface-2) 0);
-    transition: background 1s linear;
-  }
-  .ring span {
-    display: grid;
-    place-items: center;
     width: 26px;
     height: 26px;
+    flex: none;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    background: conic-gradient(var(--brand) calc(var(--p) * 1%), var(--surface-3) 0);
+    opacity: 0.25;
+    transition: opacity 0.2s;
+  }
+  .ring.on {
+    opacity: 1;
+  }
+  .ring::before {
+    content: "";
+    position: absolute;
+    inset: 3px;
     border-radius: 50%;
     background: var(--surface);
-    font-size: 0.75rem;
-    font-weight: 700;
+  }
+  .ring span {
+    position: relative;
+    font-size: 0.68rem;
+    font-weight: 650;
     color: var(--ink-2);
+    font-variant-numeric: tabular-nums;
   }
   .act {
-    flex: none;
     color: var(--ink-3);
+  }
+  @media (hover: hover) {
+    .act {
+      opacity: 0;
+    }
+    .row:hover .act,
+    .act:focus-visible {
+      opacity: 1;
+    }
+  }
+  .hint {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 10px 4px 0;
   }
   .empty {
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 14px;
-    padding: 36px 20px;
+    gap: 12px;
+    padding: 48px 16px;
+    border: 1px dashed var(--line-strong);
+    border-radius: var(--r-lg);
     text-align: center;
+    color: var(--ink-2);
   }
-  .notice {
-    margin: 16px;
+  .empty p {
+    max-width: 34ch;
   }
-  .hint {
-    padding: 10px 20px 14px;
+  .eico {
+    display: grid;
+    place-items: center;
+    width: 52px;
+    height: 52px;
+    border-radius: 15px;
+    background: var(--surface-2);
+    color: var(--ink-3);
+  }
+  .sk {
+    height: 14px;
+    width: 40%;
+    border-radius: 4px;
+    background: var(--surface-2);
   }
   .or {
-    text-align: center;
-    margin: -4px 0;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    color: var(--ink-3);
+    font-size: 0.82rem;
+  }
+  .or::before,
+  .or::after {
+    content: "";
+    flex: 1;
+    height: 1px;
+    background: var(--line);
   }
   .found {
     list-style: none;
@@ -472,21 +511,24 @@
     padding: 0;
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    border: 1px solid var(--line);
+    border-radius: var(--r);
     max-height: 50dvh;
     overflow: auto;
+  }
+  .found li + li {
+    border-top: 1px solid var(--line);
   }
   .found label {
     display: flex;
     gap: 12px;
-    align-items: flex-start;
-    padding: 10px 12px;
-    border-radius: 10px;
-    background: var(--surface-2);
+    align-items: center;
+    padding: 10px 14px;
     cursor: pointer;
   }
-  .found input {
-    margin-top: 4px;
+  .found label.off {
+    cursor: default;
+    opacity: 0.7;
   }
   .fname {
     display: flex;
@@ -494,12 +536,15 @@
     min-width: 0;
     overflow-wrap: anywhere;
   }
+  .fname .small {
+    color: var(--ink-3);
+  }
+  .fname .why {
+    color: var(--danger);
+  }
   @media (max-width: 480px) {
-    .val {
-      display: none;
-    }
     .code {
-      font-size: 1.2rem;
+      font-size: 1.25rem;
     }
   }
 </style>

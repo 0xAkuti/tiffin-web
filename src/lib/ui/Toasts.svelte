@@ -6,9 +6,9 @@
 <div class="toasts" role="status" aria-live="polite">
   {#each toasts.list as t (t.id)}
     <div class="toast {t.kind}">
-      <Icon name={t.kind === "error" ? "alert" : t.kind === "ok" ? "check" : "info"} size={18} />
-      <span>{t.text}</span>
-      <button class="close" aria-label="Dismiss" onclick={() => toasts.dismiss(t.id)}><Icon name="x" size={16} /></button>
+      <span class="ic"><Icon name={t.kind === "error" ? "alert" : t.kind === "ok" ? "check-circle" : "info"} size={16} /></span>
+      <span class="tx">{t.text}</span>
+      <button class="close" aria-label="Dismiss" onclick={() => toasts.dismiss(t.id)}><Icon name="x" size={14} /></button>
     </div>
   {/each}
 </div>
@@ -16,19 +16,22 @@
 <style>
   .toasts {
     position: fixed;
-    z-index: 60;
+    z-index: 90;
     left: 50%;
-    transform: translateX(-50%);
-    bottom: calc(84px + env(safe-area-inset-bottom, 0px));
+    translate: -50% 0;
+    bottom: calc(78px + env(safe-area-inset-bottom, 0px));
     display: flex;
     flex-direction: column;
     gap: 8px;
-    width: min(440px, calc(100vw - 32px));
+    width: min(400px, calc(100vw - 24px));
     pointer-events: none;
   }
-  @media (min-width: 760px) {
+  @media (min-width: 960px) {
     .toasts {
-      bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+      left: auto;
+      right: 20px;
+      translate: none;
+      bottom: 20px;
     }
   }
   .toast {
@@ -36,31 +39,40 @@
     display: flex;
     align-items: flex-start;
     gap: 10px;
-    padding: 12px 12px 12px 16px;
-    border-radius: 14px;
-    background: var(--ink);
-    color: var(--bg);
+    padding: 10px 10px 10px 12px;
+    border-radius: var(--r);
+    background: var(--surface);
+    color: var(--ink);
+    border: 1px solid var(--line);
     box-shadow: var(--shadow-lg);
-    animation: up 0.2s ease-out;
+    font-size: 0.92rem;
+    animation: up 0.24s var(--ease);
   }
-  .toast.error {
-    background: var(--danger);
-    color: #fff;
-  }
-  .toast :global(svg) {
-    flex: none;
+  .ic {
+    display: flex;
     margin-top: 2px;
+    color: var(--ok);
   }
-  span {
+  .error .ic {
+    color: var(--danger);
+  }
+  .info .ic {
+    color: var(--ink-3);
+  }
+  .tx {
     flex: 1;
   }
   .close {
+    display: flex;
     border: 0;
     background: none;
-    color: inherit;
-    opacity: 0.7;
+    color: var(--ink-3);
     cursor: pointer;
-    padding: 2px;
+    padding: 3px;
+    border-radius: 5px;
+  }
+  .close:hover {
+    background: var(--surface-2);
   }
   @keyframes up {
     from {

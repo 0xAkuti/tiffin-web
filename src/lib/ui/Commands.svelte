@@ -1,5 +1,5 @@
 <script lang="ts">
-  // An app's declared commands, each as a card with its form and its answer.
+  // An app's declared commands: each one a small form with its answer below.
   import { session, message } from "../session.svelte";
   import { render, type Command, type Record_ } from "../tiffin/appcli";
   import type { AppView } from "../tiffin/core";
@@ -40,22 +40,24 @@
 
 <div class="cmds">
   {#each cmds as c (c.name)}
-    <form class="card cmd" onsubmit={(e) => { e.preventDefault(); void run(c); }}>
-      <div class="top">
-        <h3>{title(c)}</h3>
-        {#if c.touch}<span class="chip warn" title="Asks for a touch on the Dabao"><Icon name="hand" size={13} /> Touch</span>{/if}
+    <form class="cmd card" onsubmit={(e) => { e.preventDefault(); void run(c); }}>
+      <div class="head">
+        <span class="t">
+          <h3>{title(c)}</h3>
+          {#if c.help}<span class="faint small">{help(c)}</span>{/if}
+        </span>
+        {#if c.touch}<span class="badge warn" title="Asks for a touch"><Icon name="hand" size={12} /></span>{/if}
       </div>
-      {#if c.help}<p class="muted small">{help(c)}</p>{/if}
       {#if (c.args ?? []).some((a) => !a.many)}
         <CommandForm command={c} bind:values={() => (values[c.name] ??= {}), (v) => (values[c.name] = v)} idPrefix={c.name} />
       {/if}
-      <div class="row">
-        <button class="btn primary small" type="submit" disabled={busy !== null}>{busy === c.name ? "Working…" : title(c)}</button>
+      <div>
+        <button class="btn" type="submit" disabled={busy !== null}>{busy === c.name ? "Working…" : "Run"}</button>
       </div>
       {#if results[c.name]}
         {@const r = results[c.name]}
         {#if r.error}
-          <div class="notice danger"><Icon name="alert" /><span>{r.error}</span></div>
+          <div class="callout danger"><Icon name="alert" /><span>{r.error}</span></div>
         {:else}
           {#each r.text as line, i (i)}
             {#if line.length > 40 && /^[0-9a-f]+$/.test(line)}
@@ -73,30 +75,35 @@
 <style>
   .cmds {
     display: grid;
-    gap: 14px;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
-    margin-bottom: 16px;
+    gap: 12px;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
     align-items: start;
   }
   .cmd {
     display: flex;
     flex-direction: column;
     gap: 12px;
-    padding: 18px;
+    padding: 16px;
   }
-  .top {
+  .head {
     display: flex;
-    align-items: center;
-    justify-content: space-between;
+    align-items: flex-start;
     gap: 8px;
+  }
+  .t {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
   }
   .out {
     display: block;
     padding: 10px 12px;
-    border-radius: var(--radius-sm);
-    background: var(--surface-2);
+    border-radius: var(--r-sm);
+    background: var(--bg-sunk);
+    border: 1px solid var(--line);
     font-family: var(--mono);
-    font-size: 0.9rem;
+    font-size: 0.86rem;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
   }

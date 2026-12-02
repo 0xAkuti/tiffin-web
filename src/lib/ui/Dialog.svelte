@@ -1,21 +1,26 @@
 <script lang="ts">
+  // A modal: centred on wide screens, a sheet from the bottom on phones.
   import type { Snippet } from "svelte";
   import Icon from "./Icon.svelte";
 
   let {
     open = $bindable(false),
     title,
+    subtitle = "",
     wide = false,
     onclose,
     children,
     actions,
+    header,
   }: {
     open?: boolean;
     title: string;
+    subtitle?: string;
     wide?: boolean;
     onclose?: () => void;
-    children: Snippet;
+    children?: Snippet;
     actions?: Snippet;
+    header?: Snippet;
   } = $props();
 
   let el: HTMLDialogElement | undefined = $state();
@@ -32,51 +37,74 @@
   }
 </script>
 
-<dialog bind:this={el} class:wide onclose={closed} onclick={(e) => e.target === el && el?.close()}>
-  <div class="inner">
-    <header>
-      <h2>{title}</h2>
-      <button class="btn icon ghost" aria-label="Close" onclick={() => el?.close()}><Icon name="x" /></button>
-    </header>
-    <div class="body">{@render children()}</div>
-    {#if actions}
-      <footer>{@render actions()}</footer>
-    {/if}
-  </div>
+<dialog bind:this={el} class:wide onclose={closed} onclick={(e) => e.target === el && el?.close()} aria-label={title}>
+  {#if open}
+    <div class="inner">
+      <header>
+        {#if header}{@render header()}{/if}
+        <div class="titles">
+          <h2>{title}</h2>
+          {#if subtitle}<p class="muted small">{subtitle}</p>{/if}
+        </div>
+        <button class="btn quiet icon close" aria-label="Close" onclick={() => el?.close()}><Icon name="x" /></button>
+      </header>
+      {#if children}<div class="body">{@render children()}</div>{:else}<div class="gap"></div>{/if}
+      {#if actions}
+        <footer>{@render actions()}</footer>
+      {/if}
+    </div>
+  {/if}
 </dialog>
 
 <style>
   dialog {
-    width: min(480px, calc(100vw - 32px));
-    max-height: calc(100dvh - 32px);
+    width: min(460px, calc(100vw - 32px));
+    max-height: min(760px, calc(100dvh - 48px));
     padding: 0;
     border: 1px solid var(--line);
-    border-radius: 20px;
+    border-radius: var(--r-xl);
     background: var(--surface);
     color: var(--ink);
     box-shadow: var(--shadow-lg);
+    overflow: hidden;
   }
   dialog.wide {
-    width: min(640px, calc(100vw - 32px));
+    width: min(620px, calc(100vw - 32px));
   }
   dialog::backdrop {
-    background: rgb(20 16 10 / 45%);
-    backdrop-filter: blur(2px);
+    background: oklch(0.15 0.01 85 / 0.4);
+    backdrop-filter: blur(3px);
   }
   dialog[open] {
-    animation: pop 0.18s ease-out;
+    animation: pop 0.22s var(--ease);
   }
-  @media (max-width: 600px) {
-    dialog {
+  dialog[open]::backdrop {
+    animation: fade 0.22s var(--ease);
+  }
+  @media (max-width: 640px) {
+    dialog,
+    dialog.wide {
       width: 100vw;
       max-width: 100vw;
       margin: auto 0 0;
-      border-radius: 20px 20px 0 0;
-      max-height: 92dvh;
-      padding-bottom: env(safe-area-inset-bottom, 0px);
+      border-radius: var(--r-xl) var(--r-xl) 0 0;
+      border-bottom: 0;
+      max-height: 94dvh;
     }
     dialog[open] {
-      animation: sheet 0.22s ease-out;
+      animation: sheet 0.28s var(--ease);
+    }
+    .inner {
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
+    .inner::before {
+      content: "";
+      display: block;
+      width: 36px;
+      height: 4px;
+      margin: 8px auto 0;
+      border-radius: 4px;
+      background: var(--line-strong);
     }
   }
   .inner {
@@ -86,35 +114,54 @@
   }
   header {
     display: flex;
-    align-items: center;
-    justify-content: space-between;
+    align-items: flex-start;
     gap: 12px;
-    padding: 16px 16px 8px 24px;
+    padding: 18px 14px 6px 22px;
+  }
+  .titles {
+    flex: 1;
+    min-width: 0;
+    padding-top: 5px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .close {
+    flex: none;
+    color: var(--ink-3);
   }
   .body {
-    padding: 8px 24px 16px;
+    padding: 10px 22px 20px;
     overflow: auto;
     display: flex;
     flex-direction: column;
     gap: 16px;
+  }
+  .gap {
+    height: 14px;
   }
   footer {
     display: flex;
     flex-wrap: wrap;
     justify-content: flex-end;
     gap: 8px;
-    padding: 12px 24px 20px;
+    padding: 14px 22px 18px;
     border-top: 1px solid var(--line);
+    background: var(--bg-sunk);
   }
   @keyframes pop {
     from {
-      transform: scale(0.97);
+      transform: translateY(8px) scale(0.98);
       opacity: 0;
     }
   }
   @keyframes sheet {
     from {
-      transform: translateY(40px);
+      transform: translateY(100%);
+    }
+  }
+  @keyframes fade {
+    from {
       opacity: 0;
     }
   }

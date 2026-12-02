@@ -30,19 +30,19 @@ async function fakeHid(page: Page, platform: "Linux" | "Windows", picker: "fails
   await page.goto("/");
 }
 
-const RULE = "Linux lets the browser use the Dabao only with a permission rule";
+const RULE = "Linux needs a permission rule";
 
 test.beforeEach(({}, info) => test.skip(info.project.name !== "desktop"));
 
 test("nothing about Linux before connecting", async ({ page }) => {
   await fakeHid(page, "Linux", "fails-to-open");
-  await expect(page.getByRole("button", { name: "Connect your Dabao" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Connect Dabao" })).toBeVisible();
   await expect(page.getByText(RULE)).toHaveCount(0);
 });
 
 test("Linux: the Dabao couldn't be opened, so the rule", async ({ page }) => {
   await fakeHid(page, "Linux", "fails-to-open");
-  await page.getByRole("button", { name: "Connect your Dabao" }).click();
+  await page.getByRole("button", { name: "Connect Dabao" }).click();
   await expect(page.getByText("The browser couldn't open the Dabao")).toBeVisible();
   await expect(page.getByText(RULE)).toBeVisible();
   await expect(page.locator(".copy code")).toContainText("70-dabao.rules");
@@ -51,21 +51,21 @@ test("Linux: the Dabao couldn't be opened, so the rule", async ({ page }) => {
 
 test("Windows: the Dabao couldn't be opened, no rule", async ({ page }) => {
   await fakeHid(page, "Windows", "fails-to-open");
-  await page.getByRole("button", { name: "Connect your Dabao" }).click();
-  await expect(page.getByText("Another program or tab is probably using the Dabao")).toBeVisible();
+  await page.getByRole("button", { name: "Connect Dabao" }).click();
+  await expect(page.getByText("Another app or tab is probably using the Dabao")).toBeVisible();
   await expect(page.getByText(RULE)).toHaveCount(0);
 });
 
 test("Linux: nothing picked, tips and the rule", async ({ page }) => {
   await fakeHid(page, "Linux", "empty");
-  await page.getByRole("button", { name: "Connect your Dabao" }).click();
-  await expect(page.getByText("Didn’t see your Dabao in the list?")).toBeVisible();
+  await page.getByRole("button", { name: "Connect Dabao" }).click();
+  await expect(page.getByText("Dabao not in the list?")).toBeVisible();
   await expect(page.getByText(RULE)).toBeVisible();
 });
 
 test("Windows: nothing picked, tips only", async ({ page }) => {
   await fakeHid(page, "Windows", "empty");
-  await page.getByRole("button", { name: "Connect your Dabao" }).click();
-  await expect(page.getByText("Didn’t see your Dabao in the list?")).toBeVisible();
+  await page.getByRole("button", { name: "Connect Dabao" }).click();
+  await expect(page.getByText("Dabao not in the list?")).toBeVisible();
   await expect(page.getByText(RULE)).toHaveCount(0);
 });

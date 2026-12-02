@@ -1,68 +1,53 @@
 <script lang="ts"></script>
 
-<!-- A Dabao, drawn: the board, its chip, the USB-C plug and the two touch pads -->
-<svg viewBox="0 0 320 260" class="board" role="img" aria-label="A Dabao board with touch pads PB1 and PC1">
+<!-- A Dabao: the board, its chip, the USB-C plug and the two touch pads -->
+<svg viewBox="0 0 240 220" class="board" role="img" aria-label="A Dabao with touch pads PB1 and PC1">
   <defs>
-    <linearGradient id="pcb" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#1f2a27" />
-      <stop offset="1" stop-color="#0f1614" />
+    <linearGradient id="pcb" x1="0" y1="0" x2="0.6" y2="1">
+      <stop offset="0" stop-color="oklch(0.32 0.03 175)" />
+      <stop offset="1" stop-color="oklch(0.2 0.02 175)" />
     </linearGradient>
+    <radialGradient id="pad" cx="0.4" cy="0.35" r="0.7">
+      <stop offset="0" stop-color="oklch(0.88 0.12 80)" />
+      <stop offset="1" stop-color="oklch(0.74 0.15 68)" />
+    </radialGradient>
   </defs>
-  <g class="float">
-    <rect x="128" y="8" width="64" height="30" rx="8" fill="#a7aaa8" />
-    <rect x="140" y="16" width="40" height="12" rx="5" fill="#5c605e" />
-    <rect x="40" y="34" width="240" height="196" rx="26" fill="url(#pcb)" />
-    <rect x="40" y="34" width="240" height="196" rx="26" fill="none" stroke="#3b4a45" stroke-width="2" />
-    <g stroke="#2f5c50" stroke-width="2" fill="none" opacity="0.9">
-      <path d="M160 92V62M118 120H78M202 120h40M136 150l-22 26M184 150l22 26" />
-    </g>
-    <rect x="124" y="88" width="72" height="64" rx="8" fill="#252525" stroke="#454545" />
-    <text x="160" y="124" text-anchor="middle" class="chip">BAO</text>
-    <g class="pads">
-      <circle cx="104" cy="190" r="22" class="pb1" />
-      <circle cx="216" cy="190" r="22" class="pc1" />
-      <text x="104" y="195" text-anchor="middle">PB1</text>
-      <text x="216" y="195" text-anchor="middle">PC1</text>
-    </g>
-    <circle cx="64" cy="58" r="5" fill="#0f1614" stroke="#5c6b66" />
-    <circle cx="256" cy="58" r="5" fill="#0f1614" stroke="#5c6b66" />
+  <rect x="96" y="6" width="48" height="26" rx="8" fill="oklch(0.78 0.005 85)" />
+  <rect x="106" y="13" width="28" height="10" rx="4" fill="oklch(0.5 0.005 85)" />
+  <rect x="28" y="28" width="184" height="184" rx="34" fill="url(#pcb)" />
+  <rect x="28.5" y="28.5" width="183" height="183" rx="33.5" fill="none" stroke="oklch(1 0 0 / 0.12)" />
+  <g stroke="oklch(0.55 0.06 175 / 0.6)" stroke-width="1.5" fill="none" stroke-linecap="round">
+    <path d="M120 74V50M92 96H58M148 96h34M106 124l-18 22M134 124l18 22" />
   </g>
+  <rect x="94" y="72" width="52" height="50" rx="9" fill="oklch(0.2 0.005 85)" stroke="oklch(0.36 0.005 85)" />
+  <text x="120" y="101.5" text-anchor="middle" class="chip">BAO</text>
+  <circle cx="80" cy="166" r="20" fill="url(#pad)" class="pb1" />
+  <circle cx="160" cy="166" r="20" fill="oklch(0.82 0.03 80)" />
+  <text x="80" y="170" text-anchor="middle" class="pad">PB1</text>
+  <text x="160" y="170" text-anchor="middle" class="pad">PC1</text>
 </svg>
 
 <style>
   .board {
-    width: min(360px, 80vw);
     height: auto;
-    filter: drop-shadow(0 20px 30px rgb(20 30 25 / 25%));
-  }
-  .float {
-    animation: float 6s ease-in-out infinite;
+    filter: drop-shadow(0 18px 28px oklch(0.25 0.03 175 / 0.25));
   }
   .chip {
-    fill: #9a9a9a;
-    font: 700 14px var(--mono);
-    letter-spacing: 0.15em;
+    fill: oklch(0.65 0.005 85);
+    font: 600 11px var(--mono);
+    letter-spacing: 0.18em;
   }
-  .pads text {
-    fill: #1c1206;
-    font: 800 11px var(--font);
-    letter-spacing: 0.04em;
+  .pad {
+    fill: oklch(0.25 0.04 60);
+    font: 700 10px var(--font);
   }
   .pb1 {
-    fill: var(--accent);
-    animation: glow 2.4s ease-in-out infinite;
-  }
-  .pc1 {
-    fill: #c9b79a;
-  }
-  @keyframes float {
-    50% {
-      transform: translateY(-6px);
-    }
+    animation: glow 2.6s ease-in-out infinite;
+    transform-origin: 80px 166px;
   }
   @keyframes glow {
     50% {
-      fill: color-mix(in oklab, var(--accent), #fff 35%);
+      transform: scale(1.06);
     }
   }
 </style>

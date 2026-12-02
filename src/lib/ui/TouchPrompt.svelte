@@ -5,18 +5,18 @@
 
 {#if session.touch}
   {@const p = session.touch}
-  <div class="scrim" role="alertdialog" aria-modal="true" aria-labelledby="touch-title" aria-describedby="touch-how">
+  <div class="scrim" role="alertdialog" aria-modal="true" aria-labelledby="touch-title" aria-describedby="touch-what">
     <div class="panel">
       <div class="pad" class:hold={p.hold} aria-hidden="true">
-        <svg viewBox="0 0 120 120">
-          <circle cx="60" cy="60" r="52" class="track" />
-          {#if p.hold}<circle cx="60" cy="60" r="52" class="fill" />{/if}
+        <svg viewBox="0 0 100 100">
+          <circle cx="50" cy="50" r="46" class="track" />
+          {#if p.hold}<circle cx="50" cy="50" r="46" class="fill" />{/if}
         </svg>
-        <span class="label">PB1</span>
+        <span class="knob">PB1</span>
       </div>
-      <p class="what" id="touch-title">{p.what}</p>
-      <h2 id="touch-how">{p.hold ? "Hold PB1 on your Dabao for 2 seconds" : "Touch PB1 on your Dabao"}</h2>
-      <p class="muted small">Touch PC1 to refuse. The Dabao waits 30 seconds.</p>
+      <h2 id="touch-title">{p.hold ? "Hold PB1 for 2 seconds" : "Touch PB1"}</h2>
+      <p id="touch-what" class="muted">{p.what}</p>
+      <p class="faint small">PC1 to refuse</p>
     </div>
   </div>
 {/if}
@@ -29,50 +29,54 @@
     display: grid;
     place-items: center;
     padding: 16px;
-    background: rgb(20 16 10 / 55%);
-    backdrop-filter: blur(4px);
-    animation: fade 0.2s ease-out;
+    background: oklch(0.15 0.01 85 / 0.45);
+    backdrop-filter: blur(6px);
+    animation: fade 0.2s var(--ease);
   }
   .panel {
-    width: min(400px, 100%);
-    padding: 32px 24px 28px;
-    border-radius: 24px;
+    width: min(320px, 100%);
+    padding: 28px 24px 22px;
+    border-radius: var(--r-xl);
     background: var(--surface);
+    border: 1px solid var(--line);
     box-shadow: var(--shadow-lg);
     text-align: center;
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 10px;
-  }
-  .what {
-    color: var(--ink-3);
-    font-weight: 600;
-    font-size: 0.85rem;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
+    gap: 4px;
+    animation: pop 0.25s var(--ease);
   }
   h2 {
-    font-size: 1.3rem;
+    margin-top: 14px;
+    font-size: 1.15rem;
   }
   .pad {
     position: relative;
-    width: 132px;
-    height: 132px;
-    margin-bottom: 8px;
+    width: 104px;
+    height: 104px;
     display: grid;
     place-items: center;
   }
-  .pad::before {
-    content: "";
-    position: absolute;
-    inset: 22px;
+  .knob {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 68px;
+    height: 68px;
     border-radius: 50%;
-    background: radial-gradient(circle at 40% 35%, color-mix(in oklab, var(--accent), #fff 30%), var(--accent));
-    box-shadow: 0 0 0 0 color-mix(in oklab, var(--accent), transparent 40%);
-    animation: pulse 1.6s ease-out infinite;
+    background: radial-gradient(circle at 40% 32%, oklch(0.9 0.11 82), var(--accent));
+    color: oklch(0.3 0.06 60);
+    font-weight: 700;
+    font-size: 0.8rem;
+    letter-spacing: 0.04em;
+    box-shadow: 0 6px 18px oklch(0.7 0.15 70 / 0.35);
+    animation: press 1.6s var(--ease) infinite;
   }
-  .pad svg {
+  .hold .knob {
+    animation: none;
+  }
+  svg {
     position: absolute;
     inset: 0;
     transform: rotate(-90deg);
@@ -80,42 +84,45 @@
   .track {
     fill: none;
     stroke: var(--accent-soft);
-    stroke-width: 6;
+    stroke-width: 4;
   }
   .fill {
     fill: none;
     stroke: var(--accent);
-    stroke-width: 6;
+    stroke-width: 4;
     stroke-linecap: round;
-    stroke-dasharray: 327;
-    stroke-dashoffset: 327;
-    animation: hold 2.4s ease-in-out infinite;
+    stroke-dasharray: 289;
+    stroke-dashoffset: 289;
+    animation: hold 2.6s var(--ease) infinite;
   }
-  .label {
-    position: relative;
-    font-weight: 800;
-    color: #3a2504;
-    letter-spacing: 0.04em;
-  }
-  @keyframes pulse {
-    0% {
-      box-shadow: 0 0 0 0 color-mix(in oklab, var(--accent), transparent 30%);
-    }
+  @keyframes press {
+    0%,
     100% {
-      box-shadow: 0 0 0 24px transparent;
+      transform: scale(1);
+      box-shadow: 0 6px 18px oklch(0.7 0.15 70 / 0.35), 0 0 0 0 oklch(0.78 0.15 70 / 0.35);
+    }
+    50% {
+      transform: scale(0.94);
+      box-shadow: 0 2px 8px oklch(0.7 0.15 70 / 0.3), 0 0 0 16px oklch(0.78 0.15 70 / 0);
     }
   }
   @keyframes hold {
     0% {
-      stroke-dashoffset: 327;
+      stroke-dashoffset: 289;
     }
-    80%,
+    75%,
     100% {
       stroke-dashoffset: 0;
     }
   }
   @keyframes fade {
     from {
+      opacity: 0;
+    }
+  }
+  @keyframes pop {
+    from {
+      transform: scale(0.96);
       opacity: 0;
     }
   }

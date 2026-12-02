@@ -1,60 +1,121 @@
 <script lang="ts" module>
-  // 24-unit stroke icons
-  const P: Record<string, string> = {
-    grid: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z",
-    plus: "M12 5v14M5 12h14",
-    bag: "M5 8h14l-1 12H6L5 8zM9 8V6a3 3 0 0 1 6 0v2",
-    board: "M6 3h12a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM9 7h6v5H9zM8 16h.01M12 16h.01M16 16h.01",
-    key: "M14.5 9.5a4.5 4.5 0 1 1-1.3-3.2M13.2 12.8 21 20.6M17 17l2-2M19 19l2-2",
-    shield: "M12 3l7 3v6c0 4.4-3 7.8-7 9-4-1.2-7-4.6-7-9V6l7-3zM9 12l2 2 4-4",
-    clock: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2",
-    terminal: "M4 5h16v14H4zM8 10l3 2-3 2M13 15h3",
-    diamond: "M12 2 5 12l7 10 7-10-7-10zM5 12l7 3 7-3",
-    wave: "M7 11V6a1.5 1.5 0 0 1 3 0v5M10 10V4.5a1.5 1.5 0 0 1 3 0V10M13 10V5.5a1.5 1.5 0 0 1 3 0V12M7 11a1.5 1.5 0 0 0-3 0c0 6 3 10 8 10 4 0 7-3 7-8V9a1.5 1.5 0 0 0-3 0",
-    lock: "M6 11h12v10H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3",
-    unlock: "M6 11h12v10H6zM8.5 11V8a3.5 3.5 0 0 1 6.8-1.2",
-    upload: "M12 16V4M7 9l5-5 5 5M5 20h14",
-    download: "M12 4v12M7 11l5 5 5-5M5 20h14",
-    check: "M5 12.5l4.5 4.5L19 7.5",
-    x: "M6 6l12 12M18 6 6 18",
-    back: "M15 5l-7 7 7 7",
-    next: "M9 5l7 7-7 7",
-    refresh: "M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5",
-    copy: "M9 9h11v11H9zM5 15V4h11",
-    trash: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6",
-    stop: "M7 7h10v10H7z",
-    file: "M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5zM14 3v5h5",
-    alert: "M12 3 2 20h20L12 3zM12 10v4M12 17h.01",
-    usb: "M12 21V5M12 5l-2.5 3h5L12 5zM12 14l-4-2.5V9M12 16l4-2.5V11M8 8.5h.01M16 10.5h.01M10.5 21h3",
-    search: "M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4",
-    eye: "M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z",
-    laptop: "M5 5h14v10H5zM3 19h18",
-    globe: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z",
-    words: "M4 6h7M4 10h7M4 14h7M4 18h7M14 6h6M14 10h6M14 14h6M14 18h6",
-    power: "M12 3v8M7.1 6.1a8 8 0 1 0 9.8 0",
-    info: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 11v5M12 8h.01",
-    sparkle: "M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3z",
-    hand: "M8 13V5.5a1.5 1.5 0 0 1 3 0V12M11 11.5V4.5a1.5 1.5 0 0 1 3 0V12M14 11.5V6a1.5 1.5 0 0 1 3 0v7c0 4.4-2.6 8-7 8-3 0-4.5-1.5-6-4l-2-3.5a1.5 1.5 0 0 1 2.6-1.5L8 15",
-    menu: "M4 7h16M4 12h16M4 17h16",
-    link: "M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1",
+  import type { Component } from "svelte";
+  import Archive from "@lucide/svelte/icons/archive-arrow-up";
+  import ArrowUp from "@lucide/svelte/icons/circle-arrow-up";
+  import Back from "@lucide/svelte/icons/chevron-left";
+  import Bag from "@lucide/svelte/icons/shopping-bag";
+  import Camera from "@lucide/svelte/icons/camera";
+  import Check from "@lucide/svelte/icons/check";
+  import CheckCircle from "@lucide/svelte/icons/circle-check";
+  import ChevronDown from "@lucide/svelte/icons/chevron-down";
+  import Clock from "@lucide/svelte/icons/clock";
+  import Copy from "@lucide/svelte/icons/copy";
+  import Cpu from "@lucide/svelte/icons/cpu";
+  import Download from "@lucide/svelte/icons/download";
+  import Ellipsis from "@lucide/svelte/icons/ellipsis";
+  import External from "@lucide/svelte/icons/external-link";
+  import Eye from "@lucide/svelte/icons/eye";
+  import File from "@lucide/svelte/icons/file";
+  import Fingerprint from "@lucide/svelte/icons/fingerprint-pattern";
+  import Gem from "@lucide/svelte/icons/gem";
+  import Globe from "@lucide/svelte/icons/globe";
+  import Grid from "@lucide/svelte/icons/layout-grid";
+  import Hand from "@lucide/svelte/icons/hand";
+  import HandMetal from "@lucide/svelte/icons/hand-metal";
+  import Image from "@lucide/svelte/icons/image";
+  import Info from "@lucide/svelte/icons/info";
+  import Key from "@lucide/svelte/icons/key-round";
+  import Laptop from "@lucide/svelte/icons/laptop";
+  import Link from "@lucide/svelte/icons/link";
+  import Lock from "@lucide/svelte/icons/lock";
+  import LogOut from "@lucide/svelte/icons/log-out";
+  import Monitor from "@lucide/svelte/icons/monitor";
+  import Next from "@lucide/svelte/icons/chevron-right";
+  import Notebook from "@lucide/svelte/icons/notebook-pen";
+  import Package from "@lucide/svelte/icons/package";
+  import Plug from "@lucide/svelte/icons/plug";
+  import Plus from "@lucide/svelte/icons/plus";
+  import Power from "@lucide/svelte/icons/power";
+  import Qr from "@lucide/svelte/icons/qr-code";
+  import Refresh from "@lucide/svelte/icons/refresh-cw";
+  import Rotate from "@lucide/svelte/icons/rotate-ccw";
+  import Scan from "@lucide/svelte/icons/scan-line";
+  import Search from "@lucide/svelte/icons/search";
+  import Settings from "@lucide/svelte/icons/settings";
+  import Shield from "@lucide/svelte/icons/shield-check";
+  import Sparkles from "@lucide/svelte/icons/sparkles";
+  import Stop from "@lucide/svelte/icons/circle-stop";
+  import Terminal from "@lucide/svelte/icons/square-terminal";
+  import Trash from "@lucide/svelte/icons/trash";
+  import Alert from "@lucide/svelte/icons/triangle-exclamation-point";
+  import Unlock from "@lucide/svelte/icons/lock-open";
+  import Upload from "@lucide/svelte/icons/upload";
+  import Usb from "@lucide/svelte/icons/usb";
+  import Users from "@lucide/svelte/icons/users";
+  import X from "@lucide/svelte/icons/x";
+  import Asterisk from "@lucide/svelte/icons/asterisk";
+
+  const ICONS: Record<string, Component<{ size?: number; strokeWidth?: number; "aria-hidden"?: "true" }>> = {
+    alert: Alert,
+    archive: Archive,
+    asterisk: Asterisk,
+    back: Back,
+    bag: Bag,
+    board: Cpu,
+    camera: Camera,
+    check: Check,
+    "check-circle": CheckCircle,
+    "chevron-down": ChevronDown,
+    clock: Clock,
+    copy: Copy,
+    diamond: Gem,
+    download: Download,
+    external: External,
+    eye: Eye,
+    file: File,
+    fingerprint: Fingerprint,
+    globe: Globe,
+    grid: Grid,
+    hand: Hand,
+    image: Image,
+    info: Info,
+    key: Key,
+    laptop: Laptop,
+    link: Link,
+    lock: Lock,
+    logout: LogOut,
+    monitor: Monitor,
+    more: Ellipsis,
+    next: Next,
+    package: Package,
+    plug: Plug,
+    plus: Plus,
+    power: Power,
+    qr: Qr,
+    refresh: Refresh,
+    restore: Rotate,
+    scan: Scan,
+    search: Search,
+    settings: Settings,
+    shield: Shield,
+    sparkle: Sparkles,
+    stop: Stop,
+    terminal: Terminal,
+    trash: Trash,
+    unlock: Unlock,
+    update: ArrowUp,
+    upload: Upload,
+    usb: Usb,
+    users: Users,
+    wave: HandMetal,
+    words: Notebook,
+    x: X,
   };
 </script>
 
 <script lang="ts">
-  let { name, size = 20, stroke = 1.8 }: { name: string; size?: number; stroke?: number } = $props();
+  let { name, size = 18, stroke = 1.75 }: { name: string; size?: number; stroke?: number } = $props();
+  const C = $derived(ICONS[name] ?? Info);
 </script>
 
-<svg
-  width={size}
-  height={size}
-  viewBox="0 0 24 24"
-  fill="none"
-  stroke="currentColor"
-  stroke-width={stroke}
-  stroke-linecap="round"
-  stroke-linejoin="round"
-  aria-hidden="true"
-  focusable="false"
->
-  <path d={P[name] ?? P.info} />
-</svg>
+<C {size} strokeWidth={stroke} aria-hidden="true" />

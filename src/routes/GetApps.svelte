@@ -1,18 +1,22 @@
 <script lang="ts">
   import { catalog } from "../lib/catalog.svelte";
   import { session, message } from "../lib/session.svelte";
-  import { router, go } from "../lib/router.svelte";
+  import { router, go, href } from "../lib/router.svelte";
   import { searchApps, type CatalogApp } from "../lib/tiffin/catalog";
   import { Package } from "../lib/tiffin/package";
   import { indexUrls, setIndexUrls, DEFAULT_INDEX } from "../lib/tiffin/prefs";
   import { readFile } from "../lib/format";
   import AppIcon from "../lib/ui/AppIcon.svelte";
+  import Dialog from "../lib/ui/Dialog.svelte";
   import Icon from "../lib/ui/Icon.svelte";
   import InstallDialog from "../lib/ui/InstallDialog.svelte";
+  import Menu from "../lib/ui/Menu.svelte";
+  import PageHeader from "../lib/ui/PageHeader.svelte";
   import { toasts } from "../lib/ui/toast.svelte";
 
   let q = $state("");
   let dialog = $state(false);
+  let sources = $state(false);
   let entry = $state<CatalogApp | null>(null);
   let pkg = $state<Package | null>(null);
   let dragging = $state(false);
@@ -59,245 +63,199 @@
     void openFile(e.dataTransfer?.files[0]);
   }
 
-  function addIndex() {
-    const u = newUrl.trim();
-    if (!/^https:\/\//.test(u)) {
-      toasts.show("An app source's address starts with https://", "error");
-      return;
-    }
-    if (!urls.includes(u)) urls = [...urls, u];
-    setIndexUrls(urls);
-    newUrl = "";
+  function setUrls(next: string[]) {
+    urls = next;
+    setIndexUrls(next);
     void catalog.load(true);
   }
 
-  function removeIndex(u: string) {
-    urls = urls.filter((x) => x !== u);
-    setIndexUrls(urls);
-    void catalog.load(true);
+  function addIndex(e: SubmitEvent) {
+    e.preventDefault();
+    const u = newUrl.trim();
+    if (!/^https:\/\//.test(u)) {
+      toasts.show("An app source starts with https://", "error");
+      return;
+    }
+    if (!urls.includes(u)) setUrls([...urls, u]);
+    newUrl = "";
   }
 
   function closed() {
     // only when the sheet was opened by its own address, and nothing navigated elsewhere since
     if (/^#\/get\/./.test(location.hash)) go("get");
   }
+
+  const sourceName = (u: string) =>
+    u === DEFAULT_INDEX ? "Tiffin apps" : (catalog.indexes.find((x) => x.url === u)?.index?.name ?? new URL(u, location.href).host);
 </script>
 
-<svelte:window ondragover={(e) => { e.preventDefault(); dragging = true; }} ondragleave={(e) => { if (!e.relatedTarget) dragging = false; }} ondrop={drop} />
+<svelte:window
+  ondragover={(e) => { e.preventDefault(); dragging = true; }}
+  ondragleave={(e) => { if (!e.relatedTarget) dragging = false; }}
+  ondrop={drop}
+/>
 
-<div class="head">
-  <div>
-    <h1>Get apps</h1>
-    <p class="muted">Every app is checked here before it goes near your Dabao: who signed it, and that nothing changed since.</p>
-  </div>
-</div>
+<PageHeader title="Get apps">
+  {#snippet actions()}
+    <button class="btn" onclick={() => fileInput?.click()}><Icon name="file" size={16} /><span class="hide-sm">Open file</span></button>
+    <Menu items={[{ label: "App sources", icon: "globe", onselect: () => (sources = true) }]} />
+  {/snippet}
+</PageHeader>
+<input bind:this={fileInput} type="file" accept=".tfn,application/zip" hidden onchange={(e) => { void openFile(e.currentTarget.files?.[0]); e.currentTarget.value = ""; }} />
 
-<div class="tools">
-  <label class="search">
-    <Icon name="search" />
-    <span class="sr-only">Search apps</span>
-    <input type="search" placeholder="Search apps" bind:value={q} />
-  </label>
-  <button class="btn ghost" onclick={() => fileInput?.click()}><Icon name="file" size={18} /> Open a .tfn file</button>
-  <input bind:this={fileInput} type="file" accept=".tfn,application/zip" hidden onchange={(e) => openFile(e.currentTarget.files?.[0])} />
-</div>
+<label class="search">
+  <Icon name="search" size={17} />
+  <span class="sr-only">Search apps</span>
+  <input type="search" placeholder="Search" bind:value={q} />
+</label>
 
 {#each catalog.indexes.filter((i) => i.error) as i (i.url)}
-  <div class="notice warn">
-    <Icon name="alert" />
-    <span>{new URL(i.url, location.href).host}: {i.error}{i.index ? " (showing the last copy)" : ""}</span>
-  </div>
+  <div class="callout warn gap"><Icon name="alert" /><span>{sourceName(i.url)}: {i.error}{i.index ? " (showing the last copy)" : ""}</span></div>
 {/each}
 
 {#if catalog.loading && !catalog.loaded}
-  <p class="muted">Loading apps…</p>
+  <div class="group">{#each [1, 2, 3] as i (i)}<div class="row"><span class="sk"></span></div>{/each}</div>
 {:else if shown.length}
-  <ul class="list">
+  <ul class="group list">
     {#each shown as a (a.app_id)}
       {@const have = onDevice(a)}
-      <li class="card">
-        <button class="item" onclick={() => show(a)}>
-          <AppIcon appId={a.app_id} title={a.title ?? a.name} size={52} />
-          <span class="meta">
-            <span class="title"><strong>{a.title ?? a.name}</strong>{#if a.version}<span class="faint small">{a.version}</span>{/if}</span>
-            <span class="muted small desc">{a.description ?? a.app_id}</span>
-          </span>
+      <li class="row">
+        <button class="hit" onclick={() => show(a)} aria-label="{a.title ?? a.name}: details"></button>
+        <AppIcon appId={a.app_id} title={a.title ?? a.name} size={44} />
+        <span class="row-text">
+          <span>{a.title ?? a.name}</span>
+          <span class="sub desc">{a.description ?? a.app_id}</span>
+        </span>
+        <span class="row-end">
           {#if have && catalog.updateFor(have)}
-            <span class="btn small primary">Update</span>
+            <button class="btn sm brand" onclick={() => show(a)}>Update</button>
           {:else if have}
-            <span class="chip ok"><Icon name="check" size={14} /> Installed</span>
+            <a class="btn sm" href={href(`app/${have.key}`)}>Open</a>
           {:else}
-            <span class="btn small">Get</span>
+            <button class="btn sm" onclick={() => show(a)}>Get</button>
           {/if}
-        </button>
+        </span>
       </li>
     {/each}
   </ul>
 {:else if catalog.loaded}
-  <p class="muted">{q ? `No app matches “${q}”.` : "Your app sources list no apps."}</p>
+  <p class="muted empty">{q ? `No apps match “${q}”.` : "No apps in your sources."}</p>
 {/if}
 
-<div class="drop" class:on={dragging}>
-  <Icon name="upload" size={22} />
-  <span>Have an app as a file? Drop the <code>.tfn</code> here, or <button class="linklike" onclick={() => fileInput?.click()}>choose it</button>.</span>
-</div>
+{#if dragging}
+  <div class="dropping" aria-hidden="true"><Icon name="upload" size={28} /><span>Drop a .tfn file to install it</span></div>
+{/if}
 
-<details class="sources card pad">
-  <summary><strong>App sources</strong> <span class="muted small">{urls.length === 1 ? "1 source" : `${urls.length} sources`}</span></summary>
-  <p class="muted small">
-    An app source is a list of apps someone publishes. The developer it names for each app is checked against every
-    package from it.
-  </p>
-  <ul class="urls">
+<InstallDialog bind:open={dialog} {entry} {pkg} onclose={closed} />
+
+<Dialog bind:open={sources} title="App sources" subtitle="Lists of apps. Each app is checked against the developer its source names.">
+  <div class="group">
     {#each urls as u (u)}
       {@const i = catalog.indexes.find((x) => x.url === u)}
-      <li>
-        <span class="grow">
-          <strong>{u === DEFAULT_INDEX ? "Tiffin apps" : (i?.index?.name ?? new URL(u, location.href).host)}</strong>
-          <span class="faint small mono">{u === DEFAULT_INDEX ? "built in" : u}</span>
+      <div class="row">
+        <span class="row-text">
+          <span>{sourceName(u)}</span>
+          <span class="sub mono">{u === DEFAULT_INDEX ? "built in" : u}{i?.index ? ` · ${i.index.apps.length} apps` : ""}</span>
         </span>
-        <span class="faint small">{i?.index ? `${i.index.apps.length} apps` : ""}</span>
-        <button class="btn small ghost" onclick={() => removeIndex(u)} aria-label="Remove {u}"><Icon name="trash" size={16} /></button>
-      </li>
+        <button class="btn quiet icon" onclick={() => setUrls(urls.filter((x) => x !== u))} aria-label="Remove {sourceName(u)}"><Icon name="trash" size={16} /></button>
+      </div>
+    {:else}
+      <div class="row"><span class="muted">No sources.</span></div>
     {/each}
-  </ul>
-  <form class="add" onsubmit={(e) => { e.preventDefault(); addIndex(); }}>
+  </div>
+  <form class="add" onsubmit={addIndex}>
     <input type="url" placeholder="https://…/index.json" bind:value={newUrl} aria-label="App source address" />
     <button class="btn" type="submit">Add</button>
   </form>
   {#if !urls.includes(DEFAULT_INDEX)}
-    <button class="linklike small" onclick={() => { urls = [DEFAULT_INDEX, ...urls]; setIndexUrls(urls); void catalog.load(true); }}>Add Tiffin apps back</button>
+    <button class="link small" onclick={() => setUrls([DEFAULT_INDEX, ...urls])}>Add Tiffin apps back</button>
   {/if}
-</details>
-
-<InstallDialog bind:open={dialog} {entry} {pkg} onclose={closed} />
+</Dialog>
 
 <style>
-  .head {
-    margin-bottom: 20px;
-  }
-  .head p {
-    margin-top: 4px;
-    max-width: 44em;
-  }
-  .tools {
-    display: flex;
-    gap: 10px;
-    flex-wrap: wrap;
-    margin-bottom: 18px;
-  }
   .search {
     position: relative;
-    flex: 1;
-    min-width: 220px;
     display: flex;
     align-items: center;
+    margin-bottom: 16px;
   }
   .search :global(svg) {
     position: absolute;
     left: 12px;
     color: var(--ink-3);
+    pointer-events: none;
   }
   .search input {
-    padding-left: 40px;
-    border-radius: 999px;
+    height: 40px;
+    padding-left: 38px;
+    border-radius: var(--r);
+    background: var(--surface);
   }
-  .notice {
+  .gap {
     margin-bottom: 12px;
   }
   .list {
     list-style: none;
     margin: 0;
     padding: 0;
-    display: grid;
-    gap: 12px;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr));
   }
-  .item {
-    display: flex;
-    align-items: center;
-    gap: 14px;
-    width: 100%;
-    padding: 16px;
-    border: 0;
-    background: none;
-    color: inherit;
-    font: inherit;
-    text-align: left;
-    cursor: pointer;
-    border-radius: var(--radius);
+  .list .row {
+    position: relative;
+    min-height: 68px;
   }
-  .item:hover {
+  .list .row:hover {
     background: var(--surface-2);
   }
-  .meta {
-    flex: 1;
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
+  .hit {
+    position: absolute;
+    inset: 0;
+    border: 0;
+    background: none;
+    cursor: pointer;
   }
-  .title {
-    display: flex;
-    align-items: baseline;
-    gap: 8px;
+  .row-end {
+    position: relative;
   }
   .desc {
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    line-clamp: 2;
-    -webkit-box-orient: vertical;
     overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
-  .drop {
+  .sk {
+    height: 14px;
+    width: 50%;
+    border-radius: 4px;
+    background: var(--surface-2);
+  }
+  .empty {
+    padding: 24px 4px;
+  }
+  .dropping {
+    position: fixed;
+    inset: 12px;
+    z-index: 50;
     display: flex;
+    flex-direction: column;
     align-items: center;
-    gap: 12px;
-    margin: 20px 0;
-    padding: 18px;
-    border: 2px dashed var(--line);
-    border-radius: var(--radius);
-    color: var(--ink-2);
-    transition:
-      border-color 0.15s,
-      background 0.15s;
-  }
-  .drop.on {
-    border-color: var(--brand);
-    background: var(--brand-soft);
-    color: var(--brand);
-  }
-  .sources summary {
-    cursor: pointer;
-    display: flex;
+    justify-content: center;
     gap: 10px;
-    align-items: baseline;
-  }
-  .sources[open] summary {
-    margin-bottom: 12px;
-  }
-  .urls {
-    list-style: none;
-    padding: 0;
-    margin: 12px 0;
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-  }
-  .urls li {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-  }
-  .grow {
-    flex: 1;
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    overflow-wrap: anywhere;
+    border: 2px dashed var(--brand);
+    border-radius: var(--r-xl);
+    background: color-mix(in oklab, var(--brand-soft), transparent 10%);
+    color: var(--brand);
+    font-weight: 600;
+    pointer-events: none;
   }
   .add {
     display: flex;
     gap: 8px;
+  }
+  .mono {
+    overflow-wrap: anywhere;
+  }
+  @media (max-width: 520px) {
+    .hide-sm {
+      display: none;
+    }
   }
 </style>

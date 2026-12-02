@@ -1,16 +1,16 @@
 <script lang="ts">
-  // Checks a package, says plainly what it can do, and installs it.
+  // Checks a package, says what it can do, and installs it.
   import { session, message } from "../session.svelte";
   import { downloadEntry, type CatalogApp } from "../tiffin/catalog";
   import type { InstallPlan } from "../tiffin/core";
   import { Package } from "../tiffin/package";
   import { permNames, PERM_HELP } from "../tiffin/manifest";
   import { go } from "../router.svelte";
+  import { hex } from "../tiffin/bytes";
   import { kib } from "../format";
   import AppIcon from "./AppIcon.svelte";
   import Dialog from "./Dialog.svelte";
   import Icon from "./Icon.svelte";
-  import { toasts } from "./toast.svelte";
 
   let {
     open = $bindable(false),
@@ -29,11 +29,6 @@
   let total = $state(1);
   let keptIt = $state(true);
 
-  const USES: Record<string, string> = {
-    "age-plugin": "Encrypt and decrypt files with age, here or with the age command and age-plugin-tiffin.",
-    browser: "Websites use it when you sign in with a security key or passkey.",
-  };
-
   $effect(() => {
     if (open) void prepare();
   });
@@ -43,6 +38,7 @@
     error = "";
     accepted = false;
     plan = null;
+    p = null;
     try {
       p = pkg ?? (entry ? await downloadEntry(entry) : null);
       if (!p) throw new Error("Nothing to install");
@@ -89,72 +85,56 @@
   }
 
   function openApp() {
-    const key = p ? Array.from(p.identity.slice(0, 8), (b) => b.toString(16).padStart(2, "0")).join("") : "";
+    const key = p ? hex(p.identity.slice(0, 8)) : "";
     open = false;
     go(`app/${key}`);
   }
 
   const perms = $derived(p ? permNames(p.permissions) : []);
   const pct = $derived(Math.round((100 * done) / Math.max(1, total)));
+  const title = $derived(p?.title ?? entry?.title ?? entry?.name ?? "App");
+  const verb = $derived(plan?.what ?? "Install");
 </script>
 
-<Dialog bind:open {onclose} title={phase === "done" ? "Installed" : (plan?.what ?? "Install") + (p ? ` ${p.title}` : "")}>
-  {#if phase === "loading"}
-    <div class="center muted"><span class="spinner"></span> Downloading and checking…</div>
-  {:else if phase === "error"}
-    <div class="notice danger" role="alert"><Icon name="alert" /><span>{error}</span></div>
-  {:else if p && plan}
-    <div class="who">
-      <AppIcon appId={p.appId} title={p.title} size={56} />
-      <div>
-        <h3>{p.title}</h3>
-        <p class="muted small">Version {p.version}</p>
-      </div>
-    </div>
-    {#if p.about}<p>{p.about}</p>{/if}
+<Dialog bind:open {onclose} title={title} subtitle={p ? `Version ${p.version}` : ""}>
+  {#snippet header()}<AppIcon appId={p?.appId ?? entry?.app_id ?? ""} title={title} size={44} />{/snippet}
 
+  {#if phase === "loading"}
+    <div class="center"><span class="spinner"></span><span class="muted">Checking…</span></div>
+  {:else if phase === "error"}
+    <div class="callout danger" role="alert"><Icon name="alert" /><span>{error}</span></div>
+  {:else if p && plan}
     {#if phase === "review"}
+      {#if p.about}<p>{p.about}</p>{/if}
       {#if plan.blocked}
-        <div class="notice danger" role="alert"><Icon name="alert" /><span>{plan.blocked}</span></div>
+        <div class="callout danger" role="alert"><Icon name="alert" /><span>{plan.blocked}</span></div>
       {:else}
-        <div class="checked"><Icon name="check" size={18} /> Signed by its developer, and unchanged since</div>
+        <p class="verified"><Icon name="shield" size={16} /> Verified: signed by its developer, unchanged</p>
       {/if}
       {#each plan.warnings as w (w)}
-        <div class="notice warn"><Icon name="alert" /><span>{w}</span></div>
+        <div class="callout warn"><Icon name="alert" /><span>{w}</span></div>
       {/each}
-
-      <section>
-        <h4>It can</h4>
+      {#if perms.length}
         <ul class="perms">
-          {#each perms as n (n)}
-            <li><Icon name="check" size={16} /> {PERM_HELP[n] ?? n}</li>
-          {:else}
-            <li class="muted">Nothing beyond running on the Dabao</li>
-          {/each}
+          {#each perms as n (n)}<li><Icon name="check" size={15} /> {PERM_HELP[n] ?? n}</li>{/each}
         </ul>
-      </section>
-      <dl class="facts">
-        <div><dt>Memory</dt><dd>up to {kib(p.ram + p.span())}</dd></div>
-        <div><dt>Developer</dt><dd class="mono">{p.developerHex().slice(0, 16)}</dd></div>
-        {#if p.host.adapter && USES[p.host.adapter]}<div><dt>Use</dt><dd>{USES[p.host.adapter]}</dd></div>{/if}
-        {#if p.host.host_tool}<div><dt>Needs</dt><dd>{p.host.host_tool.name} on your computer</dd></div>{/if}
-        {#if entry}<div><dt>From</dt><dd>{entry.indexName}</dd></div>{/if}
-        <div><dt>App id</dt><dd class="mono small">{p.appId}</dd></div>
-      </dl>
+      {/if}
+      <p class="faint small facts">
+        Up to {kib(p.ram + p.span())} of memory · developer <span class="mono">{p.developerHex().slice(0, 8)}</span>{entry ? ` · ${entry.indexName}` : ""}
+      </p>
       {#if plan.needsForce}
-        <label class="accept"><input type="checkbox" bind:checked={accepted} /> I know why the developer changed; install anyway</label>
+        <label class="accept"><input type="checkbox" bind:checked={accepted} /> I know why the developer changed</label>
       {/if}
     {:else if phase === "installing"}
-      <div class="progress" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
+      <div class="progress" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="Installing">
         <div style="width:{pct}%"></div>
       </div>
-      <p class="muted small">Sending {p.title} to your Dabao… {pct}%</p>
+      <p class="muted small">Installing… {pct}%</p>
     {:else if phase === "done"}
-      <div class="notice brand">
-        <Icon name="check" />
-        <span>
-          {p.title} is running on your Dabao{keptIt ? " and starts every time it does" : " until it restarts"}.
-        </span>
+      <div class="done">
+        <span class="big"><Icon name="check" size={26} /></span>
+        <p><strong>{title} is ready</strong></p>
+        <p class="muted small">{keptIt ? "It starts with your Dabao." : "Until the Dabao restarts."}</p>
       </div>
     {/if}
   {/if}
@@ -162,22 +142,23 @@
   {#snippet actions()}
     {#if phase === "review" && plan && !plan.blocked}
       {#if !session.connected}
-        <button class="btn primary" onclick={() => session.connect()}><Icon name="usb" size={18} /> Connect to install</button>
+        <button class="btn primary" onclick={() => session.connect()}><Icon name="usb" size={16} /> Connect to install</button>
       {:else}
-        <button class="btn ghost" onclick={() => install(false)} disabled={plan.needsForce && !accepted}
-          title="Runs until the Dabao restarts; no pairing needed">Try until restart</button>
+        <button class="btn quiet" onclick={() => install(false)} disabled={plan.needsForce && !accepted} title="Runs until the Dabao restarts">
+          Try until restart
+        </button>
         <button class="btn primary" onclick={() => install(true)} disabled={plan.needsForce && !accepted}>
-          {session.snapshot?.paired ? plan.what : `Pair and ${plan.what.toLowerCase()}`}
+          {session.snapshot?.paired ? verb : `Pair and ${verb.toLowerCase()}`}
         </button>
       {/if}
     {:else if phase === "done"}
-      <button class="btn ghost" onclick={() => (open = false)}>Close</button>
-      <button class="btn primary" onclick={openApp}>Open {p?.title}</button>
+      <button class="btn" onclick={() => (open = false)}>Close</button>
+      <button class="btn primary" onclick={openApp}>Open</button>
     {:else if phase === "error"}
-      <button class="btn ghost" onclick={() => (open = false)}>Close</button>
+      <button class="btn" onclick={() => (open = false)}>Close</button>
       <button class="btn primary" onclick={prepare}>Try again</button>
     {:else if phase !== "installing"}
-      <button class="btn ghost" onclick={() => (open = false)}>Cancel</button>
+      <button class="btn" onclick={() => (open = false)}>Cancel</button>
     {/if}
   {/snippet}
 </Dialog>
@@ -187,92 +168,79 @@
     display: flex;
     align-items: center;
     gap: 12px;
-    padding: 24px 0;
+    padding: 20px 0;
   }
-  .who {
+  .verified {
     display: flex;
     align-items: center;
-    gap: 14px;
-  }
-  .checked {
-    display: flex;
-    align-items: center;
-    gap: 8px;
+    gap: 7px;
     color: var(--ok);
-    font-weight: 600;
-    font-size: 0.92rem;
-  }
-  h4 {
-    font-size: 0.8rem;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
-    color: var(--ink-3);
-    margin: 0 0 8px;
+    font-weight: 550;
+    font-size: 0.9rem;
   }
   .perms {
     list-style: none;
     margin: 0;
-    padding: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
+    padding: 12px 14px;
+    display: grid;
+    gap: 7px;
+    border-radius: var(--r);
+    background: var(--bg-sunk);
+    border: 1px solid var(--line);
   }
   .perms li {
     display: flex;
-    gap: 8px;
+    gap: 9px;
     align-items: flex-start;
   }
   .perms :global(svg) {
-    color: var(--brand);
+    color: var(--ink-3);
     margin-top: 3px;
     flex: none;
-  }
-  .facts {
-    margin: 0;
-    display: grid;
-    gap: 8px;
-    padding: 12px 14px;
-    border-radius: var(--radius-sm);
-    background: var(--surface-2);
-  }
-  .facts div {
-    display: grid;
-    grid-template-columns: 90px 1fr;
-    gap: 12px;
-  }
-  dt {
-    color: var(--ink-3);
-    font-size: 0.88rem;
-  }
-  dd {
-    margin: 0;
-    min-width: 0;
-    overflow-wrap: anywhere;
   }
   .accept {
     display: flex;
     gap: 10px;
-    align-items: flex-start;
-    font-weight: 600;
+    align-items: center;
+    font-weight: 550;
   }
   .progress {
-    height: 10px;
-    border-radius: 999px;
-    background: var(--surface-2);
+    height: 6px;
+    border-radius: 9px;
+    background: var(--surface-3);
     overflow: hidden;
+    margin-top: 6px;
   }
   .progress div {
     height: 100%;
     background: var(--brand);
-    transition: width 0.2s;
+    transition: width 0.25s var(--ease);
+  }
+  .done {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    padding: 12px 0;
+    text-align: center;
+  }
+  .big {
+    display: grid;
+    place-items: center;
+    width: 52px;
+    height: 52px;
+    margin-bottom: 8px;
+    border-radius: 50%;
+    background: var(--ok-soft);
+    color: var(--ok);
   }
   .spinner {
-    width: 18px;
-    height: 18px;
+    width: 16px;
+    height: 16px;
     border-radius: 50%;
-    border: 2px solid var(--line);
-    border-top-color: var(--brand);
-    animation: spin 0.8s linear infinite;
+    border: 2px solid var(--line-strong);
+    border-top-color: var(--ink);
+    animation: spin 0.7s linear infinite;
   }
   @keyframes spin {
     to {

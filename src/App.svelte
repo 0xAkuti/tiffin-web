@@ -1,7 +1,9 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { session, RELAY } from "./lib/session.svelte";
+  import { catalog } from "./lib/catalog.svelte";
   import { router, href } from "./lib/router.svelte";
+  import AppIcon from "./lib/ui/AppIcon.svelte";
   import Icon from "./lib/ui/Icon.svelte";
   import Logo from "./lib/ui/Logo.svelte";
   import Toasts from "./lib/ui/Toasts.svelte";
@@ -13,15 +15,22 @@
   import Dabao from "./routes/Dabao.svelte";
   import Encrypt from "./routes/Encrypt.svelte";
 
+  const r = $derived(router.route);
+  // pages that work without a Dabao
+  const open = $derived(r.name === "encrypt" || (r.name === "get" && !session.connected));
+  const apps = $derived([...(session.snapshot?.apps ?? [])].sort((a, b) => a.title.localeCompare(b.title)));
+  const attention = $derived(session.snapshot ? session.snapshot.origin === 0 || !session.snapshot.paired : false);
+
   const tabs = [
     { name: "apps", path: "", label: "Apps", icon: "grid" },
     { name: "get", path: "get", label: "Get apps", icon: "bag" },
-    { name: "dabao", path: "dabao", label: "Your Dabao", icon: "board" },
+    { name: "dabao", path: "dabao", label: "Dabao", icon: "board" },
   ] as const;
+  const tab = $derived(r.name === "app" ? "apps" : r.name);
 
-  const active = $derived(router.route.name === "app" ? "apps" : router.route.name);
-  // pages that work without a Dabao
-  const open = $derived(router.route.name === "encrypt" || (router.route.name === "get" && !session.connected));
+  $effect(() => {
+    if (session.connected) void catalog.load();
+  });
 
   onMount(() => {
     if (RELAY && new URLSearchParams(location.search).has("relay")) void session.connectRelay();
@@ -29,228 +38,318 @@
   });
 </script>
 
-<div class="shell" class:withnav={session.connected}>
-  <header class="top">
-    <div class="bar">
-      <a class="brand" href={href("")} aria-label="Tiffin: your apps"><Logo /> <span>Tiffin</span></a>
-      {#if session.connected}
-        <nav class="tabs" aria-label="Main">
-          {#each tabs as t (t.name)}
-            <a href={href(t.path)} class:on={active === t.name} aria-current={active === t.name ? "page" : undefined}>{t.label}</a>
+{#if session.connected}
+  <div class="frame">
+    <aside class="side" aria-label="Tiffin">
+      <a class="brand" href={href("")}><Logo size={24} /><span>Tiffin</span></a>
+      <nav class="nav" aria-label="Main">
+        <a href={href("")} class:on={r.name === "apps"} aria-current={r.name === "apps" ? "page" : undefined}><Icon name="grid" /> Apps</a>
+        <a href={href("get")} class:on={r.name === "get"} aria-current={r.name === "get" ? "page" : undefined}><Icon name="bag" /> Get apps</a>
+      </nav>
+      {#if apps.length}
+        <p class="label">On your Dabao</p>
+        <nav class="applist" aria-label="Your apps">
+          {#each apps as a (a.key)}
+            <a href={href(`app/${a.key}`)} class:on={r.name === "app" && r.arg === a.key} aria-current={r.name === "app" && r.arg === a.key ? "page" : undefined}>
+              <AppIcon appId={a.appId} title={a.title} size={22} />
+              <span class="name">{a.title}</span>
+              {#if catalog.updateFor(a)}<span class="pip brand" title="Update available"></span>
+              {:else if a.state === "stopped"}<span class="pip warn" title={a.status}></span>
+              {:else if a.touchLeft}<span title="Unlocked"><Icon name="unlock" size={13} /></span>{/if}
+            </a>
           {/each}
         </nav>
       {/if}
-      <div class="device">
-        {#if session.connected}
-          <a class="pill ok" href={href("dabao")} title={session.label}>
-            <span class="dot"></span>
-            <span class="pill-text">{session.snapshot?.paired === false ? "Connected" : "Dabao"}</span>
-          </a>
-        {:else if session.status === "lost"}
-          <span class="pill warn"><span class="dot"></span><span class="pill-text">Reconnecting…</span></span>
-        {:else if session.status === "connecting"}
-          <span class="pill"><span class="dot"></span><span class="pill-text">Connecting…</span></span>
-        {:else if session.status !== "unsupported"}
-          <button class="btn primary small" onclick={() => session.connect()}><Icon name="usb" size={16} /> Connect</button>
-        {/if}
-      </div>
-    </div>
-  </header>
+      <a class="device" href={href("dabao")} class:on={r.name === "dabao"} aria-current={r.name === "dabao" ? "page" : undefined}>
+        <span class="dev-ico"><Icon name="board" /></span>
+        <span class="dev-text">
+          <strong>Dabao</strong>
+          <span class="faint small">
+            {#if session.loading && !session.snapshot}Connecting…{:else if attention}{session.snapshot?.origin === 0 ? "Not set up" : "Not paired"}{:else}Connected{/if}
+          </span>
+        </span>
+        <span class="pip" class:ok={!attention} class:warn={attention}></span>
+      </a>
+    </aside>
 
-  <main class="main">
-    {#if session.status === "lost" && !open}
-      <div class="lost card pad">
-        <Icon name="usb" size={28} />
-        <div>
-          <h2>The Dabao was disconnected</h2>
-          <p class="muted">Plug it back in; this page picks it up again by itself.</p>
-        </div>
-        <button class="btn ghost" onclick={() => session.connect()}>Choose it again</button>
-      </div>
-    {:else if !session.connected && !open}
-      <Landing />
-    {:else if router.route.name === "encrypt"}
-      <Encrypt />
-    {:else if router.route.name === "get"}
-      <GetApps />
-    {:else if router.route.name === "app"}
-      <AppPage key={router.route.arg} />
-    {:else if router.route.name === "dabao"}
-      <Dabao />
-    {:else}
-      <Apps />
-    {/if}
-  </main>
+    <header class="mbar">
+      <a class="brand" href={href("")}><Logo size={22} /><span>Tiffin</span></a>
+    </header>
 
-  {#if session.connected}
-    <nav class="bottom" aria-label="Main">
+    <main class="main" style="view-transition-name: main">
+      {#if r.name === "encrypt"}
+        <Encrypt />
+      {:else if r.name === "get"}
+        <GetApps />
+      {:else if r.name === "app"}
+        <AppPage key={r.arg} />
+      {:else if r.name === "dabao"}
+        <Dabao />
+      {:else}
+        <Apps />
+      {/if}
+    </main>
+
+    <nav class="tabs" aria-label="Main">
       {#each tabs as t (t.name)}
-        <a href={href(t.path)} class:on={active === t.name} aria-current={active === t.name ? "page" : undefined}>
-          <Icon name={t.icon} size={22} />
+        <a href={href(t.path)} class:on={tab === t.name} aria-current={tab === t.name ? "page" : undefined}>
+          <span class="ti"><Icon name={t.icon} size={22} />{#if t.name === "dabao" && attention}<span class="pip warn"></span>{/if}</span>
           <span>{t.label}</span>
         </a>
       {/each}
     </nav>
-  {/if}
-</div>
+  </div>
+{:else}
+  <div class="plain">
+    <header class="pbar">
+      <a class="brand" href={href("")}><Logo size={22} /><span>Tiffin</span></a>
+      {#if open && session.status !== "unsupported"}
+        <button class="btn sm" onclick={() => session.connect()}><Icon name="usb" size={15} /> Connect</button>
+      {/if}
+    </header>
+    <main class="main" style="view-transition-name: main">
+      {#if session.status === "lost" && !open}
+        <div class="lost">
+          <Icon name="plug" size={28} />
+          <h1>Dabao disconnected</h1>
+          <p class="muted">Plug it back in. This page reconnects by itself.</p>
+          <button class="btn" onclick={() => session.connect()}>Choose it again</button>
+        </div>
+      {:else if r.name === "encrypt"}
+        <Encrypt />
+      {:else if r.name === "get"}
+        <GetApps />
+      {:else}
+        <Landing />
+      {/if}
+    </main>
+  </div>
+{/if}
 
 <TouchPrompt />
 <Toasts />
 
 <style>
-  .shell {
+  .brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    color: var(--ink);
+    text-decoration: none;
+    font-weight: 650;
+    font-size: 1.02rem;
+    letter-spacing: -0.01em;
+  }
+
+  /* --- connected: sidebar + main --- */
+  .frame {
+    min-height: 100dvh;
+  }
+  .side {
+    display: none;
+  }
+  .mbar {
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    display: flex;
+    align-items: center;
+    height: calc(52px + env(safe-area-inset-top, 0px));
+    padding: env(safe-area-inset-top, 0px) var(--gutter) 0;
+    background: color-mix(in oklab, var(--bg), transparent 12%);
+    backdrop-filter: saturate(1.6) blur(14px);
+    border-bottom: 1px solid var(--line);
+  }
+  .main {
+    width: 100%;
+    max-width: 920px;
+    margin: 0 auto;
+    padding: 24px var(--gutter) calc(96px + env(safe-area-inset-bottom, 0px));
+  }
+  .tabs {
+    position: fixed;
+    z-index: 30;
+    inset: auto 0 0;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px));
+    background: color-mix(in oklab, var(--surface), transparent 10%);
+    backdrop-filter: saturate(1.6) blur(14px);
+    border-top: 1px solid var(--line);
+  }
+  .tabs a {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    padding: 6px 0 4px;
+    color: var(--ink-3);
+    text-decoration: none;
+    font-size: 0.72rem;
+    font-weight: 550;
+  }
+  .tabs a.on {
+    color: var(--ink);
+  }
+  .ti {
+    position: relative;
+    display: flex;
+  }
+  .ti .pip {
+    position: absolute;
+    top: -1px;
+    right: -3px;
+  }
+
+  @media (min-width: 960px) {
+    .frame {
+      display: grid;
+      grid-template-columns: 252px 1fr;
+    }
+    .mbar,
+    .tabs {
+      display: none;
+    }
+    .side {
+      position: sticky;
+      top: 0;
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      padding: 18px 12px 14px;
+      border-right: 1px solid var(--line);
+      background: var(--bg-sunk);
+      overflow-y: auto;
+    }
+    .side .brand {
+      padding: 4px 10px 18px;
+    }
+    .main {
+      padding: 40px var(--gutter) 64px;
+    }
+  }
+  .nav,
+  .applist {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+  }
+  .nav a,
+  .applist a,
+  .device {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    height: 34px;
+    padding: 0 10px;
+    border-radius: var(--r-sm);
+    color: var(--ink-2);
+    text-decoration: none;
+    font-weight: 500;
+  }
+  .nav a:hover,
+  .applist a:hover,
+  .device:hover {
+    background: var(--surface-2);
+    color: var(--ink);
+  }
+  .nav a.on,
+  .applist a.on,
+  .device.on {
+    background: var(--surface);
+    color: var(--ink);
+    box-shadow:
+      var(--shadow-sm),
+      0 0 0 1px var(--line);
+  }
+  .label {
+    margin: 18px 10px 6px;
+    color: var(--ink-3);
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+  }
+  .name {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .device {
+    margin-top: auto;
+    height: auto;
+    padding: 10px;
+  }
+  .dev-ico {
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    border-radius: 9px;
+    background: var(--surface-3);
+    color: var(--ink-2);
+  }
+  .dev-text {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    line-height: 1.3;
+    color: var(--ink);
+  }
+  .pip {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--ink-3);
+    flex: none;
+  }
+  .pip.ok {
+    background: var(--ok);
+    box-shadow: 0 0 0 3px var(--ok-soft);
+  }
+  .pip.warn {
+    background: var(--accent);
+  }
+  .pip.brand {
+    background: var(--brand);
+  }
+
+  /* --- not connected --- */
+  .plain {
     min-height: 100dvh;
     display: flex;
     flex-direction: column;
   }
-  .top {
-    position: sticky;
-    top: 0;
-    z-index: 40;
-    padding-top: env(safe-area-inset-top, 0px);
-    background: color-mix(in oklab, var(--bg), transparent 15%);
-    backdrop-filter: saturate(1.4) blur(12px);
-    border-bottom: 1px solid var(--line);
-  }
-  .bar {
-    max-width: 1120px;
-    margin: 0 auto;
-    height: var(--header);
-    padding: 0 var(--gutter);
+  .pbar {
     display: flex;
     align-items: center;
-    gap: 24px;
-  }
-  .brand {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    color: var(--ink);
-    text-decoration: none;
-    font-weight: 750;
-    font-size: 1.15rem;
-    letter-spacing: -0.01em;
-  }
-  .tabs {
-    display: none;
-    gap: 4px;
-  }
-  .tabs a {
-    padding: 8px 14px;
-    border-radius: 999px;
-    color: var(--ink-2);
-    text-decoration: none;
-    font-weight: 600;
-  }
-  .tabs a:hover {
-    background: var(--surface-2);
-    color: var(--ink);
-  }
-  .tabs a.on {
-    background: var(--ink);
-    color: var(--bg);
-  }
-  .device {
-    margin-left: auto;
-  }
-  .pill {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    height: 34px;
-    padding: 0 14px;
-    border-radius: 999px;
-    border: 1px solid var(--line);
-    background: var(--surface);
-    color: var(--ink-2);
-    font-weight: 600;
-    font-size: 0.9rem;
-    text-decoration: none;
-  }
-  .pill.ok .dot {
-    color: var(--ok);
-    box-shadow: 0 0 0 3px var(--ok-soft);
-  }
-  .pill.warn .dot {
-    color: var(--warn);
-    animation: blink 1s infinite alternate;
-  }
-  .main {
-    flex: 1;
+    justify-content: space-between;
+    height: calc(60px + env(safe-area-inset-top, 0px));
+    padding: env(safe-area-inset-top, 0px) var(--gutter) 0;
+    max-width: 1080px;
     width: 100%;
-    max-width: 1120px;
     margin: 0 auto;
-    padding: clamp(20px, 4vw, 40px) var(--gutter) 48px;
   }
-  .withnav .main {
-    padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px));
-  }
-  .bottom {
-    position: fixed;
-    z-index: 40;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px));
-    background: color-mix(in oklab, var(--surface), transparent 8%);
-    backdrop-filter: saturate(1.4) blur(12px);
-    border-top: 1px solid var(--line);
-  }
-  .bottom a {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 2px;
-    padding: 6px 4px;
-    border-radius: 12px;
-    color: var(--ink-3);
-    text-decoration: none;
-    font-size: 0.75rem;
-    font-weight: 600;
-  }
-  .bottom a.on {
-    color: var(--brand);
+  .plain .main {
+    flex: 1;
+    max-width: 1080px;
+    padding-bottom: 48px;
   }
   .lost {
     display: flex;
+    flex-direction: column;
     align-items: center;
-    gap: 16px;
-    flex-wrap: wrap;
-    max-width: 640px;
-    margin: 8vh auto 0;
+    gap: 10px;
+    margin-top: 16vh;
+    text-align: center;
     color: var(--ink-2);
   }
-  .lost div {
-    flex: 1;
-    min-width: 200px;
-  }
-  .lost h2 {
+  .lost h1 {
     color: var(--ink);
   }
-  @media (min-width: 760px) {
-    .tabs {
-      display: flex;
-    }
-    .bottom {
-      display: none;
-    }
-    .withnav .main {
-      padding-bottom: 48px;
-    }
-  }
-  @media (max-width: 420px) {
-    .pill-text {
-      display: none;
-    }
-    .pill {
-      padding: 0 11px;
-    }
-  }
-  @keyframes blink {
-    to {
-      opacity: 0.3;
-    }
+  .lost .btn {
+    margin-top: 8px;
   }
 </style>

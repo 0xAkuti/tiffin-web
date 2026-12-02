@@ -1,19 +1,18 @@
 <script lang="ts" module>
-  // Tiffin's own apps get a picture; any other app gets its initial on a colour from its id.
-  const KNOWN: Record<string, [string, string]> = {
-    "io.github.0xakuti.tiffin.age": ["key", "#7a4fd1"],
-    "io.github.0xakuti.tiffin.fido": ["shield", "#1f7a5c"],
-    "io.github.0xakuti.tiffin.totp": ["clock", "#c2571f"],
-    "io.github.0xakuti.tiffin.ssh": ["terminal", "#2b5fab"],
-    "io.github.0xakuti.tiffin.eth": ["diamond", "#4a55b8"],
-    "io.github.0xakuti.tiffin.hello": ["wave", "#b3426a"],
+  // Tiffin's own apps get a picture; any other app its initial on a hue from its id.
+  const KNOWN: Record<string, [string, number]> = {
+    "io.github.0xakuti.tiffin.age": ["key", 295],
+    "io.github.0xakuti.tiffin.fido": ["shield", 160],
+    "io.github.0xakuti.tiffin.totp": ["clock", 45],
+    "io.github.0xakuti.tiffin.ssh": ["terminal", 250],
+    "io.github.0xakuti.tiffin.eth": ["diamond", 275],
+    "io.github.0xakuti.tiffin.hello": ["wave", 0],
   };
-  const HUES = ["#8a5a2b", "#2f6f8f", "#6f4ea8", "#2e7d5b", "#a8463b", "#4a5fb0", "#8d6b14", "#7a3f7a"];
 
-  function hash(s: string): number {
+  function hue(s: string): number {
     let h = 2166136261;
     for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
-    return h >>> 0;
+    return (h >>> 0) % 360;
   }
 </script>
 
@@ -22,45 +21,45 @@
 
   let { appId, title, size = 48 }: { appId: string; title: string; size?: number } = $props();
   const known = $derived(KNOWN[appId]);
-  const color = $derived(known?.[1] ?? HUES[hash(appId) % HUES.length]);
+  const h = $derived(known?.[1] ?? hue(appId));
 </script>
 
-<div class="tin" style="--c:{color}; --s:{size}px" aria-hidden="true">
+<span class="tin" style="--h:{h}; --s:{size}px" aria-hidden="true">
   {#if known}
-    <Icon name={known[0]} size={Math.round(size * 0.5)} stroke={2} />
+    <Icon name={known[0]} size={Math.round(size * 0.48)} stroke={size < 32 ? 2 : 1.9} />
   {:else}
-    <span>{(title || "?").slice(0, 1).toUpperCase()}</span>
+    <span class="ch">{(title || "?").slice(0, 1).toUpperCase()}</span>
   {/if}
-</div>
+</span>
 
 <style>
-  /* a tin: a rounded box with a lid line */
+  /* a tin: a squircle in the app's hue, lit from above, with a faint lid line */
   .tin {
     position: relative;
     flex: none;
     width: var(--s);
     height: var(--s);
-    border-radius: calc(var(--s) * 0.28);
-    display: grid;
+    border-radius: calc(var(--s) * 0.29);
+    display: inline-grid;
     place-items: center;
-    color: #fff;
-    background: linear-gradient(160deg, color-mix(in oklab, var(--c), #fff 18%), var(--c));
+    color: white;
+    background: linear-gradient(180deg, oklch(0.7 0.14 var(--h)), oklch(0.56 0.15 var(--h)));
     box-shadow:
-      inset 0 -2px 0 rgb(0 0 0 / 18%),
-      0 1px 2px rgb(0 0 0 / 12%);
+      inset 0 1px 0 oklch(1 0 0 / 0.3),
+      inset 0 -1px 0 oklch(0 0 0 / 0.15),
+      0 1px 2px oklch(0.2 0.05 var(--h) / 0.25);
   }
   .tin::after {
     content: "";
     position: absolute;
-    left: 14%;
-    right: 14%;
-    top: 22%;
-    height: 1.5px;
-    border-radius: 2px;
-    background: rgb(255 255 255 / 28%);
+    left: 18%;
+    right: 18%;
+    top: 24%;
+    height: 1px;
+    background: oklch(1 0 0 / 0.22);
   }
-  span {
-    font-weight: 700;
+  .ch {
+    font-weight: 650;
     font-size: calc(var(--s) * 0.44);
     line-height: 1;
   }

@@ -122,29 +122,27 @@
 <div class="qr" class:on={dragging} role="group" aria-label="Add from a QR code"
   ondragover={(e) => { e.preventDefault(); dragging = true; }} ondragleave={() => (dragging = false)} ondrop={drop}>
   {#if mode === "idle"}
-    <div class="head">
-      <span class="ico"><Icon name="grid" size={20} /></span>
-      <div>
-        <strong>Add from the QR code</strong>
-        <span class="muted small">The code the website shows when you turn on 2-step login, or an export from another authenticator app.</span>
-      </div>
-    </div>
-    <div class="row">
-      {#if canScreen}<button type="button" class="btn primary small" onclick={() => start("screen")}><Icon name="laptop" size={16} /> Scan from screen</button>{/if}
-      {#if canCamera}<button type="button" class="btn small" class:primary={!canScreen} onclick={() => start("camera")}><Icon name="eye" size={16} /> Camera</button>{/if}
-      <button type="button" class="btn small ghost" onclick={() => input?.click()}><Icon name="file" size={16} /> Image…</button>
+    <p class="lbl">Scan the QR code</p>
+    <div class="opts">
+      {#if canScreen}
+        <button type="button" class="opt" onclick={() => start("screen")}><Icon name="monitor" size={20} /><span>Scan from screen</span></button>
+      {/if}
+      {#if canCamera}
+        <button type="button" class="opt" onclick={() => start("camera")}><Icon name="camera" size={20} /><span>Camera</span></button>
+      {/if}
+      <button type="button" class="opt" onclick={() => input?.click()}><Icon name="image" size={20} /><span>Image</span></button>
       <input bind:this={input} type="file" accept="image/*" hidden onchange={(e) => { const f = e.currentTarget.files?.[0]; if (f) void fromImage(f); e.currentTarget.value = ""; }} />
     </div>
-    <p class="faint small">Or paste a screenshot or an <code>otpauth://</code> link here.</p>
+    <p class="faint small">Or paste a screenshot or <code>otpauth://</code> link.</p>
   {:else}
     <div class="view">
       <!-- svelte-ignore a11y_media_has_caption -->
       <video bind:this={video} playsinline muted></video>
       <span class="frame" aria-hidden="true"></span>
     </div>
-    <div class="row spread">
-      <span class="muted small">{mode === "screen" ? "Show the QR code in the window you shared…" : "Hold the QR code in front of the camera…"}</span>
-      <button type="button" class="btn small ghost" onclick={stop}>Cancel</button>
+    <div class="scanning">
+      <span class="muted small">{mode === "screen" ? "Looking for a QR code on the shared screen…" : "Hold the QR code up to the camera…"}</span>
+      <button type="button" class="btn sm" onclick={stop}>Cancel</button>
     </div>
   {/if}
   {#if error}<p class="err small" role="alert">{error}</p>{/if}
@@ -154,37 +152,51 @@
   .qr {
     display: flex;
     flex-direction: column;
-    gap: 12px;
-    padding: 14px;
-    border-radius: var(--radius-sm);
-    background: var(--brand-soft);
-    border: 2px solid transparent;
+    gap: 10px;
+    border-radius: var(--r);
+    outline: 2px dashed transparent;
+    outline-offset: 4px;
   }
   .qr.on {
-    border-color: var(--brand);
+    outline-color: var(--brand);
   }
-  .head {
-    display: flex;
-    gap: 12px;
-    align-items: flex-start;
+  .lbl {
+    font-weight: 550;
+    font-size: 0.88rem;
   }
-  .head div {
+  .opts {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+    gap: 8px;
+  }
+  .opt {
     display: flex;
     flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    padding: 16px 8px 14px;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--r);
+    background: var(--surface);
+    color: var(--ink);
+    font: inherit;
+    font-weight: 550;
+    font-size: 0.88rem;
+    cursor: pointer;
+    transition:
+      background 0.15s,
+      border-color 0.15s;
   }
-  .ico {
-    display: grid;
-    place-items: center;
-    width: 36px;
-    height: 36px;
-    flex: none;
-    border-radius: 10px;
-    background: var(--brand);
-    color: var(--brand-ink);
+  .opt:hover {
+    background: var(--surface-2);
+    border-color: var(--ink-3);
+  }
+  .opt :global(svg) {
+    color: var(--brand);
   }
   .view {
     position: relative;
-    border-radius: 12px;
+    border-radius: var(--r);
     overflow: hidden;
     background: #000;
     aspect-ratio: 4 / 3;
@@ -198,11 +210,17 @@
   }
   .frame {
     position: absolute;
-    inset: 18%;
-    border: 3px solid rgb(255 255 255 / 85%);
-    border-radius: 16px;
-    box-shadow: 0 0 0 999px rgb(0 0 0 / 25%);
+    inset: 16%;
+    border: 2px solid oklch(1 0 0 / 0.85);
+    border-radius: 18px;
+    box-shadow: 0 0 0 999px oklch(0 0 0 / 0.3);
     pointer-events: none;
+  }
+  .scanning {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
   }
   .err {
     color: var(--danger);

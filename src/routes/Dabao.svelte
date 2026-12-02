@@ -1,16 +1,18 @@
 <script lang="ts">
   import { session, message, RELAY } from "../lib/session.svelte";
-  import { keysText } from "../lib/tiffin/core";
+  import { router } from "../lib/router.svelte";
   import { backupParse } from "../lib/tiffin/device";
   import { kib, save, readFile, shortKey } from "../lib/format";
   import Dialog from "../lib/ui/Dialog.svelte";
   import Icon from "../lib/ui/Icon.svelte";
+  import PageHeader from "../lib/ui/PageHeader.svelte";
   import SetupDialog from "../lib/ui/SetupDialog.svelte";
   import { toasts } from "../lib/ui/toast.svelte";
 
   const s = $derived(session.snapshot);
 
-  let setup = $state(false);
+  let setup = $state(router.route.query.has("setup"));
+  let computers = $state(false);
   let unpairing = $state<{ key: string; mine: boolean } | null>(null);
   let restoreData = $state<{ name: string; data: Uint8Array } | null>(null);
   let erasing = $state(false);
@@ -32,13 +34,13 @@
     }
   }
 
-  const pair = () => act(() => session.tiffin.pair(), "This browser is paired with your Dabao");
+  const pair = () => act(() => session.tiffin.pair(), "Browser paired");
 
   async function unpair() {
     if (!unpairing) return;
     const u = unpairing;
     unpairing = null;
-    await act(() => session.tiffin.unpair(u.key), u.mine ? "This browser is no longer paired" : "Computer unpaired");
+    await act(() => session.tiffin.unpair(u.key), u.mine ? "Browser unpaired" : "Computer unpaired");
   }
 
   async function backup() {
@@ -46,7 +48,7 @@
     await act(async () => {
       const data = await session.tiffin.backup((d, t) => (backupPct = Math.round((100 * d) / t)));
       save(data, `dabao-${new Date().toISOString().slice(0, 10)}.tfb`);
-    }, "Backup saved. It opens only on this Dabao, or one set up with the same recovery phrase.");
+    }, "Backup saved");
     backupPct = null;
   }
 
@@ -71,231 +73,182 @@
   async function erase() {
     erasing = false;
     eraseText = "";
-    await act(() => session.tiffin.reset(), "Your Dabao is erased. Set it up again to use apps that keep keys.");
+    await act(() => session.tiffin.reset(), "Dabao erased");
   }
 
   async function lock() {
     await act(async () => {
       const n = await session.tiffin.lock();
-      toasts.show(n ? `Locked ${n === 1 ? "1 app" : `${n} apps`}: they ask for a touch again` : "Nothing was unlocked");
+      toasts.show(n ? `Locked ${n === 1 ? "1 app" : `${n} apps`}` : "Nothing was unlocked");
     }, "");
   }
+
+  const appCount = $derived(s ? s.firmware.length + s.apps.length : 0);
 </script>
 
-<div class="head">
-  <div>
-    <h1>Your Dabao</h1>
-    <p class="muted">
-      {[
-        session.label,
-        s && `${s.firmware.length + s.apps.length === 1 ? "1 app" : `${s.firmware.length + s.apps.length} apps`}, ${s.storedCount} of 16 install places used`,
-      ]
-        .filter(Boolean)
-        .join(" · ")}
-    </p>
-  </div>
-  <button class="btn ghost" onclick={() => session.disconnect()}>Disconnect</button>
-</div>
+<PageHeader title="Dabao" subtitle={s ? `${appCount === 1 ? "1 app" : `${appCount} apps`} · ${session.label}` : session.label}>
+  {#snippet actions()}
+    <button class="btn quiet" onclick={() => session.disconnect()}><Icon name="logout" size={16} /><span class="hide-sm">Disconnect</span></button>
+  {/snippet}
+</PageHeader>
 
 {#if s}
-  <div class="grid">
-    <section class="card pad stack">
-      <div class="sh"><span class="ico"><Icon name="key" /></span><h2>Keys</h2></div>
-      {#if s.origin === 0}
-        <p>Your Dabao has no keys yet. Set it up to give its apps keys, made from a recovery phrase you keep on paper.</p>
-        <div class="row"><button class="btn primary" onclick={() => (setup = true)}>Set up</button></div>
-      {:else}
-        <p><span class="chip ok"><Icon name="check" size={13} /> {keysText(s.origin)}</span></p>
-        <p class="muted small">Every app’s keys come from your recovery phrase. With the words, a new Dabao gets the same keys back.</p>
-      {/if}
-    </section>
+  <h2 class="group-title">Security</h2>
+  <div class="group">
+    <div class="row">
+      <span class="row-ico"><Icon name="words" /></span>
+      <span class="row-text">
+        <span>Keys</span>
+        <span class="sub">{s.origin === 0 ? "Not set up yet" : "From your recovery phrase"}</span>
+      </span>
+      <span class="row-end">
+        {#if s.origin === 0}
+          <button class="btn sm primary" onclick={() => (setup = true)}>Set up</button>
+        {:else}
+          <span class="badge ok"><Icon name="check" size={12} /> Set up</span>
+        {/if}
+      </span>
+    </div>
+    <div class="row">
+      <span class="row-ico"><Icon name="laptop" /></span>
+      <span class="row-text">
+        <span>This browser</span>
+        <span class="sub">{s.paired ? "Paired: can install and remove apps" : "Not paired"}</span>
+      </span>
+      <span class="row-end">
+        {#if !s.paired}<button class="btn sm primary" onclick={pair} disabled={busy}>Pair</button>{/if}
+      </span>
+    </div>
+    <button class="row" onclick={() => (computers = true)}>
+      <span class="row-ico"><Icon name="users" /></span>
+      <span class="row-text"><span>Paired computers</span><span class="sub">{s.computers.length} of 4</span></span>
+      <span class="row-end"><Icon name="next" size={16} /></span>
+    </button>
+    <button class="row" onclick={lock} disabled={busy}>
+      <span class="row-ico"><Icon name="lock" /></span>
+      <span class="row-text"><span>Lock now</span><span class="sub">Apps unlocked by a hold need a touch again</span></span>
+    </button>
+  </div>
 
-    <section class="card pad stack">
-      <div class="sh"><span class="ico"><Icon name="laptop" /></span><h2>Computers</h2></div>
-      <p class="muted small">Paired computers and browsers can install and remove apps, back up and erase. Up to 4.</p>
-      {#if s.computers.length}
-        <ul class="computers">
-          {#each s.computers as k (k)}
-            <li>
-              <Icon name={k === s.thisComputer ? "globe" : "laptop"} size={18} />
-              <span class="grow">
-                {#if k === s.thisComputer}<strong>This browser</strong>{:else}<span>Computer</span>{/if}
-                <span class="mono faint small">{shortKey(k)}</span>
-              </span>
-              <button class="btn small ghost" onclick={() => (unpairing = { key: k, mine: k === s.thisComputer })} disabled={!s.paired}>Unpair</button>
-            </li>
-          {/each}
-        </ul>
-      {:else}
-        <p class="muted">None yet.</p>
-      {/if}
-      {#if !s.paired}
-        <div class="row"><button class="btn primary" onclick={pair} disabled={busy}>Pair this browser</button></div>
-      {/if}
-    </section>
+  <h2 class="group-title">Data</h2>
+  <div class="group">
+    <button class="row" onclick={backup} disabled={busy || !s.paired || s.origin === 0}>
+      <span class="row-ico"><Icon name="download" /></span>
+      <span class="row-text">
+        <span>{backupPct !== null ? `Backing up… ${backupPct}%` : "Back up"}</span>
+        <span class="sub">Passkeys, PIN, authenticator accounts — sealed to this Dabao</span>
+      </span>
+    </button>
+    <button class="row" onclick={() => restoreInput?.click()} disabled={busy || !s.paired}>
+      <span class="row-ico"><Icon name="restore" /></span>
+      <span class="row-text"><span>Restore</span><span class="sub">From a .tfb backup</span></span>
+    </button>
+  </div>
+  <input bind:this={restoreInput} type="file" accept=".tfb" hidden onchange={(e) => { void pickRestore(e.currentTarget.files?.[0]); e.currentTarget.value = ""; }} />
+  {#if !s.paired}<p class="faint small note">Pair this browser to back up and restore.</p>{/if}
 
-    <section class="card pad stack">
-      <div class="sh"><span class="ico"><Icon name="download" /></span><h2>Backup</h2></div>
-      <p class="muted small">
-        A backup holds your apps’ data: passkeys, the security key’s PIN, authenticator accounts. It is sealed: only this Dabao, or
-        one set up with the same recovery phrase, can open it.
-      </p>
+  <h2 class="group-title">Device</h2>
+  <div class="group">
+    <div class="row">
+      <span class="row-ico"><Icon name="board" /></span>
+      <span class="row-text"><span>Memory free</span></span>
+      <span class="row-end">{kib(s.ramRoom)}</span>
+    </div>
+    <div class="row">
+      <span class="row-ico"><Icon name="package" /></span>
+      <span class="row-text"><span>Installed apps</span></span>
+      <span class="row-end">{s.storedCount} of 16</span>
+    </div>
+    {#each s.firmware as f (f.key)}
       <div class="row">
-        <button class="btn" onclick={backup} disabled={busy || !s.paired || s.origin === 0}>
-          <Icon name="download" size={18} /> {backupPct !== null ? `Backing up… ${backupPct}%` : "Back up"}
-        </button>
-        <button class="btn ghost" onclick={() => restoreInput?.click()} disabled={busy || !s.paired}><Icon name="upload" size={18} /> Restore…</button>
-        <input bind:this={restoreInput} type="file" accept=".tfb" hidden onchange={(e) => { void pickRestore(e.currentTarget.files?.[0]); e.currentTarget.value = ""; }} />
+        <span class="row-ico"><Icon name="settings" /></span>
+        <span class="row-text"><span>{f.title}</span></span>
+        <span class="row-end">Built in</span>
       </div>
-      {#if !s.paired}<p class="faint small">Pair this browser first.</p>{/if}
-    </section>
+    {/each}
+  </div>
 
-    <section class="card pad stack">
-      <div class="sh"><span class="ico"><Icon name="lock" /></span><h2>Touch</h2></div>
-      <p class="muted small">
-        A tap of PB1 approves one request; a 2-second hold unlocks age and SSH for 5 minutes. Lock them now to need a touch again.
-      </p>
-      <div class="row"><button class="btn" onclick={lock} disabled={busy}><Icon name="lock" size={18} /> Lock now</button></div>
-    </section>
-
-    <section class="card pad stack">
-      <div class="sh"><span class="ico"><Icon name="board" /></span><h2>Memory</h2></div>
-      <dl>
-        <div><dt>Free for apps</dt><dd>{kib(s.ramRoom)}</dd></div>
-        <div><dt>Install places</dt><dd>{s.storedCount} of 16 used</dd></div>
-        {#each s.firmware as f (f.key)}
-          <div><dt>Built in</dt><dd>{f.title}</dd></div>
-        {/each}
-      </dl>
-    </section>
-
-    <section class="card pad stack danger-zone">
-      <div class="sh"><span class="ico"><Icon name="alert" /></span><h2>Erase</h2></div>
-      <p class="muted small">
-        Removes the Dabao’s keys and all app data. Installed apps and paired computers stay.
-        {s.origin ? "Your recovery phrase brings the keys back, not the data." : ""}
-      </p>
-      <div class="row"><button class="btn danger" onclick={() => (erasing = true)} disabled={busy || !s.paired}>Erase…</button></div>
-    </section>
+  <div class="group danger-group">
+    <button class="row danger" onclick={() => (erasing = true)} disabled={busy || !s.paired}>
+      <span class="row-ico"><Icon name="trash" /></span>
+      <span class="row-text"><span>Erase Dabao</span><span class="sub">Keys and app data</span></span>
+    </button>
   </div>
 {:else if session.error}
-  <div class="notice danger"><Icon name="alert" /><span>{session.error}</span></div>
+  <div class="callout danger"><Icon name="alert" /><span>{session.error}</span></div>
 {/if}
 
 {#if RELAY}
-  <p class="faint small dev">Development build: <button class="linklike" onclick={() => session.connectRelay()}>switch to the dev relay</button></p>
+  <p class="faint small dev"><button class="link" onclick={() => session.connectRelay()}>Switch to the dev relay</button></p>
 {/if}
 
 <SetupDialog bind:open={setup} />
 
-<Dialog open={!!unpairing} title={unpairing?.mine ? "Unpair this browser?" : "Unpair this computer?"} onclose={() => (unpairing = null)}>
-  <p>
-    {unpairing?.mine
-      ? "This browser won’t be able to install or remove apps until you pair it again."
-      : "That computer won’t be able to install or remove apps until it pairs again."}
-  </p>
+<Dialog bind:open={computers} title="Paired computers" subtitle="They can install and remove apps, back up and erase.">
+  <div class="group">
+    {#each s?.computers ?? [] as k (k)}
+      {@const mine = k === s?.thisComputer}
+      <div class="row">
+        <span class="row-ico"><Icon name={mine ? "globe" : "laptop"} /></span>
+        <span class="row-text">
+          <span>{mine ? "This browser" : "Computer"}</span>
+          <span class="sub mono">{shortKey(k)}</span>
+        </span>
+        <button class="btn sm" onclick={() => { computers = false; unpairing = { key: k, mine }; }} disabled={!s?.paired}>Unpair</button>
+      </div>
+    {:else}
+      <div class="row"><span class="muted">None yet.</span></div>
+    {/each}
+  </div>
+  {#if s && !s.paired}<p class="faint small">Pair this browser to unpair others.</p>{/if}
+</Dialog>
+
+<Dialog open={!!unpairing} title={unpairing?.mine ? "Unpair this browser?" : "Unpair this computer?"} subtitle="It can pair again later with a hold of PB1." onclose={() => (unpairing = null)}>
   {#snippet actions()}
-    <button class="btn ghost" onclick={() => (unpairing = null)}>Cancel</button>
+    <button class="btn" onclick={() => (unpairing = null)}>Cancel</button>
     <button class="btn danger solid" onclick={unpair}>Unpair</button>
   {/snippet}
 </Dialog>
 
-<Dialog open={!!restoreData} title="Restore this backup?" onclose={() => (restoreData = null)}>
-  <p>Restoring replaces all app data on your Dabao with what <strong>{restoreData?.name}</strong> holds. Anything added since is lost.</p>
-  <p class="muted small">The Dabao asks for a 2-second hold of PB1.</p>
+<Dialog open={!!restoreData} title="Restore {restoreData?.name ?? ''}?" subtitle="App data on the Dabao is replaced; anything added since is lost." onclose={() => (restoreData = null)}>
   {#snippet actions()}
-    <button class="btn ghost" onclick={() => (restoreData = null)}>Cancel</button>
+    <button class="btn" onclick={() => (restoreData = null)}>Cancel</button>
     <button class="btn danger solid" onclick={restore}>Restore</button>
   {/snippet}
 </Dialog>
 
 <Dialog bind:open={erasing} title="Erase your Dabao?">
-  <div class="notice danger">
-    <Icon name="alert" />
-    <span>
-      This removes the keys and all app data: passkeys, the security key PIN, authenticator accounts.
-      {s?.origin ? "Your recovery phrase brings the keys back, not the data." : "Without a recovery phrase, it’s gone for good."}
-    </span>
-  </div>
-  <label class="field">Type ERASE to erase<input type="text" bind:value={eraseText} autocomplete="off" autocapitalize="characters" /></label>
+  <p class="muted">
+    Removes its keys and all app data: passkeys, PIN, authenticator accounts. Apps and paired computers stay.
+    {s?.origin ? "Your recovery phrase brings the keys back, not the data." : "Without a recovery phrase this can’t be undone."}
+  </p>
+  <label class="field">Type ERASE to confirm<input type="text" bind:value={eraseText} autocomplete="off" autocapitalize="characters" /></label>
   {#snippet actions()}
-    <button class="btn ghost" onclick={() => (erasing = false)}>Cancel</button>
+    <button class="btn" onclick={() => (erasing = false)}>Cancel</button>
     <button class="btn danger solid" onclick={erase} disabled={eraseText !== "ERASE"}>Erase</button>
   {/snippet}
 </Dialog>
 
 <style>
-  .head {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 16px;
-    flex-wrap: wrap;
-    margin-bottom: 20px;
+  .danger-group {
+    margin-top: 28px;
   }
-  .head p {
-    margin-top: 4px;
+  .note {
+    margin: 8px 4px 0;
   }
-  .grid {
-    display: grid;
-    gap: 14px;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
-    align-items: start;
+  .row-end {
+    font-variant-numeric: tabular-nums;
   }
-  .sh {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-  }
-  .ico {
-    display: grid;
-    place-items: center;
-    width: 36px;
-    height: 36px;
-    border-radius: 11px;
-    background: var(--brand-soft);
-    color: var(--brand);
-  }
-  .danger-zone .ico {
-    background: var(--danger-soft);
-    color: var(--danger);
-  }
-  .computers {
-    list-style: none;
-    padding: 0;
-    margin: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-  }
-  .computers li {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-  }
-  .grow {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-  }
-  dl {
-    margin: 0;
-    display: grid;
-    gap: 8px;
-  }
-  dl div {
-    display: flex;
-    justify-content: space-between;
-    gap: 12px;
-  }
-  dt {
-    color: var(--ink-3);
-  }
-  dd {
-    margin: 0;
-    font-weight: 600;
+  button.row:disabled {
+    opacity: 0.5;
+    cursor: default;
   }
   .dev {
     margin-top: 24px;
+  }
+  @media (max-width: 520px) {
+    .hide-sm {
+      display: none;
+    }
   }
 </style>

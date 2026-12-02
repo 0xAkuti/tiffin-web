@@ -14,7 +14,8 @@ class Toasts {
 
   show(text: string, kind: Toast["kind"] = "ok", ms = kind === "error" ? 7000 : 3500) {
     const id = next++;
-    this.list.push({ id, text, kind });
+    // three at most: the newest
+    this.list = [...this.list, { id, text, kind }].slice(-3);
     setTimeout(() => this.dismiss(id), ms);
   }
 
