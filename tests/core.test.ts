@@ -9,11 +9,11 @@ import { Tiffin, type TouchPrompt } from "../src/lib/tiffin/core";
 import { Package } from "../src/lib/tiffin/package";
 import { resetPrefs } from "../src/lib/tiffin/prefs";
 import { AgeApp } from "../src/lib/tiffin/age";
-import { APPS, fakeAge, fakeDabao, memoryKeys } from "./fake";
+import { APPS, HAVE_APPS, HAVE_TIFFIN, fakeAge, fakeDabao, memoryKeys } from "./fake";
 
 const pkg = (name: string) => new Package(readFileSync(join(APPS, name)), name);
 
-describe("the core against the fake Dabao", () => {
+describe.skipIf(!HAVE_APPS || !HAVE_TIFFIN)("the core against the fake Dabao", () => {
   let tf: Tiffin;
   let keys: ReturnType<typeof memoryKeys>;
   let touches: (TouchPrompt | null)[];
@@ -104,7 +104,7 @@ describe("the core against the fake Dabao", () => {
   });
 });
 
-describe("age with the fake age app", () => {
+describe.skipIf(!HAVE_TIFFIN)("age with the fake age app", () => {
   it("encrypts to the Dabao's recipient and decrypts through it", async () => {
     const app = new AgeApp(fakeAge());
     const r = await app.recipients();

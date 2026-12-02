@@ -3,7 +3,7 @@
 // for the bridge's `frames` verb, and its fake age app (tiffin/tests/age/fake_device.py).
 
 import { execFileSync } from "node:child_process";
-import { mkdtempSync } from "node:fs";
+import { existsSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { bytes, fromHex, hex } from "../src/lib/tiffin/bytes";
@@ -15,6 +15,9 @@ import type { KeyStore } from "../src/lib/tiffin/core";
 export const TIFFIN = resolve(__dirname, "../../tiffin");
 export const APPS = resolve(__dirname, "../../tiffin-apps/target/tiffin");
 const PYTHON = "/usr/bin/python3";
+/** the tiffin repo (its fake Dabao) and built tiffin-apps packages, next to this one */
+export const HAVE_TIFFIN = existsSync(join(TIFFIN, "tests/cli/fake_tiffin.py"));
+export const HAVE_APPS = existsSync(join(APPS, "tiffin-hello-2.1.1.tfn"));
 
 export class ScriptLink implements Link {
   readonly label = "fake Dabao";

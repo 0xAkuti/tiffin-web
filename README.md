@@ -1,0 +1,67 @@
+# Tiffin in the browser
+
+Manage and use the apps on a [Dabao](https://baochip.com/dabao-intro/) running
+[Tiffin](https://github.com/0xAkuti/tiffin), from a web page: plug it in, open the page, click
+Connect. Nothing to install on the computer.
+
+**https://0xakuti.github.io/tiffin-web/**
+
+- **Your apps**: what runs on the Dabao, memory, updates, stop and remove.
+- **Get apps**: the Tiffin apps catalog, or any `.tfn` file (pick or drop). Each package is checked
+  here before it goes near the Dabao: the developer's signatures over everything in it, and the
+  developer the app index names, exactly as the `tiffin` CLI checks it.
+- **Each app's own page**, from what its package declares (`host.json`): the Authenticator's
+  accounts and codes (with QR-code import, also Google Authenticator exports), forms for an app's
+  commands, and pages for Tiffin's own apps: age, SSH key, Security key, Ethereum.
+- **age**: decrypt `.age` files and messages with a touch; the file stays on the computer and only
+  its 16-byte file key comes from the Dabao. Encrypt for this Dabao (X25519 or post-quantum
+  `age1pq1`), and share a link that encrypts for it from any browser, with no Dabao.
+- **Your Dabao**: set up its keys (a new recovery phrase shown once, or yours), pair this browser,
+  back up and restore app data, lock touch windows, erase.
+
+## How it talks to the Dabao
+
+Over **WebHID**, to Tiffin's frames interface (vendor usage page `0xFF42`; Tiffin
+`docs/usb-router.md`): the same frames the CLI sends. The protocol, package checks, app commands and
+setup are a TypeScript port of the CLI's `tiffinlib.py` and `ops.py` (`src/lib/tiffin/`), tested
+against the CLI's own fake Dabao and real packages, and read-only against a real Dabao.
+
+This browser becomes one of the Dabao's paired computers: its owner key is an Ed25519 WebCrypto
+key, made non-extractable and kept in IndexedDB. Pairing takes a 2-second hold of PB1.
+
+**Browsers**: Chrome, Edge and other Chromium browsers on a computer. Firefox and Safari have no
+WebHID; there the page can still encrypt with age. **Linux**: the Dabao needs the udev rule once
+(the page shows it; `tiffin doctor --udev-rule` too).
+
+What stays with the CLI: the age plugin for the `age` command, `tiffin ssh-agent`, and passkey
+management (browsers keep pages away from security keys' settings).
+
+## App catalog
+
+Browsers can't download GitHub release assets (no CORS), so the site serves the Tiffin apps
+itself: `scripts/catalog.mjs` mirrors an index and its packages into `public/catalog/`, adding a
+`url` per app. The deploy does this from the latest `tiffin-apps` release; locally it reads
+`../tiffin-apps`. The mirror is only transport: every package is checked in the browser.
+
+Any app index can be added under Get apps › App sources if its entries give a `url` on a site that
+allows browsers to download (GitHub Pages, raw.githubusercontent.com).
+
+## Develop
+
+```sh
+npm ci
+npm run catalog            # public/catalog from ../tiffin-apps
+npm run dev                # http://localhost:5173; ?relay uses the dev relay instead of WebHID
+npm test                   # protocol and core against ../tiffin's fake Dabao and ../tiffin-apps packages
+npm run e2e                # every page in Chromium against the fake Dabao, desktop and phone
+TIFFIN_LIVE=1 npx vitest run tests/live.test.ts   # read only, a real Dabao through ../tiffin/tools/board
+npm run check && npm run build
+```
+
+The dev relay (`scripts/relay.ts`, dev server only) hands frames to the CLI's fake Dabao
+(`TIFFIN_RELAY=fake`, with fake age and Authenticator apps) or to a Dabao on the board bridge
+(`TIFFIN_RELAY=board`). The built site has no relay; it talks WebHID only.
+
+## License
+
+Apache-2.0, as Tiffin.

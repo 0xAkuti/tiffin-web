@@ -7,7 +7,7 @@ import { bytes, hex } from "../src/lib/tiffin/bytes";
 import { FRAME_OK, frameEncode, frameFind, reportData, toReports } from "../src/lib/tiffin/frames";
 import { Package, PackageError } from "../src/lib/tiffin/package";
 import { toEntropy, toWords, normalize } from "../src/lib/tiffin/bip39";
-import { APPS, TIFFIN } from "./fake";
+import { APPS, HAVE_APPS, HAVE_TIFFIN, TIFFIN } from "./fake";
 
 const pkg = (name: string) => new Package(readFileSync(join(APPS, name)), name);
 
@@ -23,7 +23,7 @@ describe("frames", () => {
     expect(used).toBe(noisy.length);
   });
 
-  it("matches the CLI's encoding", () => {
+  it.skipIf(!HAVE_TIFFIN)("matches the CLI's encoding", () => {
     const f = frameEncode(1, 0x01020304, "io.github.0xakuti.tiffin.age", Uint8Array.of(1, 2, 3));
     const py = execFileSync("/usr/bin/python3", [
       "-c",
@@ -42,7 +42,7 @@ describe("frames", () => {
   });
 });
 
-describe("packages", () => {
+describe.skipIf(!HAVE_APPS || !HAVE_TIFFIN)("packages", () => {
   for (const name of ["tiffin-hello-2.1.1.tfn", "tiffin-totp-2.2.1.tfn", "tiffin-age-2.4.1.tfn"]) {
     it(`checks ${name} as the CLI does`, () => {
       const p = pkg(name);
@@ -94,7 +94,7 @@ describe("bip39", () => {
   });
 });
 
-describe("old packages", () => {
+describe.skipIf(!HAVE_APPS)("old packages", () => {
   it("say their format is not read here", () => {
     expect(() => pkg("tiffin-hello-1.0.0.tfn")).toThrow(/package format/);
   });
