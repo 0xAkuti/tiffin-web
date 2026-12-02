@@ -31,7 +31,9 @@ export function crc32(b: Uint8Array): number {
 }
 
 export function frameEncode(kind: number, seq: number, target: string, payload: Uint8Array): Bytes {
-  if (!/^[\x21-\x7e]{1,255}$/.test(target)) throw new Error(`bad frame target ${JSON.stringify(target)}`);
+  // requests name their target; replies carry none
+  if (!/^[\x21-\x7e]{0,255}$/.test(target) || (kind === FRAME_REQUEST && !target))
+    throw new Error(`bad frame target ${JSON.stringify(target)}`);
   if (payload.length > MAX_PAYLOAD) throw new Error("the request is larger than a frame");
   const t = utf8(target);
   const body = bytes([0x42, 0x46, 1, kind], u32(seq), [t.length, 0], u16(payload.length), t, payload);
