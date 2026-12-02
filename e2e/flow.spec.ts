@@ -2,6 +2,28 @@
 // The whole flow against tiffin's fake Dabao through the dev relay: pair, set up, install from the
 // catalog, use the Authenticator's screen and age, back up. Screenshots go to $SHOTS if set.
 import { expect, test, type Page } from "@playwright/test";
+import QRCode from "qrcode";
+
+/** A QR code image of `text`, as a website or an authenticator app shows it. */
+const qr = async (text: string) => ({ name: "qr.png", mimeType: "image/png", buffer: await QRCode.toBuffer(text, { margin: 4, scale: 6 }) });
+
+// Google Authenticator's export: a protobuf of accounts (secret, name, issuer, algorithm, digits, type)
+function migration(accounts: [number[], string, string, number][]): string {
+  const varint = (n: number) => {
+    const out: number[] = [];
+    while (n > 127) {
+      out.push((n & 0x7f) | 0x80);
+      n >>>= 7;
+    }
+    return [...out, n];
+  };
+  const ld = (f: number, b: number[]) => [...varint(f * 8 + 2), ...varint(b.length), ...b];
+  const str = (s: string) => [...Buffer.from(s)];
+  const body = accounts.flatMap(([secret, name, issuer, type]) =>
+    ld(1, [...ld(1, secret), ...ld(2, str(name)), ...ld(3, str(issuer)), 32, 1, 40, 1, 48, type]),
+  );
+  return `otpauth-migration://offline?data=${encodeURIComponent(Buffer.from(body).toString("base64"))}`;
+}
 
 const shots = process.env.SHOTS;
 async function shot(page: Page, name: string) {
@@ -69,6 +91,44 @@ test("pair, set up, install, use apps", async ({ page }) => {
   await page.getByLabel("Name").fill("Fastmail");
   await page.getByLabel("Secret key").fill("GEZDGNBVGY3TQOJQ");
   await page.getByRole("dialog").getByRole("button", { name: "Add account" }).click();
+  await expect(page.locator(".rows li", { hasText: "Fastmail" })).toBeVisible();
+
+  // from a website's QR code: the form fills in, the person checks it and adds
+  await page.getByRole("button", { name: "Add account" }).first().click();
+  await expect(page.getByRole("button", { name: "Scan from screen" })).toBeVisible();
+  await shot(page, "07b-totp-qr");
+  await page
+    .getByRole("dialog")
+    .locator('input[type=file][accept="image/*"]')
+    .setInputFiles(await qr("otpauth://totp/Proton:carol%40proton.me?secret=GEZDGNBVGY3TQOJQGEZDGNBV&issuer=Proton&digits=6"));
+  await expect(page.getByText("Found Proton (carol@proton.me)")).toBeVisible();
+  await expect(page.getByLabel("Name")).toHaveValue("Proton (carol@proton.me)");
+  await expect(page.getByLabel("Secret key")).toHaveValue("GEZDGNBVGY3TQOJQGEZDGNBV");
+  await page.getByRole("dialog").getByRole("button", { name: "Add account" }).click();
+  await expect(page.locator(".rows li", { hasText: "Proton (carol@proton.me)" })).toBeVisible();
+
+  // from another authenticator's export: several accounts, a counter-based one left out
+  await page.getByRole("button", { name: "Add account" }).first().click();
+  await page
+    .getByRole("dialog")
+    .locator('input[type=file][accept="image/*"]')
+    .setInputFiles(
+      await qr(
+        migration([
+          [[1, 2, 3, 4, 5, 6, 7, 8, 9, 10], "dave@example.com", "Mastodon", 2],
+          [[11, 12, 13, 14, 15, 16, 17, 18, 19, 20], "Bank:dave", "Bank", 2],
+          [[21, 22, 23, 24, 25], "old-vpn", "VPN", 1],
+        ]),
+      ),
+    );
+  await expect(page.getByText("This export holds 3 accounts")).toBeVisible();
+  await expect(page.getByText("counter-based codes (HOTP) aren't supported")).toBeVisible();
+  await shot(page, "07c-totp-export");
+  await page.getByRole("button", { name: "Add 2 accounts" }).click();
+  await expect(page.getByText("Added 2 accounts to your Dabao")).toBeVisible();
+  await expect(page.locator(".rows li", { hasText: "Mastodon (dave@example.com)" })).toBeVisible();
+  await expect(page.locator(".rows li", { hasText: "Bank (dave)" })).toBeVisible();
+
   await page.getByRole("button", { name: "Show codes" }).click();
   await expect(page.locator(".code").first()).toHaveText(/^\d{3} \d{3}$/);
   await shot(page, "08-totp-codes");

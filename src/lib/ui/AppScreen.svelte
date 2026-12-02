@@ -2,7 +2,9 @@
   // An app's own screen, from its host.json (tiffin docs/app-commands.md): its list as rows, a
   // main action whose results join the rows (TOTP's codes, with a countdown), add, row actions.
   import { session, message } from "../session.svelte";
-  import { command, refName, render, type Record_ } from "../tiffin/appcli";
+  import { command, refName, render, type Command, type Record_ } from "../tiffin/appcli";
+  import { parseOtp, uniqueNames, type OtpAccount } from "../tiffin/otpauth";
+  import QrScan from "./QrScan.svelte";
   import type { AppView } from "../tiffin/core";
   import type { Host } from "../tiffin/package";
   import CommandForm from "./CommandForm.svelte";
@@ -31,6 +33,92 @@
   let adding = $state(false);
   let addValues = $state<Record<string, string>>({});
   let confirming = $state<{ label: string; question: string; cmd: string; arg: string; value: string } | null>(null);
+
+  // --- adding from an authenticator QR code: for an add command that takes a base32 secret ---
+  const takesSecret = $derived(!!addCmd?.args?.some((a) => a.type === "base32"));
+  type Found = { a: OtpAccount; name: string; why: string | null; pick: boolean };
+  let found = $state<Found[]>([]);
+  let scanned = $state("");
+  let qrError = $state("");
+
+  /** The add command's form values for an account, by what each argument takes. */
+  function otpValues(c: Command, a: OtpAccount, name: string): { values: Record<string, string>; why: string | null } {
+    const values: Record<string, string> = {};
+    let why: string | null = a.type === "hotp" ? "counter-based codes (HOTP) aren't supported" : null;
+    let named = false;
+    for (const arg of c.args ?? []) {
+      if (arg.type === "base32") values[arg.name] = a.secret;
+      else if (arg.type === "text" && !named && !arg.many) {
+        values[arg.name] = name;
+        named = true;
+      } else if (arg.type === "choice" && arg.choices) {
+        if (a.algorithm in arg.choices) values[arg.name] = a.algorithm;
+        else if (Object.keys(arg.choices).some((k) => /^(sha|md)/.test(k))) why ??= `${a.algorithm.toUpperCase()} isn't supported`;
+      } else if (arg.type === "int") {
+        const v = /digit/.test(arg.name) ? a.digits : /period|step|interval|second/.test(arg.name) ? a.period : null;
+        if (v === null) continue;
+        if ((arg.min != null && v < arg.min) || (arg.max != null && v > arg.max)) why ??= `${v} ${arg.label ?? arg.name} isn't supported`;
+        values[arg.name] = String(v);
+      }
+    }
+    return { values, why };
+  }
+
+  function onQr(text: string) {
+    qrError = "";
+    let accounts: OtpAccount[];
+    try {
+      accounts = parseOtp(text);
+    } catch (e) {
+      qrError = message(e);
+      return;
+    }
+    const names = uniqueNames(accounts, rows.map((r) => String(r[screen.key])));
+    const list = accounts.map((a, i) => {
+      const why = otpValues(addCmd!, a, names[i]).why;
+      return { a, name: names[i], why, pick: !why };
+    });
+    if (list.length === 1) {
+      if (list[0].why) {
+        qrError = `${list[0].name}: ${list[0].why}`;
+        return;
+      }
+      addValues = otpValues(addCmd!, list[0].a, list[0].name).values;
+      scanned = list[0].name;
+      return;
+    }
+    found = list;
+  }
+
+  async function addMany() {
+    if (!addCmd) return;
+    busy = true;
+    let added = 0;
+    const failed: string[] = [];
+    for (const f of found.filter((x) => x.pick)) {
+      try {
+        await run(addCmd.name, otpValues(addCmd, f.a, f.name).values);
+        added++;
+      } catch (e) {
+        failed.push(`${f.name} (${message(e)})`);
+      }
+    }
+    busy = false;
+    if (added) toasts.show(`Added ${added === 1 ? "1 account" : `${added} accounts`} to your Dabao`);
+    if (failed.length) toasts.show(`Not added: ${failed.join("; ")}`, "error");
+    if (!failed.length) adding = false;
+    found = found.filter((f) => f.pick && failed.some((x) => x.startsWith(f.name)));
+    await load();
+  }
+
+  $effect(() => {
+    if (!adding) {
+      addValues = {};
+      found = [];
+      scanned = "";
+      qrError = "";
+    }
+  });
 
   const run = (name: string, values: Record<string, string | string[] | undefined>) =>
     session.tiffin.runCommand(app.appId, host, app.key, name, values);
@@ -226,12 +314,39 @@
 
 {#if addCmd}
   <Dialog bind:open={adding} title={addCmd.label ?? "Add"}>
-    <form id="add-form" onsubmit={(e) => { e.preventDefault(); void add(); }}>
-      <CommandForm command={addCmd} bind:values={addValues} idPrefix="add" />
-    </form>
+    {#if found.length}
+      <p>This export holds {found.length} accounts. Pick the ones to keep on your Dabao:</p>
+      <ul class="found">
+        {#each found as f, i (i)}
+          <li>
+            <label>
+              <input type="checkbox" bind:checked={f.pick} disabled={!!f.why} />
+              <span class="fname"><strong>{f.name}</strong>{#if f.why}<span class="small" style="color:var(--danger)">{f.why}</span>{:else}<span class="faint small">{f.a.algorithm.toUpperCase()} · {f.a.digits} digits · {f.a.period} s</span>{/if}</span>
+            </label>
+          </li>
+        {/each}
+      </ul>
+    {:else}
+      {#if adding && takesSecret && !scanned}
+        <QrScan onfound={onQr} />
+      {/if}
+      {#if scanned}
+        <div class="notice brand"><Icon name="check" /><span>Found <strong>{scanned}</strong>. Check the name, then add it.</span></div>
+      {/if}
+      {#if qrError}<div class="notice danger" role="alert"><Icon name="alert" /><span>{qrError}</span></div>{/if}
+      {#if takesSecret && !scanned}<p class="or faint small">or type the key the website shows</p>{/if}
+      <form id="add-form" onsubmit={(e) => { e.preventDefault(); void add(); }}>
+        <CommandForm command={addCmd} bind:values={addValues} idPrefix="add" />
+      </form>
+    {/if}
     {#snippet actions()}
       <button class="btn ghost" onclick={() => (adding = false)}>Cancel</button>
-      <button class="btn primary" type="submit" form="add-form" disabled={busy}>{addCmd.label ?? "Add"}</button>
+      {#if found.length}
+        {@const n = found.filter((f) => f.pick).length}
+        <button class="btn primary" onclick={addMany} disabled={busy || !n}>{busy ? "Adding…" : `Add ${n === 1 ? "1 account" : `${n} accounts`}`}</button>
+      {:else}
+        <button class="btn primary" type="submit" form="add-form" disabled={busy}>{addCmd.label ?? "Add"}</button>
+      {/if}
     {/snippet}
   </Dialog>
 {/if}
@@ -346,6 +461,38 @@
   }
   .hint {
     padding: 10px 20px 14px;
+  }
+  .or {
+    text-align: center;
+    margin: -4px 0;
+  }
+  .found {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    max-height: 50dvh;
+    overflow: auto;
+  }
+  .found label {
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: var(--surface-2);
+    cursor: pointer;
+  }
+  .found input {
+    margin-top: 4px;
+  }
+  .fname {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    overflow-wrap: anywhere;
   }
   @media (max-width: 480px) {
     .val {
