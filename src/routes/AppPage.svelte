@@ -53,6 +53,7 @@
     if (!a?.pid) return;
     try {
       await session.tiffin.stop(a.pid);
+      session.stoppedHere.add(a.key);
       toasts.show(`${a.title} stopped until restart`);
     } catch (e) {
       toasts.show(message(e), "error");
@@ -118,14 +119,18 @@
       <Menu {items} label="More for {a.title}" />
     {/snippet}
     {#snippet below()}
-      <span class="badge {a.state === 'running' ? 'ok' : 'warn'}"><span class="dot"></span>{a.status}</span>
+      <span class="badge {a.state === 'running' ? 'ok' : 'warn'}"><span class="dot"></span>{session.isStarting(a) ? "Starting…" : a.status}</span>
       <span class="faint small">{a.version}</span>
       {#if a.touchLeft}<span class="badge brand"><Icon name="unlock" size={12} /> Unlocked · {minutes(a.touchLeft)}</span>{/if}
     {/snippet}
   </PageHeader>
 
   {#if a.state !== "running"}
-    <div class="callout warn"><Icon name="alert" /><span>{a.title} isn’t running.{a.place === "kept" ? " It starts when the Dabao restarts." : ""}</span></div>
+    {#if session.isStarting(a)}
+      <div class="callout"><span class="spinner"></span><span>Starting…</span></div>
+    {:else}
+      <div class="callout warn"><Icon name="alert" /><span>{a.status}</span></div>
+    {/if}
   {:else if kind === "age"}
     <AgePanel app={a} />
   {:else if kind === "ssh"}
@@ -192,6 +197,21 @@
 {/if}
 
 <style>
+  .spinner {
+    width: 14px;
+    height: 14px;
+    margin-top: 3px;
+    flex: none;
+    border-radius: 50%;
+    border: 2px solid var(--line-strong);
+    border-top-color: var(--ink-2);
+    animation: spin 0.7s linear infinite;
+  }
+  @keyframes spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
   .empty {
     display: flex;
     flex-direction: column;

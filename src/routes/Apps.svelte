@@ -78,11 +78,11 @@
         <a class="tile" href={href(`app/${a.key}`)}>
           <span class="icon">
             <AppIcon appId={a.appId} title={a.title} size={56} />
-            {#if a.state === "stopped"}<span class="flag warn" title={a.status}></span>
+            {#if a.state !== "running" && !session.isStarting(a)}<span class="flag warn" title={a.status}></span>
             {:else if catalog.updateFor(a)}<span class="flag brand" title="Update available"></span>{/if}
           </span>
           <span class="title">{a.title}</span>
-          <span class="sub">{a.state === "running" ? (a.place === "ram" ? "Until restart" : a.version) : a.status}</span>
+          <span class="sub">{a.state === "running" ? (a.place === "ram" ? "Until restart" : a.version) : session.isStarting(a) ? "Starting…" : a.status}</span>
         </a>
       </li>
     {/each}

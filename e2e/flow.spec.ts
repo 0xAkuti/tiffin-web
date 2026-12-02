@@ -154,9 +154,16 @@ test("pair, set up, install, use apps", async ({ page }) => {
   await expect(page.locator("pre.plain")).toHaveText("Meet at the usual place at nine.");
   await shot(page, "10-age-decrypted");
 
+  // stopped here: "Not running", not "Starting…" (which is for apps still starting after a boot)
+  await page.getByRole("button", { name: "More for age keys" }).click();
+  await page.getByRole("menuitem", { name: "Stop until restart" }).click();
+  await expect(page.getByText("age keys stopped until restart")).toBeVisible();
+  await expect(page.locator(".callout", { hasText: "Not running" })).toBeVisible();
+
   // the apps page now
   await page.locator('a[href="#/"]').nth(1).click();
   await expect(page.locator(".grid .tile .title")).toHaveText(["age keys", "Authenticator", "Get apps"]);
+  await expect(page.locator(".grid .tile", { hasText: "age keys" }).locator(".sub")).toHaveText("Not running");
   await shot(page, "11-apps");
 });
 

@@ -201,7 +201,7 @@ export class Tiffin {
         appVersion: s.version,
         place: "kept",
         state: "idle",
-        status: "Starts when the Dabao restarts",
+        status: "Not running",
         pid: null,
         permissions: null,
         devKey: s.devKey,

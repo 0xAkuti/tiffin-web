@@ -76,6 +76,7 @@
         },
       });
       phase = "done";
+      session.stoppedHere.delete(hex(p.identity.slice(0, 8)));
       await session.refresh();
     } catch (e) {
       error = message(e);

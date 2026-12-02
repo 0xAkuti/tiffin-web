@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // The page's connection to the Dabao and what it last saw there.
 
-import { Tiffin, type Snapshot, type TouchPrompt } from "./tiffin/core";
+import { Tiffin, type AppView, type Snapshot, type TouchPrompt } from "./tiffin/core";
 import { RelayLink } from "./tiffin/relay";
 import { DeviceGone, Transport } from "./tiffin/transport";
 import { chooseDevice, grantedDevices, HidLink, webHidSupported } from "./tiffin/webhid";
@@ -19,11 +19,17 @@ class Session {
   /** why the last Connect didn't work: the Dabao couldn't be opened, or none was picked */
   problem = $state<"open" | "notpicked" | null>(null);
   touch = $state<TouchPrompt | null>(null);
+  /** just after connecting, while installed apps are still starting */
+  starting = $state(false);
+  /** apps this page stopped (until restart): not "starting" */
+  stoppedHere = new Set<string>();
   label = $state("");
 
   private transport: Transport | null = null;
   private device: HIDDevice | null = null;
   private waiters: ((ok: boolean) => void)[] = [];
+  private connectedAt = 0;
+  private soon: ReturnType<typeof setTimeout> | undefined;
   readonly tiffin: Tiffin;
 
   constructor() {
@@ -35,6 +41,9 @@ class Session {
       () => this.waitForDevice(10_000),
     );
     this.tiffin.onTouch = (p) => (this.touch = p);
+    // keep what the page shows current: every 20 s while it's visible, and on coming back to it
+    setInterval(() => this.quietRefresh(), 20_000);
+    document.addEventListener("visibilitychange", () => this.quietRefresh());
     if (webHidSupported()) {
       navigator.hid.addEventListener("disconnect", (e) => {
         if (e.device === this.device) this.lost();
@@ -75,6 +84,7 @@ class Session {
   async connectRelay(): Promise<void> {
     await this.close();
     this.transport = new Transport(new RelayLink());
+    this.connectedAt = Date.now();
     this.status = "connected";
     await this.refresh();
     this.label = this.transport?.label ?? "";
@@ -90,6 +100,8 @@ class Session {
       this.device = d;
       this.transport = new Transport(link);
       this.label = link.label;
+      this.connectedAt = Date.now();
+      this.stoppedHere.clear();
       this.status = "connected";
       this.error = null;
       this.problem = null;
@@ -125,6 +137,8 @@ class Session {
   }
 
   async close(): Promise<void> {
+    clearTimeout(this.soon);
+    this.starting = false;
     const t = this.transport;
     this.transport = null;
     await t?.close().catch(() => undefined);
@@ -143,6 +157,7 @@ class Session {
   /** Reads what the Dabao runs now. */
   async refresh(): Promise<void> {
     if (!this.transport) return;
+    clearTimeout(this.soon);
     this.loading = true;
     try {
       this.snapshot = await this.tiffin.snapshot();
@@ -153,6 +168,22 @@ class Session {
     } finally {
       this.loading = false;
     }
+    // after a boot, installed apps start one after another: look again soon until they run
+    const waiting = this.snapshot?.apps.some(
+      (a) => (a.state === "idle" && !this.stoppedHere.has(a.key)) || (a.state === "stopped" && a.status.includes("restarting")),
+    );
+    this.starting = !!waiting && this.connected && Date.now() - this.connectedAt < 45_000;
+    if (this.starting || (waiting && this.connected)) this.soon = setTimeout(() => this.quietRefresh(), this.starting ? 1500 : 10_000);
+  }
+
+  /** An installed app that hasn't started yet, just after connecting. */
+  isStarting(a: AppView): boolean {
+    return this.starting && a.state === "idle" && !this.stoppedHere.has(a.key);
+  }
+
+  /** A refresh nobody asked for: only when it can't get in the way. */
+  private quietRefresh() {
+    if (this.connected && !this.loading && !this.touch && document.visibilityState === "visible") void this.refresh();
   }
 }
 

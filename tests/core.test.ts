@@ -62,6 +62,15 @@ describe.skipIf(!HAVE_APPS || !HAVE_TIFFIN)("the core against the fake Dabao", (
     expect((await tf.snapshot()).apps).toEqual([]);
   });
 
+  it("says an installed app that isn't running is not running", async () => {
+    await tf.pair();
+    const p = pkg("tiffin-totp-2.2.1.tfn");
+    const { pid } = await tf.install(p, { keep: true, source: null });
+    await tf.stop(pid);
+    const a = (await tf.snapshot()).apps.find((x) => x.appId === p.appId)!;
+    expect([a.state, a.status, a.place]).toEqual(["idle", "Not running", "kept"]);
+  });
+
   it("installs until restart without pairing", async () => {
     const p = pkg("tiffin-totp-2.2.1.tfn");
     await tf.install(p, { keep: false, source: null });
