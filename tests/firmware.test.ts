@@ -161,4 +161,16 @@ describe("the firmware list", () => {
     expect(isNewer(latest(rel, "ledger")!, "2027.01.02")).toBe(false);
     expect(isNewer(latest(rel, "ledger")!, null)).toBe(true);
   });
+
+  it("orders later builds of the same day", () => {
+    const sha = "ab".repeat(32);
+    const rel = parseFirmwareIndex({
+      format: 1,
+      releases: ["2026.12.03", "2026.12.03.9", "2026.12.03.10", "2026.12.03.x"].map((version) => ({ version, build: "ledger", file: `${version}.uf2`, size: 10, sha256: sha })),
+    });
+    expect(rel.map((r) => r.version)).toEqual(["2026.12.03", "2026.12.03.9", "2026.12.03.10"]);
+    expect(latest(rel, "ledger")?.version).toBe("2026.12.03.10");
+    expect(isNewer(rel[1], "2026.12.03")).toBe(true);
+    expect(isNewer(rel[1], "2026.12.03.10")).toBe(false);
+  });
 });

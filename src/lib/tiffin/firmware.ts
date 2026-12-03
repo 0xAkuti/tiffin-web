@@ -10,7 +10,7 @@ import { FirmwareError, uf2Blocks, type Uf2Block } from "./boot1";
 export type Build = "default" | "ledger";
 
 export interface FirmwareRelease {
-  /** a date, `2026.12.03`: later sorts higher */
+  /** a date, `2026.12.03`, and a later build of the same day `2026.12.03.2` */
   version: string;
   build: Build;
   /** the UF2 file, relative to the list */
@@ -29,7 +29,7 @@ export function parseFirmwareIndex(data: unknown): FirmwareRelease[] {
     const x = r as FirmwareRelease;
     return (
       !!x &&
-      /^\d{4}\.\d{2}\.\d{2}$/.test(x.version) &&
+      /^\d{4}\.\d{2}\.\d{2}(\.\d+)?$/.test(x.version) &&
       (x.build === "default" || x.build === "ledger") &&
       typeof x.file === "string" &&
       !x.file.includes("..") &&
@@ -48,11 +48,22 @@ export async function loadFirmware(url = FIRMWARE_INDEX): Promise<{ url: string;
 
 /** The newest release of a build. */
 export function latest(releases: FirmwareRelease[], build: Build): FirmwareRelease | null {
-  return releases.filter((r) => r.build === build).sort((a, b) => b.version.localeCompare(a.version))[0] ?? null;
+  return releases.filter((r) => r.build === build).sort((a, b) => compareVersions(b.version, a.version))[0] ?? null;
 }
 
 /** Whether `r` is newer than what the Dabao runs (`null`: firmware that doesn't say: older). */
-export const isNewer = (r: FirmwareRelease, running: string | null): boolean => !running || r.version > running;
+export const isNewer = (r: FirmwareRelease, running: string | null): boolean => !running || compareVersions(r.version, running) > 0;
+
+/** Firmware versions part by part as numbers (`2026.12.03.10` is after `2026.12.03.9`). */
+export function compareVersions(a: string, b: string): number {
+  const pa = a.split(".").map(Number);
+  const pb = b.split(".").map(Number);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+    const d = (pa[i] ?? 0) - (pb[i] ?? 0);
+    if (d) return d;
+  }
+  return 0;
+}
 
 const hexOf = (b: ArrayBuffer) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join("");
 
