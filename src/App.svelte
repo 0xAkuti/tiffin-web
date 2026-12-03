@@ -114,11 +114,15 @@
         <div class="lost">
           <Icon name="plug" size={28} />
           <h1>Dabao disconnected</h1>
-          <p class="muted">Plug it back in. This page reconnects by itself.</p>
-          <div class="lost-actions">
+          {#if firmwareFlow.bootloader}
+            <p class="muted">It’s waiting in its bootloader. Press PROG to start Tiffin, or install firmware.</p>
+            <div class="lost-actions">
+              <button class="btn primary" onclick={() => firmwareFlow.start(false)}>Install firmware</button>
+            </div>
+          {:else}
+            <p class="muted">Plug it back in. This page reconnects by itself.</p>
             <button class="btn" onclick={() => session.connect()}>Choose it again</button>
-            <button class="btn quiet" onclick={() => firmwareFlow.start(false)}>It’s in its bootloader: install firmware</button>
-          </div>
+          {/if}
         </div>
       {:else if r.name === "encrypt"}
         <Encrypt />
