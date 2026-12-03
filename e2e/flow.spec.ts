@@ -232,6 +232,28 @@ test("pair, set up, install, use apps", async ({ page }) => {
   await expect(page.getByText("It keeps no data on the Dabao.")).toBeVisible();
   await page.getByRole("dialog").getByRole("button", { name: "Remove", exact: true }).click();
   await expect(page.getByText("age keys removed")).toBeVisible();
+
+  // Ethereum: its accounts, on Ledger Live's path and the standard one
+  await page.goto("/?relay#/get/eth");
+  await page.getByRole("button", { name: "Install", exact: true }).click();
+  await page.getByRole("button", { name: "Open", exact: true }).click();
+  await expect(page.getByText("m/44'/60'/4'/0/0")).toBeVisible();
+  await page.getByRole("radio", { name: "Standard" }).click();
+  await expect(page.getByText("m/44'/60'/0'/0/4")).toBeVisible();
+  await page.getByRole("button", { name: "Show 5 more" }).click();
+  await expect(page.getByText("m/44'/60'/0'/0/9")).toBeVisible();
+  await shot(page, "12a-eth-accounts");
+
+  // Nostr: its key, and the remote signer's bunker address
+  await page.goto("/?relay#/get/nostr");
+  await page.getByRole("button", { name: "Install", exact: true }).click();
+  await page.getByRole("button", { name: "Open", exact: true }).click();
+  await expect(page.locator(".copy code", { hasText: /^npub1/ })).toBeVisible();
+  await page.getByRole("button", { name: "Start", exact: true }).click();
+  await expect(page.locator(".copy code", { hasText: /^bunker:\/\/[0-9a-f]{64}\?relay=/ })).toBeVisible();
+  await shot(page, "12b-nostr");
+  await page.getByRole("button", { name: "Stop", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Start", exact: true })).toBeVisible();
 });
 
 test("install Tiffin on a Dabao: asks before developer mode", async ({ page }) => {

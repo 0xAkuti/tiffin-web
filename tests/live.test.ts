@@ -14,6 +14,8 @@ import { resetPrefs } from "../src/lib/tiffin/prefs";
 import { AgeApp } from "../src/lib/tiffin/age";
 import { APPS, memoryKeys, TIFFIN } from "./fake";
 import { Package } from "../src/lib/tiffin/package";
+import { schnorr } from "@noble/curves/secp256k1.js";
+import { conversationKey, nip44Decrypt, NOSTR_APP_ID, NostrDevice, npub, verifyEvent } from "../src/lib/tiffin/nostr";
 
 class BoardLink implements Link {
   readonly label = "board bridge";
@@ -85,5 +87,40 @@ describe.skipIf(!process.env.TIFFIN_LIVE)("a real Dabao (read only)", () => {
       console.log("totp accounts:", r.records?.map((x) => x.name));
       expect(Array.isArray(r.records)).toBe(true);
     }
+  }, 300_000);
+});
+
+describe.skipIf(!process.env.TIFFIN_LIVE)("a real Dabao: Ethereum accounts and Nostr", () => {
+  const t = new Transport(new BoardLink());
+  const tf = new Tiffin(() => t, async () => false, memoryKeys());
+  // the dev console's stand-in for a touch of PB1 (the next request within 30 s)
+  const press = () => execFileSync(join(TIFFIN, "tools/board"), ["console", "press"]);
+
+  it("lists the Ethereum accounts on both paths (no touch)", async () => {
+    const s = await tf.snapshot();
+    const eth = s.apps.find((a) => a.appId === "io.github.0xakuti.tiffin.eth" && a.host?.cli);
+    expect(eth, "Ethereum 2.2 with its commands on the board").toBeTruthy();
+    const live = await tf.runCommand(eth!.appId, eth!.host!, eth!.key, "accounts", { count: "2" });
+    const std = await tf.runCommand(eth!.appId, eth!.host!, eth!.key, "accounts", { path: "standard", count: "2" });
+    console.log(live.records, std.records);
+    expect(live.records?.map((r) => r.path)).toEqual(["m/44'/60'/0'/0/0", "m/44'/60'/1'/0/0"]);
+    expect(std.records?.[1].path).toBe("m/44'/60'/0'/0/1");
+    // account 0 is the same key on both
+    expect(live.records?.[0].address).toBe(std.records?.[0].address);
+  }, 300_000);
+
+  it("gives the Nostr key, signs an event and does NIP-44 with a touch", async () => {
+    const s = await tf.snapshot();
+    const a = s.apps.find((x) => x.appId === NOSTR_APP_ID && x.state === "running");
+    expect(a, "the Nostr app running on the board").toBeTruthy();
+    const d = await NostrDevice.open(() => t, `${a!.appId}@${a!.key}`);
+    console.log("nostr:", npub(d.publicKey));
+    press();
+    const [ev] = await d.signEvent({ kind: 1, content: "from the web app's live test", tags: [] });
+    expect(verifyEvent(ev)).toBe(true);
+    const other = schnorr.utils.randomSecretKey();
+    press();
+    const [ct] = await d.encrypt(schnorr.getPublicKey(other), "hello");
+    expect(nip44Decrypt(conversationKey(other, d.publicKey), ct)).toBe("hello");
   }, 300_000);
 });
