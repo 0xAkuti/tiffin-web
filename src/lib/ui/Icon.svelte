@@ -46,6 +46,7 @@
   import Shield from "@lucide/svelte/icons/shield-check";
   import Sparkles from "@lucide/svelte/icons/sparkles";
   import Stop from "@lucide/svelte/icons/circle-stop";
+  import Play from "@lucide/svelte/icons/circle-play";
   import Terminal from "@lucide/svelte/icons/square-terminal";
   import Trash from "@lucide/svelte/icons/trash";
   import Alert from "@lucide/svelte/icons/triangle-exclamation-point";
@@ -113,6 +114,7 @@
     shield: Shield,
     sparkle: Sparkles,
     stop: Stop,
+    play: Play,
     terminal: Terminal,
     trash: Trash,
     unlock: Unlock,

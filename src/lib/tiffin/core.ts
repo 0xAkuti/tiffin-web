@@ -529,6 +529,13 @@ export class Tiffin {
     await dev.unloadApp(this.t, pid);
   }
 
+  /** Starts a kept app that isn't running: stopped, or ended. `key`: its identity prefix. */
+  async start(key: string): Promise<void> {
+    const s = (await dev.storedApps(this.t)).find((x) => hex(x.identity).startsWith(key));
+    if (!s) throw new Error("It isn’t kept on the Dabao. Install it again.");
+    await dev.startApp(this.t, s.identity);
+  }
+
   // --- an app's commands (docs/app-commands.md) ---
 
   async runCommand(

@@ -79,6 +79,22 @@
     await session.refresh();
   }
 
+  let starting = $state(false);
+  async function start() {
+    if (!a) return;
+    starting = true;
+    try {
+      await session.tiffin.start(a.key);
+      session.stoppedHere.delete(a.key);
+      toasts.show(`${a.title} started`);
+    } catch (e) {
+      toasts.show(message(e), "error");
+    } finally {
+      starting = false;
+    }
+    await session.refresh();
+  }
+
   async function learn(f: File | undefined) {
     if (!f) return;
     try {
@@ -117,7 +133,9 @@
           { label: "Details", icon: "info", onselect: () => (details = true) },
           ...(a.state === "running" && a.pid !== null
             ? [{ label: "Stop until restart", icon: "stop", onselect: stop }]
-            : []),
+            : a.place === "kept" && !session.isStarting(a)
+              ? [{ label: "Start", icon: "play", onselect: start }]
+              : []),
           { label: "Remove", icon: "trash", danger: true, onselect: () => (confirmRemove = true) },
         ]
       : [],
@@ -149,7 +167,13 @@
     {#if session.isStarting(a)}
       <div class="callout"><span class="spinner"></span><span>Starting…</span></div>
     {:else}
-      <div class="callout warn"><Icon name="alert" /><span>{a.status}</span></div>
+      {@const plain = a.status === "Not running"}
+      <div class="callout stopped" class:warn={!plain}>
+        <Icon name={plain ? "stop" : "alert"} /><span>{plain ? `${a.title} isn’t running.` : a.status}</span>
+        {#if a.place === "kept"}
+          <button class="btn sm primary" onclick={start} disabled={starting}>{starting ? "Starting…" : "Start"}</button>
+        {/if}
+      </div>
     {/if}
   {:else if kind === "age"}
     <AgePanel app={a} />
@@ -254,6 +278,12 @@
     to {
       transform: rotate(360deg);
     }
+  }
+  .stopped {
+    align-items: center;
+  }
+  .stopped > span {
+    flex: 1;
   }
   .empty {
     display: flex;

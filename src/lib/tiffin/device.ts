@@ -145,6 +145,17 @@ export async function unloadApp(t: Transport, pid: number): Promise<void> {
   mgrReply(await t.request(ROUTER, Uint8Array.of(MGR_UNLOAD, pid)));
 }
 
+const MGR_START = 0x2d;
+
+/** Starts a kept app that isn't running (firmware 2026.12.03.3 on): its whole identity (32).
+ *  Returns its PID. Older firmware doesn't know the request. */
+export async function startApp(t: Transport, identity: Bytes): Promise<number> {
+  const r = await t.request(ROUTER, bytes([MGR_START], identity));
+  if (r.length === 1 && r[0] === 1) throw new DeviceError("Update the firmware to start apps from here");
+  if (r.length === 1 && r[0] === 4) throw new DeviceError("It’s already running");
+  return mgrReply(r)[0];
+}
+
 /** Closes every touch window (docs/touch.md); returns how many were open. */
 export async function lock(t: Transport): Promise<number> {
   return mgrReply(await t.request(ROUTER, Uint8Array.of(MGR_LOCK)))[0];

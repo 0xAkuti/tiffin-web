@@ -208,7 +208,15 @@ test("pair, set up, install, use apps", async ({ page }) => {
   await page.getByRole("button", { name: "More for age keys" }).click();
   await page.getByRole("menuitem", { name: "Stop until restart" }).click();
   await expect(page.getByText("age keys stopped until restart")).toBeVisible();
-  await expect(page.locator(".callout", { hasText: "Not running" })).toBeVisible();
+  await expect(page.locator(".callout", { hasText: "age keys isn’t running." })).toBeVisible();
+  // and started again from the same banner; then stopped, for the apps page below
+  await shot(page, "10b-stopped");
+  await page.locator(".callout", { hasText: "age keys isn’t running." }).getByRole("button", { name: "Start" }).click();
+  await expect(page.getByText("age keys started")).toBeVisible();
+  await expect(page.locator(".callout", { hasText: "age keys isn’t running." })).toHaveCount(0);
+  await page.getByRole("button", { name: "More for age keys" }).click();
+  await page.getByRole("menuitem", { name: "Stop until restart" }).click();
+  await expect(page.locator(".callout", { hasText: "age keys isn’t running." })).toBeVisible();
 
   // the apps page now
   await page.locator('a[href="#/"]').nth(1).click();
