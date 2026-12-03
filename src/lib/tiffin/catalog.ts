@@ -7,7 +7,7 @@
 // GitHub release downloads don't. So an index entry for the browser gives `url`, a package file
 // on such a site (this site mirrors the Tiffin apps; scripts/catalog.mjs).
 
-import { Package, PackageError } from "./package";
+import { Package, PackageError, webLink } from "./package";
 
 export const MAX_DOWNLOAD = 8 * 1024 * 1024;
 
@@ -17,6 +17,8 @@ export interface IndexEntry {
   developer: string;
   /** the developer's name, as the index vouches for it */
   developer_name?: string;
+  /** where the developer's name links to (https), as the index vouches for it */
+  developer_url?: string;
   source: string;
   description?: string;
   homepage?: string;
@@ -44,6 +46,9 @@ export interface LoadedIndex {
 
 export class SourceError extends Error {}
 
+/** A link an index may give a developer's name or an app: https, short, nothing but the address. */
+export const isDeveloperUrl = (u: unknown): u is string => webLink(u) !== null;
+
 export function parseIndex(data: unknown): AppIndex {
   const idx = data as AppIndex;
   if (!idx || typeof idx !== "object" || idx.format !== 1 || !Array.isArray(idx.apps))
@@ -58,6 +63,9 @@ export function parseIndex(data: unknown): AppIndex {
   for (const a of idx.apps)
     if (a.developer_name !== undefined && (typeof a.developer_name !== "string" || !a.developer_name.trim() || a.developer_name.length > 48))
       delete a.developer_name;
+  for (const a of idx.apps)
+    if (a.developer_url !== undefined && !(a.developer_name && isDeveloperUrl(a.developer_url))) delete a.developer_url;
+  for (const a of idx.apps) if (a.homepage !== undefined && !webLink(a.homepage)) delete a.homepage;
   return idx;
 }
 

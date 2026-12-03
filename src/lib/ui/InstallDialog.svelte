@@ -3,7 +3,7 @@
   import { session, message } from "../session.svelte";
   import { downloadEntry, type CatalogApp } from "../tiffin/catalog";
   import type { InstallPlan } from "../tiffin/core";
-  import { Package } from "../tiffin/package";
+  import { Package, linkText } from "../tiffin/package";
   import { catalog } from "../catalog.svelte";
   import { go } from "../router.svelte";
   import { hex } from "../tiffin/bytes";
@@ -70,6 +70,7 @@
       total = p.image.length + (keep ? p.hostPart().length : 0);
       await session.tiffin.install(p, {
         keep,
+        website,
         source: entry ? entry.name : null,
         progress: (d, t) => {
           done = d;
@@ -93,11 +94,14 @@
   }
 
   const fp = $derived(p ? p.footprint() : null);
+  // the index's link when it vouches for this developer, else the package's own
+  const website = $derived(p ? ((entry?.developer === p.developerHex() ? entry.homepage : null) ?? p.website) : null);
   // who signed it: a name an app index gives the key, else the one the package declares
   const signer = $derived.by(() => {
     if (!p) return null;
     const dev = p.developerHex();
-    if (entry?.developer_name && entry.developer === dev) return { name: entry.developer_name, from: entry.indexName };
+    if (entry?.developer_name && entry.developer === dev)
+      return { name: entry.developer_name, from: entry.indexName, url: entry.developer_url };
     return catalog.developer(dev, p.developerName);
   });
   const pct = $derived(Math.round((100 * done) / Math.max(1, total)));
@@ -121,7 +125,9 @@
         <div class="signed">
           <Icon name="shield" size={18} />
           <span>
-            <span class="who">Signed by {signer?.name ?? "an unnamed developer"}</span>
+            <span class="who">
+              Signed by {#if signer?.url}<a href={signer.url} target="_blank" rel="noopener noreferrer">{signer.name}</a>{:else}{signer?.name ?? "an unnamed developer"}{/if}
+            </span>
             <span class="how">
               {#if signer?.from}Named by {signer.from}.{:else if signer}The developer's own name for themselves.{:else}Key <span class="mono">{p.developerHex().slice(0, 16)}</span>.{/if}
               Nothing in it changed since.
@@ -139,6 +145,9 @@
           <div><dt><Icon name="disk" size={15} /> Storage</dt><dd>{kib(fp.stored)}</dd></div>
         {/if}
         <div><dt><Icon name="key" size={15} /> Developer</dt><dd class="mono">{p.developerHex().slice(0, 16)}</dd></div>
+        {#if website}
+          <div><dt><Icon name="external" size={15} /> Website</dt><dd><a href={website} target="_blank" rel="noopener noreferrer">{linkText(website)}</a></dd></div>
+        {/if}
         {#if entry}<div><dt><Icon name="globe" size={15} /> From</dt><dd>{entry.indexName}</dd></div>{/if}
       </dl>
       {#if plan.needsForce}

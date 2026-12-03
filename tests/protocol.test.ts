@@ -8,6 +8,7 @@ import { FRAME_OK, frameEncode, frameFind, reportData, toReports } from "../src/
 import { Package, PackageError } from "../src/lib/tiffin/package";
 import { toEntropy, toWords, normalize } from "../src/lib/tiffin/bip39";
 import { APPS, HAVE_APPS, HAVE_TIFFIN, TIFFIN } from "./fake";
+import { parseIndex } from "../src/lib/tiffin/catalog";
 
 const pkg = (name: string) => new Package(readFileSync(join(APPS, name)), name);
 
@@ -54,7 +55,7 @@ describe.skipIf(!HAVE_APPS || !HAVE_TIFFIN)("packages", () => {
             `p = Package(sys.argv[1]); p.check(); fp = app_footprint(p.image, p.ram, len(p.host_part())); ` +
             `print(json.dumps({"identity": p.identity.hex(), "title": p.title, ` +
             `"version": p.version, "ram": p.ram, "perms": p.permissions, "span": image_span(p.image), ` +
-            `"fp": {"keptRam": fp["kept_ram"], "ramRam": fp["ram_ram"], "stored": fp["stored"]}}))`,
+            `"fp": {"keptRam": fp["kept_ram"], "ramRam": fp["ram_ram"], "stored": fp["stored"]}, "website": p.website}))`,
           join(APPS, name),
         ]).toString(),
       );
@@ -66,7 +67,9 @@ describe.skipIf(!HAVE_APPS || !HAVE_TIFFIN)("packages", () => {
         perms: p.permissions,
         span: p.span(),
         fp: p.footprint(),
+        website: p.website,
       }).toEqual(py);
+      expect(p.website).toBe("https://github.com/0xAkuti/tiffin-apps");
       // installed, its code runs from the store: less RAM than loaded until restart
       expect(p.footprint()!.keptRam).toBeLessThan(p.footprint()!.ramRam);
     });
@@ -102,5 +105,26 @@ describe("bip39", () => {
 describe.skipIf(!HAVE_APPS)("old packages", () => {
   it("say their format is not read here", () => {
     expect(() => pkg("tiffin-hello-1.0.0.tfn")).toThrow(/package format/);
+  });
+});
+
+describe("app indexes", () => {
+  it("keep a developer's name and https link, and drop anything else", () => {
+    const dev = "ab".repeat(32);
+    const idx = parseIndex({
+      format: 1,
+      apps: [
+        { name: "a", app_id: "x.a", developer: dev, source: "s", developer_name: "akuti", developer_url: "https://github.com/0xAkuti" },
+        { name: "b", app_id: "x.b", developer: dev, source: "s", developer_name: "b", developer_url: "javascript:alert(1)" },
+        { name: "c", app_id: "x.c", developer: dev, source: "s", developer_url: "https://example.com" },
+        { name: "d", app_id: "x.d", developer: dev, source: "s", developer_name: "x".repeat(49) },
+      ],
+    });
+    expect(idx.apps.map((a) => [a.developer_name, a.developer_url])).toEqual([
+      ["akuti", "https://github.com/0xAkuti"],
+      ["b", undefined],
+      [undefined, undefined],
+      [undefined, undefined],
+    ]);
   });
 });

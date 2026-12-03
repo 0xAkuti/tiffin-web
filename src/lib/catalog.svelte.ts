@@ -10,6 +10,8 @@ export interface DevName {
   name: string;
   /** the index that names the key; null when only the developer's own package says so */
   from: string | null;
+  /** where the name links to: only an index gives one */
+  url?: string;
 }
 
 class Catalog {
@@ -35,9 +37,16 @@ class Catalog {
   developer(key: string, pkgName = ""): DevName | null {
     if (!key) return null;
     const hit = this.apps.find((a) => a.developer_name && a.developer.startsWith(key));
-    if (hit?.developer_name) return { name: hit.developer_name, from: hit.indexName };
+    if (hit?.developer_name) return { name: hit.developer_name, from: hit.indexName, url: hit.developer_url };
     const said = pkgName || Object.values(installed()).find((r) => r.developer.startsWith(key) && r.host?.developer)?.host.developer;
     return said ? { name: said, from: null } : null;
+  }
+
+  /** An installed app's website: from the index that lists it with the same developer, else
+   * what was recorded at install. `devKey`: the developer key, or its start. */
+  website(appId: string, devKey: string): string | null {
+    const c = this.apps.find((x) => x.app_id === appId && devKey && x.developer.startsWith(devKey));
+    return c?.homepage ?? installed()[appId]?.website ?? null;
   }
 
   byName(name: string): CatalogApp | undefined {

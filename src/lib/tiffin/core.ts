@@ -399,7 +399,7 @@ export class Tiffin {
    * every boot (needs this browser paired); else in RAM until the Dabao restarts. */
   async install(
     p: Package,
-    opts: { keep: boolean; source: string | null; progress?: dev.Progress },
+    opts: { keep: boolean; source: string | null; progress?: dev.Progress; website?: string | null },
   ): Promise<{ pid: number }> {
     p.check();
     const key = opts.keep ? await this.pairedKey() : null;
@@ -417,6 +417,7 @@ export class Tiffin {
         appVersion: p.appVersion,
         developer: p.developerHex(),
         place,
+        website: opts.website ?? p.website,
         host: { ...p.host, identity: hex(p.identity), app_version: p.appVersion },
       });
     };

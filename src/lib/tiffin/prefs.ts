@@ -12,6 +12,8 @@ export interface InstalledRecord {
   appVersion: number;
   developer: string;
   place: "kept" | "ram";
+  /** the app's website or repository (https), from its index or package */
+  website?: string | null;
   /** the computer side, with the identity and version it belongs to */
   host: Host & { identity: string; app_version: number };
 }

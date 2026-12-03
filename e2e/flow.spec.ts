@@ -84,8 +84,9 @@ test("pair, set up, install, use apps", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Authenticator: details" })).toBeVisible();
   await shot(page, "05-get-apps");
   await page.getByRole("button", { name: "Authenticator: details" }).click();
-  await expect(page.getByText(/^Signed by /)).toBeVisible();
+  await expect(page.getByRole("link", { name: "akuti", exact: true })).toHaveAttribute("href", "https://github.com/0xAkuti");
   await expect(page.getByText("Own keys")).toBeVisible();
+  await expect(page.getByRole("link", { name: "github.com/0xAkuti/tiffin-apps" })).toBeVisible();
   await expect(page.getByRole("term").filter({ hasText: "Storage" })).toBeVisible();
   await shot(page, "06-install-sheet");
   await page.getByRole("button", { name: "Install", exact: true }).click();

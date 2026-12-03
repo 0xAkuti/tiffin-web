@@ -168,7 +168,22 @@ export interface PackageMeta {
   app_id: string;
   app_version: number;
   ram: number;
+  homepage?: string;
+  repository?: string;
 }
+
+/** A link to show for an app or developer: https only, short, nothing but the address. */
+export function webLink(u: unknown): string | null {
+  if (typeof u !== "string" || u.length > 200 || /\s/.test(u)) return null;
+  try {
+    return new URL(u).protocol === "https:" ? u : null;
+  } catch {
+    return null;
+  }
+}
+
+/** How a link reads: github.com/owner/repo, without https:// or a trailing slash. */
+export const linkText = (u: string): string => u.replace(/^https:\/\//, "").replace(/\/$/, "");
 
 export class Package {
   readonly metaJson: Bytes;
@@ -296,6 +311,11 @@ export class Package {
   /** What it takes on the Dabao: RAM installed or until restart, and store bytes. */
   footprint(): Footprint | null {
     return footprint(this.image, this.ram, this.hostPart().length);
+  }
+
+  /** The app's website or repository, as the developer gives it (https only). */
+  get website(): string | null {
+    return webLink(this.meta.homepage) ?? webLink(this.meta.repository);
   }
 
   /** The developer's name as the package gives it (in host.json, signed with the rest): not

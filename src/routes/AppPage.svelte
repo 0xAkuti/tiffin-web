@@ -3,7 +3,7 @@
   import { catalog } from "../lib/catalog.svelte";
   import { href, go } from "../lib/router.svelte";
 
-  import { Package } from "../lib/tiffin/package";
+  import { Package, linkText } from "../lib/tiffin/package";
   import { AGE_APP_ID } from "../lib/tiffin/age";
   import { readFile, kib, minutes } from "../lib/format";
   import AppIcon from "../lib/ui/AppIcon.svelte";
@@ -25,6 +25,7 @@
 
   const a = $derived(session.snapshot?.apps.find((x) => x.key === key) ?? null);
   const update = $derived(a ? catalog.updateFor(a) : undefined);
+  const website = $derived(a && a.place !== "firmware" ? catalog.website(a.appId, a.devKey) : null);
   const dev = $derived(a?.devKey ? catalog.developer(a.devKey, a.host?.developer ?? "") : null);
 
   let details = $state(false);
@@ -194,10 +195,18 @@
         <div>
           <dt>Developer</dt>
           <dd>
-            {#if dev}<span>{dev.name}{#if !dev.from}<span class="faint"> (their own name)</span>{/if}</span>{/if}
+            {#if dev}
+              <span>
+                {#if dev.url}<a href={dev.url} target="_blank" rel="noopener noreferrer">{dev.name}</a>{:else}{dev.name}{/if}
+                {#if !dev.from}<span class="faint"> (their own name)</span>{/if}
+              </span>
+            {/if}
             <span class="mono faint">{a.devKey}</span>
           </dd>
         </div>
+      {/if}
+      {#if website}
+        <div><dt>Website</dt><dd><a href={website} target="_blank" rel="noopener noreferrer">{linkText(website)}</a></dd></div>
       {/if}
       <div><dt>Identity</dt><dd class="mono">{a.key}</dd></div>
       <div><dt>App id</dt><dd class="mono">{a.appId}</dd></div>
