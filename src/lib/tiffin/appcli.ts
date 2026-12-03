@@ -297,8 +297,9 @@ export function parseArg(a: Arg, raw: string): Parsed {
   const { type: t, min: lo, max: hi, name } = a;
   if (t === "text") {
     const b = utf8(raw);
-    if ((lo != null && b.length < lo) || (hi != null && b.length > hi) || !b.length)
-      throw new CommandError(`${a.label || name}: ${lo || 1}-${hi ?? 255} bytes`);
+    // empty only when the app says so (min = 0), e.g. an optional username
+    if ((lo != null && b.length < lo) || (hi != null && b.length > hi) || (!b.length && lo !== 0))
+      throw new CommandError(`${a.label || name}: ${lo ?? 1}-${hi ?? 255} bytes`);
     return [b, raw];
   }
   if (t === "int") {
