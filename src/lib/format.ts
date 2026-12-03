@@ -2,6 +2,10 @@
 
 export const kib = (n: number | null): string => (n === null ? "–" : `${Math.round(n / 1024)} KiB`);
 
+/** Bytes as KiB, or MiB from 1 MiB on. */
+export const size = (n: number | null): string =>
+  n === null ? "–" : n >= 1024 * 1024 ? `${(n / 1048576).toFixed(1)} MiB` : kib(n);
+
 export function minutes(s: number): string {
   return s >= 60 ? `${Math.ceil(s / 60)} min` : `${s} s`;
 }

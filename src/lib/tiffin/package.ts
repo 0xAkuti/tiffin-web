@@ -33,6 +33,8 @@ export interface HostTool {
 export interface Host {
   title: string;
   about?: string;
+  /** the developer's name, as the developer gives it */
+  developer?: string;
   adapter?: string;
   host_tool?: HostTool;
   cli?: Cli;
@@ -50,6 +52,65 @@ export function imageSpan(image: Uint8Array): number {
   const lo = Math.floor(first / 4096) * 4096;
   const hi = Math.ceil((last + (sf & 0xffffff)) / 4096) * 4096;
   return Math.max(hi - lo, 0) + 4096;
+}
+
+const PAGE = 4096;
+const SECTION_WRITE = 1 << 24,
+  SECTION_NOCOPY = 1 << 25;
+
+function sections(image: Uint8Array): [number, number][] {
+  if (image.length < 12) return [];
+  const n = getU32(image, 8);
+  if (!n || image.length < 12 + 8 * n) return [];
+  return Array.from({ length: n }, (_, i) => [getU32(image, 12 + 8 * i), getU32(image, 16 + 8 * i)]);
+}
+
+/** The first page that needs RAM when the image is stored at `imageAddr`: pages below it are
+ * mapped from the store (tiffin-manifest `stored_pages`). */
+function ramFrom(sec: [number, number][], imageAddr: number): number {
+  const lo = Math.floor(sec[0][0] / PAGE) * PAGE;
+  const hi = Math.ceil(Math.max(...sec.map(([v, sf]) => v + (sf & 0xffffff))) / PAGE) * PAGE;
+  for (let page = lo; page < hi; page += PAGE) {
+    let off = 12 + 8 * sec.length;
+    let found: number | null = null;
+    for (const [virt, sf] of sec) {
+      const n = sf & 0xffffff;
+      const stored = !(sf & SECTION_NOCOPY);
+      const at = imageAddr + off;
+      if (stored) off += n;
+      if (n === 0 || virt >= page + PAGE || virt + n <= page) continue;
+      const dist = at - virt;
+      if (!stored || sf & SECTION_WRITE || ((dist % PAGE) + PAGE) % PAGE || (found !== null && found !== dist)) return page;
+      found = dist;
+    }
+  }
+  return hi;
+}
+
+export interface Footprint {
+  /** the RAM limit when installed: data, bss and a start page in RAM, code run from the store */
+  keptRam: number;
+  /** the RAM limit when loaded until restart: the whole image in RAM */
+  ramRam: number;
+  /** store bytes an installed copy takes */
+  stored: number;
+}
+
+/** What an app takes on the Dabao (usb-bao1x `Layout`, keystore `pages_for`); `ram` is what its
+ * manifest declares beyond its code and data. Null if the image has no sections. */
+export function footprint(image: Uint8Array, ram: number, hostLen = 0): Footprint | null {
+  const sec = sections(image);
+  if (!sec.length) return null;
+  const lo = Math.floor(sec[0][0] / PAGE) * PAGE;
+  const [last, sf] = sec[sec.length - 1];
+  const hi = Math.ceil((last + (sf & 0xffffff)) / PAGE) * PAGE;
+  const pad = (((sec[0][0] - (12 + 8 * sec.length)) % PAGE) + PAGE) % PAGE;
+  const from = Math.min(Math.max(ramFrom(sec, pad), lo), hi);
+  return {
+    keptRam: hi - from + PAGE + ram,
+    ramRam: hi - lo + PAGE + ram,
+    stored: (1 + Math.ceil((pad + image.length + hostLen) / PAGE)) * PAGE,
+  };
 }
 
 export const imageCodeHash = (image: Uint8Array): Bytes => sha512(bytes(CODE_DOMAIN, image.subarray(4)));
@@ -81,6 +142,8 @@ export function checkHost(host: unknown): asserts host is Host {
     throw new PackageError("host.json: no title");
   if (h.title.length > 32 || String(h.about ?? "").length > 160)
     throw new PackageError("host.json: title or about too long");
+  if (h.developer != null && (typeof h.developer !== "string" || !h.developer.trim() || h.developer.length > 48))
+    throw new PackageError("host.json: bad developer name");
   if (h.adapter != null && !(ADAPTERS as readonly string[]).includes(h.adapter as string))
     throw new PackageError(`host.json: an adapter this app doesn't know (${JSON.stringify(h.adapter)})`);
   const ht = h.host_tool as Record<string, unknown> | undefined;
@@ -225,9 +288,20 @@ export class Package {
     checkHost(this.host);
   }
 
-  /** Bytes of code and data the app takes when it runs. */
+  /** Bytes of code and data the app takes when it runs from RAM. */
   span(): number {
     return imageSpan(this.image);
+  }
+
+  /** What it takes on the Dabao: RAM installed or until restart, and store bytes. */
+  footprint(): Footprint | null {
+    return footprint(this.image, this.ram, this.hostPart().length);
+  }
+
+  /** The developer's name as the package gives it (in host.json, signed with the rest): not
+   * checked by anyone but the developer. */
+  get developerName(): string {
+    return typeof this.host.developer === "string" ? this.host.developer : "";
   }
 
   developerHex(): string {

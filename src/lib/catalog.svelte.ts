@@ -3,7 +3,14 @@
 
 import { catalogApps, loadIndex, type CatalogApp, type LoadedIndex } from "./tiffin/catalog";
 import type { AppView } from "./tiffin/core";
-import { indexUrls } from "./tiffin/prefs";
+import { indexUrls, installed } from "./tiffin/prefs";
+
+/** A developer's name: from an app index (it vouches for the key), or as a package gives it. */
+export interface DevName {
+  name: string;
+  /** the index that names the key; null when only the developer's own package says so */
+  from: string | null;
+}
 
 class Catalog {
   indexes = $state<LoadedIndex[]>([]);
@@ -22,6 +29,15 @@ class Catalog {
     } finally {
       this.loading = false;
     }
+  }
+
+  /** The name of the developer with this key (hex, or its first 8 bytes as the app table gives). */
+  developer(key: string, pkgName = ""): DevName | null {
+    if (!key) return null;
+    const hit = this.apps.find((a) => a.developer_name && a.developer.startsWith(key));
+    if (hit?.developer_name) return { name: hit.developer_name, from: hit.indexName };
+    const said = pkgName || Object.values(installed()).find((r) => r.developer.startsWith(key) && r.host?.developer)?.host.developer;
+    return said ? { name: said, from: null } : null;
   }
 
   byName(name: string): CatalogApp | undefined {

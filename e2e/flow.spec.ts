@@ -68,14 +68,25 @@ test("pair, set up, install, use apps", async ({ page }) => {
   await expect(page.getByText("Your Dabao is set up")).toBeVisible();
   await page.getByRole("button", { name: "Done" }).click();
   await expect(page.getByText("From your recovery phrase")).toBeVisible();
+  await expect(page.getByText("Memory and storage")).toBeVisible();
+  await expect(page.getByText(/^Firmware \d/).first()).toBeVisible();
   await shot(page, "04-dabao");
+
+  // name this browser
+  await page.getByRole("button", { name: /Paired computers/ }).click();
+  await page.getByRole("button", { name: /^Rename / }).click();
+  await page.getByRole("textbox", { name: "Name" }).fill("Test browser");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Paired as “Test browser”")).toBeVisible();
 
   // install the Authenticator from the catalog
   await page.getByRole("link", { name: "Get apps" }).first().click();
   await expect(page.getByRole("button", { name: "Authenticator: details" })).toBeVisible();
   await shot(page, "05-get-apps");
   await page.getByRole("button", { name: "Authenticator: details" }).click();
-  await expect(page.getByText("Verified: signed by its developer, unchanged")).toBeVisible();
+  await expect(page.getByText(/^Signed by /)).toBeVisible();
+  await expect(page.getByText("Own keys")).toBeVisible();
+  await expect(page.getByRole("term").filter({ hasText: "Storage" })).toBeVisible();
   await shot(page, "06-install-sheet");
   await page.getByRole("button", { name: "Install", exact: true }).click();
   await expect(page.getByText("Authenticator is ready")).toBeVisible();
@@ -165,6 +176,14 @@ test("pair, set up, install, use apps", async ({ page }) => {
   await expect(page.locator(".grid .tile .title")).toHaveText(["age keys", "Authenticator", "Get apps"]);
   await expect(page.locator(".grid .tile", { hasText: "age keys" }).locator(".sub")).toHaveText("Not running");
   await shot(page, "11-apps");
+
+  // remove age keys: it keeps no data here, so nothing to delete
+  await page.locator(".grid .tile", { hasText: "age keys" }).click();
+  await page.getByRole("button", { name: "More for age keys" }).click();
+  await page.getByRole("menuitem", { name: /Remove/ }).click();
+  await expect(page.getByText("It keeps no data on the Dabao.")).toBeVisible();
+  await page.getByRole("dialog").getByRole("button", { name: "Remove", exact: true }).click();
+  await expect(page.getByText("age keys removed")).toBeVisible();
 });
 
 test("tour", async ({ page }) => {

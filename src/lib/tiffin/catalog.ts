@@ -15,6 +15,8 @@ export interface IndexEntry {
   name: string;
   app_id: string;
   developer: string;
+  /** the developer's name, as the index vouches for it */
+  developer_name?: string;
   source: string;
   description?: string;
   homepage?: string;
@@ -53,6 +55,9 @@ export function parseIndex(data: unknown): AppIndex {
       ["name", "app_id", "developer", "source"].every((k) => typeof (a as unknown as Record<string, unknown>)[k] === "string") &&
       /^[0-9a-f]{64}$/.test(a.developer),
   );
+  for (const a of idx.apps)
+    if (a.developer_name !== undefined && (typeof a.developer_name !== "string" || !a.developer_name.trim() || a.developer_name.length > 48))
+      delete a.developer_name;
   return idx;
 }
 

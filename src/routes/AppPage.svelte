@@ -2,7 +2,7 @@
   import { session, message } from "../lib/session.svelte";
   import { catalog } from "../lib/catalog.svelte";
   import { href, go } from "../lib/router.svelte";
-  import { permNames, PERM_HELP } from "../lib/tiffin/manifest";
+
   import { Package } from "../lib/tiffin/package";
   import { AGE_APP_ID } from "../lib/tiffin/age";
   import { readFile, kib, minutes } from "../lib/format";
@@ -18,16 +18,31 @@
   import SshPanel from "../lib/ui/SshPanel.svelte";
   import SecurityKeyPanel from "../lib/ui/SecurityKeyPanel.svelte";
   import EthPanel from "../lib/ui/EthPanel.svelte";
+  import Permissions from "../lib/ui/Permissions.svelte";
   import { toasts } from "../lib/ui/toast.svelte";
 
   let { key }: { key: string } = $props();
 
   const a = $derived(session.snapshot?.apps.find((x) => x.key === key) ?? null);
   const update = $derived(a ? catalog.updateFor(a) : undefined);
-  const perms = $derived(a?.permissions != null ? permNames(a.permissions) : []);
+  const dev = $derived(a?.devKey ? catalog.developer(a.devKey, a.host?.developer ?? "") : null);
 
   let details = $state(false);
   let confirmRemove = $state(false);
+  let keepData = $state(false);
+  /** whether it keeps data on the Dabao: null while asking, or if the firmware doesn't say */
+  let hasData = $state<boolean | null>(null);
+
+  $effect(() => {
+    if (!confirmRemove || !a) return;
+    keepData = false;
+    hasData = null;
+    const appId = a.appId;
+    session.tiffin.dataOf(appId).then(
+      (d) => (hasData = d === null ? null : d.length > 0),
+      () => (hasData = null),
+    );
+  });
   let busy = $state(false);
   let installing = $state(false);
   let fileInput: HTMLInputElement | undefined = $state();
@@ -37,9 +52,9 @@
     if (!a) return;
     busy = true;
     try {
-      await session.tiffin.remove(a.appId);
+      const wiped = await session.tiffin.remove(a.appId, keepData);
       confirmRemove = false;
-      toasts.show(`${a.title} removed`);
+      toasts.show(wiped ? `${a.title} and its data removed` : `${a.title} removed`);
       go("");
       await session.refresh();
     } catch (e) {
@@ -157,12 +172,10 @@
 
   <Dialog bind:open={details} title={a.title} subtitle={a.about}>
     {#snippet header()}<AppIcon appId={a.appId} title={a.title} size={40} />{/snippet}
-    {#if perms.length}
+    {#if a.permissions != null}
       <section>
-        <h3 class="label">Can</h3>
-        <ul class="perms">
-          {#each perms as n (n)}<li><Icon name="check" size={15} /> {PERM_HELP[n] ?? n}</li>{/each}
-        </ul>
+        <h3 class="label">Permissions</h3>
+        <Permissions bits={a.permissions} />
       </section>
     {/if}
     <dl class="facts">
@@ -177,14 +190,29 @@
           </dd>
         </div>
       {/if}
-      {#if a.devKey}<div><dt>Developer</dt><dd class="mono">{a.devKey}</dd></div>{/if}
+      {#if a.devKey}
+        <div>
+          <dt>Developer</dt>
+          <dd>
+            {#if dev}<span>{dev.name}{#if !dev.from}<span class="faint"> (their own name)</span>{/if}</span>{/if}
+            <span class="mono faint">{a.devKey}</span>
+          </dd>
+        </div>
+      {/if}
       <div><dt>Identity</dt><dd class="mono">{a.key}</dd></div>
       <div><dt>App id</dt><dd class="mono">{a.appId}</dd></div>
     </dl>
   </Dialog>
 
-  <Dialog bind:open={confirmRemove} title="Remove {a.title}?" subtitle="Its data stays on the Dabao and comes back if you install it again.">
-    {#if a.place === "kept" && !session.snapshot?.paired}
+  <Dialog
+    bind:open={confirmRemove}
+    title="Remove {a.title}?"
+    subtitle={hasData === false ? "It keeps no data on the Dabao." : keepData ? "Its data stays on the Dabao and comes back if you install it again." : "Its data on the Dabao is deleted too. You touch PB1 to confirm."}
+  >
+    {#if hasData}
+      <label class="keep"><input type="checkbox" bind:checked={keepData} /> Keep its data</label>
+    {/if}
+    {#if (a.place === "kept" || (hasData && !keepData)) && !session.snapshot?.paired}
       <div class="callout warn"><Icon name="alert" /><span>Pair this browser first.</span></div>
     {/if}
     {#snippet actions()}
@@ -233,21 +261,11 @@
     color: var(--ink-3);
     margin-bottom: 8px;
   }
-  .perms {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    display: grid;
-    gap: 6px;
-  }
-  .perms li {
+  .keep {
     display: flex;
-    gap: 8px;
-  }
-  .perms :global(svg) {
-    color: var(--ok);
-    margin-top: 3px;
-    flex: none;
+    gap: 10px;
+    align-items: center;
+    font-weight: 550;
   }
   .facts {
     margin: 0;

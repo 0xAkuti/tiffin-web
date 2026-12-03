@@ -4,13 +4,14 @@
   import { downloadEntry, type CatalogApp } from "../tiffin/catalog";
   import type { InstallPlan } from "../tiffin/core";
   import { Package } from "../tiffin/package";
-  import { permNames, PERM_HELP } from "../tiffin/manifest";
+  import { catalog } from "../catalog.svelte";
   import { go } from "../router.svelte";
   import { hex } from "../tiffin/bytes";
   import { kib } from "../format";
   import AppIcon from "./AppIcon.svelte";
   import Dialog from "./Dialog.svelte";
   import Icon from "./Icon.svelte";
+  import Permissions from "./Permissions.svelte";
 
   let {
     open = $bindable(false),
@@ -91,7 +92,14 @@
     go(`app/${key}`);
   }
 
-  const perms = $derived(p ? permNames(p.permissions) : []);
+  const fp = $derived(p ? p.footprint() : null);
+  // who signed it: a name an app index gives the key, else the one the package declares
+  const signer = $derived.by(() => {
+    if (!p) return null;
+    const dev = p.developerHex();
+    if (entry?.developer_name && entry.developer === dev) return { name: entry.developer_name, from: entry.indexName };
+    return catalog.developer(dev, p.developerName);
+  });
   const pct = $derived(Math.round((100 * done) / Math.max(1, total)));
   const title = $derived(p?.title ?? entry?.title ?? entry?.name ?? "App");
   const verb = $derived(plan?.what ?? "Install");
@@ -110,19 +118,29 @@
       {#if plan.blocked}
         <div class="callout danger" role="alert"><Icon name="alert" /><span>{plan.blocked}</span></div>
       {:else}
-        <p class="verified"><Icon name="shield" size={16} /> Verified: signed by its developer, unchanged</p>
+        <div class="signed">
+          <Icon name="shield" size={18} />
+          <span>
+            <span class="who">Signed by {signer?.name ?? "an unnamed developer"}</span>
+            <span class="how">
+              {#if signer?.from}Named by {signer.from}.{:else if signer}The developer's own name for themselves.{:else}Key <span class="mono">{p.developerHex().slice(0, 16)}</span>.{/if}
+              Nothing in it changed since.
+            </span>
+          </span>
+        </div>
       {/if}
       {#each plan.warnings as w (w)}
         <div class="callout warn"><Icon name="alert" /><span>{w}</span></div>
       {/each}
-      {#if perms.length}
-        <ul class="perms">
-          {#each perms as n (n)}<li><Icon name="check" size={15} /> {PERM_HELP[n] ?? n}</li>{/each}
-        </ul>
-      {/if}
-      <p class="faint small facts">
-        Up to {kib(p.ram + p.span())} of memory · developer <span class="mono">{p.developerHex().slice(0, 8)}</span>{entry ? ` · ${entry.indexName}` : ""}
-      </p>
+      <Permissions bits={p.permissions} />
+      <dl class="facts">
+        {#if fp}
+          <div><dt><Icon name="memory" size={15} /> Memory</dt><dd>up to {kib(fp.keptRam)} <span class="faint">({kib(fp.ramRam)} until restart)</span></dd></div>
+          <div><dt><Icon name="disk" size={15} /> Storage</dt><dd>{kib(fp.stored)}</dd></div>
+        {/if}
+        <div><dt><Icon name="key" size={15} /> Developer</dt><dd class="mono">{p.developerHex().slice(0, 16)}</dd></div>
+        {#if entry}<div><dt><Icon name="globe" size={15} /> From</dt><dd>{entry.indexName}</dd></div>{/if}
+      </dl>
       {#if plan.needsForce}
         <label class="accept"><input type="checkbox" bind:checked={accepted} /> I know why the developer changed</label>
       {/if}
@@ -171,33 +189,49 @@
     gap: 12px;
     padding: 20px 0;
   }
-  .verified {
+  .signed {
     display: flex;
-    align-items: center;
-    gap: 7px;
-    color: var(--ok);
-    font-weight: 550;
-    font-size: 0.9rem;
-  }
-  .perms {
-    list-style: none;
-    margin: 0;
-    padding: 12px 14px;
-    display: grid;
-    gap: 7px;
-    border-radius: var(--r);
-    background: var(--bg-sunk);
-    border: 1px solid var(--line);
-  }
-  .perms li {
-    display: flex;
-    gap: 9px;
+    gap: 10px;
     align-items: flex-start;
   }
-  .perms :global(svg) {
-    color: var(--ink-3);
-    margin-top: 3px;
+  .signed > :global(svg) {
+    color: var(--ok);
+    margin-top: 2px;
     flex: none;
+  }
+  .signed > span {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+  }
+  .who {
+    font-weight: 600;
+  }
+  .how {
+    color: var(--ink-3);
+    font-size: 0.85rem;
+  }
+  .facts {
+    margin: 0;
+    display: grid;
+    gap: 4px;
+    font-size: 0.88rem;
+  }
+  .facts div {
+    display: grid;
+    grid-template-columns: 112px 1fr;
+    gap: 8px;
+  }
+  .facts dt {
+    color: var(--ink-3);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .facts dd {
+    margin: 0;
+    min-width: 0;
+    overflow-wrap: anywhere;
   }
   .accept {
     display: flex;

@@ -54,6 +54,12 @@
   import Users from "@lucide/svelte/icons/users";
   import X from "@lucide/svelte/icons/x";
   import Asterisk from "@lucide/svelte/icons/asterisk";
+  import Database from "@lucide/svelte/icons/database";
+  import HardDrive from "@lucide/svelte/icons/hard-drive";
+  import MemoryStick from "@lucide/svelte/icons/memory-stick";
+  import Pencil from "@lucide/svelte/icons/pencil";
+  import Pointer from "@lucide/svelte/icons/pointer";
+  import Wallet from "@lucide/svelte/icons/wallet";
 
   const ICONS: Record<string, Component<{ size?: number; strokeWidth?: number; "aria-hidden"?: "true" }>> = {
     alert: Alert,
@@ -68,6 +74,8 @@
     "chevron-down": ChevronDown,
     clock: Clock,
     copy: Copy,
+    database: Database,
+    disk: HardDrive,
     diamond: Gem,
     download: Download,
     external: External,
@@ -84,10 +92,13 @@
     link: Link,
     lock: Lock,
     logout: LogOut,
+    memory: MemoryStick,
     monitor: Monitor,
     more: Ellipsis,
     next: Next,
     package: Package,
+    pencil: Pencil,
+    pointer: Pointer,
     plug: Plug,
     plus: Plus,
     power: Power,
@@ -107,6 +118,7 @@
     upload: Upload,
     usb: Usb,
     users: Users,
+    wallet: Wallet,
     wave: HandMetal,
     words: Notebook,
     x: X,

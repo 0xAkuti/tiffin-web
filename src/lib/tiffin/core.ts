@@ -2,7 +2,7 @@
 // Every operation on the Dabao and on this browser, for the pages (tiffin tools/tiffin_cli/ops.py).
 // Nothing here asks questions: pages ask first, then call. Touch prompts go through `onTouch`.
 
-import { randomU32, hex, type Bytes } from "./bytes";
+import { randomU32, hex, fromHex, type Bytes } from "./bytes";
 import * as dev from "./device";
 import { encode, interpret, parseValues, command, CommandError, type Cli, type Result } from "./appcli";
 import { toEntropy, toWords, normalize, Bip39Error, wordOf } from "./bip39";
@@ -59,6 +59,8 @@ export interface Snapshot {
   storedCount: number;
   ramRoom: number | null;
   computers: string[];
+  /** the paired computers' names, by key ("" if unnamed) */
+  computerNames: Record<string, string>;
   thisComputer: string;
   paired: boolean;
   origin: number;
@@ -77,6 +79,37 @@ export const keysText = (origin: number): string => (origin === 0 ? "Not set up"
 function hostFor(rec: prefs.InstalledRecord | undefined, identityPrefix: string, version: number): Host | null {
   const h = rec?.host;
   return h && h.identity.slice(0, 16) === identityPrefix && h.app_version === version ? h : null;
+}
+
+export interface UsageRow {
+  key: string;
+  title: string;
+  place: Place;
+  /** RAM it holds now (running), bytes */
+  ram: number | null;
+  /** its code in the store */
+  stored: number;
+  /** its data */
+  data: number;
+}
+
+export interface UsageView extends dev.Usage {
+  rows: UsageRow[];
+  /** data no installed app owns: whole identity (hex), bytes */
+  orphans: { identity: string; data: number }[];
+  /** RAM the firmware and its services hold */
+  system: number;
+}
+
+/** What this browser calls itself when it pairs: "Chrome on Linux". */
+export function defaultName(): string {
+  const nav = globalThis.navigator as (Navigator & { userAgentData?: { brands?: { brand: string }[]; platform?: string } }) | undefined;
+  if (!nav) return "Browser";
+  const brands = (nav.userAgentData?.brands ?? []).map((b) => b.brand).filter((b) => !/not.?a.?brand|chromium/i.test(b));
+  const ua = nav.userAgent ?? "";
+  const browser = brands[0] ?? (/Edg\//.test(ua) ? "Edge" : /OPR\//.test(ua) ? "Opera" : /Chrome\//.test(ua) ? "Chrome" : "Browser");
+  const plat = nav.userAgentData?.platform || (/Windows/.test(ua) ? "Windows" : /Mac OS X/.test(ua) ? "macOS" : /Android/.test(ua) ? "Android" : /Linux/.test(ua) ? "Linux" : /CrOS/.test(ua) ? "ChromeOS" : "");
+  return plat ? `${browser.replace(/^Google /, "")} on ${plat}` : browser;
 }
 
 export interface InstallPlan {
@@ -124,7 +157,8 @@ export class Tiffin {
     const t = this.t;
     const table = await dev.deviceApps(t);
     const stored = await dev.storedApps(t);
-    const owners = (await dev.owners(t)).map(hex);
+    const named = (await dev.namedOwners(t)).map((o) => ({ key: hex(o.key), name: o.name }));
+    const owners = named.map((o) => o.key);
     const origin = await dev.setupStatus(t);
     await this.learnFromDevice(stored);
     const kept = new Set(stored.map((s) => hex(s.identity).slice(0, 16)));
@@ -220,6 +254,7 @@ export class Tiffin {
       storedCount: stored.length,
       ramRoom: table.room,
       computers: owners,
+      computerNames: Object.fromEntries(named.map((o) => [o.key, o.name])),
       thisComputer: mineHex,
       paired: !!mineHex && owners.includes(mineHex),
       origin,
@@ -270,15 +305,15 @@ export class Tiffin {
     return (await dev.owners(this.t)).map((k) => ({ key: hex(k), mine: hex(k) === mine }));
   }
 
-  /** Pairs this browser (a 2-second hold on the Dabao). */
-  async pair(): Promise<string> {
+  /** Pairs this browser under `name` (a 2-second hold on the Dabao). */
+  async pair(name = defaultName()): Promise<string> {
     const k = (await this.keys.get()) ?? (await this.keys.create());
     const owners = (await dev.owners(this.t)).map(hex);
     const pub = hex(k.publicKey);
     if (owners.includes(pub)) return pub;
     if (owners.length >= MAX_COMPUTERS)
       throw new TiffinError(`The Dabao is paired with ${MAX_COMPUTERS} computers already`, "Unpair one first.");
-    await this.touching({ what: "Pair this browser", hold: true }, () => dev.pair(this.t, k.publicKey));
+    await this.touching({ what: "Pair this browser", hold: true }, () => dev.pair(this.t, k.publicKey, name));
     return pub;
   }
 
@@ -297,6 +332,15 @@ export class Tiffin {
     const target = owners.find((o) => hex(o) === keyHex);
     if (!target) throw new TiffinError("No such paired computer");
     await dev.unpair(this.t, target, k.sign);
+  }
+
+  /** Names a paired computer. */
+  async rename(keyHex: string, name: string): Promise<void> {
+    const k = await this.pairedKey();
+    if (!dev.nameBytes(name)[0]) throw new TiffinError("Give it a name");
+    const target = (await dev.owners(this.t)).find((o) => hex(o) === keyHex);
+    if (!target) throw new TiffinError("No such paired computer");
+    await dev.rename(this.t, target, name, k.sign);
   }
 
   async lock(): Promise<number> {
@@ -383,20 +427,77 @@ export class Tiffin {
     return { pid: started.pid };
   }
 
-  /** Removes an app (its data stays on the Dabao: installing it again brings it back). */
-  async remove(appId: string): Promise<void> {
+  /** The identities (hex) of an app's data on the Dabao, and whether the firmware says. */
+  async dataOf(appId: string): Promise<string[] | null> {
+    let u: dev.Usage;
+    try {
+      u = await dev.usage(this.t);
+    } catch (e) {
+      if (e instanceof dev.DeviceError) return null; // firmware from before usage
+      throw e;
+    }
+    const stored = (await dev.storedApps(this.t)).filter((s) => s.appId === appId).map((s) => hex(s.identity));
+    const rec = prefs.installed()[appId]?.host?.identity;
+    const idents = new Set([...stored, ...(rec ? [rec] : [])]);
+    return Object.keys(u.appData).filter((i) => idents.has(i) && u.appData[i] > 0);
+  }
+
+  /** Removes an app, and unless `keepData` its data on the Dabao (a touch). Returns whether
+   * data was deleted. Keys come back on a reinstall either way: they come from the recovery phrase. */
+  async remove(appId: string, keepData = false): Promise<boolean> {
     const stored = (await dev.storedApps(this.t)).filter((s) => s.appId === appId);
     const running = (await dev.deviceApps(this.t)).apps.filter((a) => a.appId === appId);
     if (!stored.length && !running.some((a) => a.runtime)) {
       if (running.length) throw new TiffinError("It's built into the Dabao's firmware");
       throw new TiffinError("It isn't on the Dabao");
     }
-    if (stored.length) {
-      const key = await this.pairedKey();
-      for (const s of stored) await dev.forgetApp(this.t, s.identity, key.sign);
-    }
+    const toWipe = keepData ? [] : ((await this.dataOf(appId)) ?? []);
+    const key = stored.length || toWipe.length ? await this.pairedKey() : null;
+    for (const s of stored) await dev.forgetApp(this.t, s.identity, key!.sign);
     for (const a of running) if (a.runtime) await dev.unloadApp(this.t, a.pid);
     prefs.forget(appId);
+    try {
+      for (const i of toWipe) await this.wipeData(i);
+    } catch (e) {
+      const why = e instanceof Error ? e.message : String(e);
+      throw new TiffinError(`Removed, but its data is still on the Dabao (${why})`, "Delete it from the Dabao page.");
+    }
+    return toWipe.length > 0;
+  }
+
+  /** Deletes the data an app (by identity, hex) keeps on the Dabao: a touch of PB1. */
+  async wipeData(identityHex: string): Promise<void> {
+    const key = await this.pairedKey();
+    await this.touching({ what: "Delete the app's data", hold: false }, () =>
+      dev.wipeData(this.t, fromHex(identityHex), key.sign),
+    );
+  }
+
+  /** What uses the Dabao's memory and storage, by app (with the firmware's share), and data
+   * left by apps no longer installed. */
+  async usage(snap?: Snapshot): Promise<UsageView> {
+    const u = await dev.usage(this.t);
+    snap ??= await this.snapshot();
+    const slot = u.data?.[2] ?? 512;
+    const rows: UsageRow[] = [];
+    for (const a of [...snap.firmware, ...snap.apps]) {
+      if (rows.some((r) => r.key === a.key)) continue;
+      const full = Object.keys(u.appData).find((i) => i.startsWith(a.key));
+      rows.push({
+        key: a.key,
+        title: a.title,
+        place: a.place,
+        ram: a.state === "running" ? a.ram : null,
+        stored: u.apps[a.key] ?? 0,
+        data: full ? u.appData[full] * slot : 0,
+      });
+    }
+    const orphans = Object.entries(u.appData)
+      .filter(([i]) => !rows.some((r) => i.startsWith(r.key)))
+      .map(([identity, n]) => ({ identity, data: n * slot }));
+    const [total, free] = u.ram ?? [0, 0];
+    const held = rows.reduce((n, r) => n + (r.ram ?? 0), 0);
+    return { ...u, rows, orphans, system: Math.max(total - free - held, 0) };
   }
 
   /** Stops a running app until the Dabao restarts (frees its RAM). */

@@ -147,7 +147,10 @@ const MGR_CHALLENGE = 0x15,
   MGR_OWNER = 0x19,
   MGR_UNPAIR = 0x25,
   MGR_STORE_READ = 0x26,
-  MGR_PERSIST_STREAM = 0x28;
+  MGR_PERSIST_STREAM = 0x28,
+  MGR_RENAME = 0x29,
+  MGR_WIPE_DATA = 0x2a,
+  MGR_USAGE = 0x2b;
 const STORE_STATUS: Record<number, string> = {
   1: "This browser isn't paired with the Dabao",
   2: "No computer is paired with the Dabao yet",
@@ -171,7 +174,11 @@ export const OWNER_PERSIST = 1,
   OWNER_RESET = 4,
   OWNER_BACKUP = 5,
   OWNER_RESTORE = 6,
-  OWNER_UNPAIR = 7;
+  OWNER_UNPAIR = 7,
+  OWNER_RENAME = 8,
+  OWNER_WIPE_DATA = 9;
+/** A paired computer's name on the Dabao: UTF-8, zero-padded. */
+export const NAME_LEN = 32;
 export const MAX_HOST_PART = 8192;
 const STORE_READ_MAX = 1024;
 
@@ -198,13 +205,90 @@ const challenge = async (t: Transport) => (await store(t, Uint8Array.of(MGR_CHAL
 
 /** The paired computers' public keys. */
 export async function owners(t: Transport): Promise<Bytes[]> {
-  const r = await store(t, Uint8Array.of(MGR_OWNER));
-  return Array.from({ length: r[0] }, (_, i) => r.slice(4 + 32 * i, 36 + 32 * i));
+  return (await namedOwners(t)).map((o) => o.key);
 }
 
-/** Pairs a computer; the device waits for a 2-second hold of PB1. */
-export async function pair(t: Transport, pubkey: Uint8Array): Promise<void> {
-  await store(t, bytes([MGR_PAIR], pubkey), TOUCH_TIMEOUT);
+/** The paired computers' public keys and names ("" if none, or firmware without names). */
+export async function namedOwners(t: Transport): Promise<{ key: Bytes; name: string }[]> {
+  const r = await store(t, Uint8Array.of(MGR_OWNER));
+  const at = 4 + 32 * 4;
+  return Array.from({ length: r[0] }, (_, i) => ({
+    key: r.slice(4 + 32 * i, 36 + 32 * i),
+    name: nameOf(r.subarray(at + NAME_LEN * i, at + NAME_LEN * (i + 1))),
+  }));
+}
+
+function nameOf(b: Uint8Array): string {
+  const end = b.indexOf(0);
+  return new TextDecoder().decode(end < 0 ? b : b.subarray(0, end));
+}
+
+/** A computer's name as the Dabao keeps it: at most 32 bytes of UTF-8 (cut at a character),
+ * zero-padded, no control characters. */
+export function nameBytes(name: string): Bytes {
+  let text = [...name.trim()].filter((c) => !/\p{Cc}/u.test(c)).join("");
+  let b = utf8(text);
+  while (b.length > NAME_LEN) {
+    text = [...text].slice(0, -1).join("");
+    b = utf8(text);
+  }
+  const out = new Uint8Array(NAME_LEN);
+  out.set(b);
+  return out;
+}
+
+/** Pairs a computer under a name; the device waits for a 2-second hold of PB1. */
+export async function pair(t: Transport, pubkey: Uint8Array, name = ""): Promise<void> {
+  try {
+    await store(t, bytes([MGR_PAIR], pubkey, nameBytes(name)), TOUCH_TIMEOUT);
+  } catch (e) {
+    if (!(e instanceof DeviceError) || e.message !== MGR_STATUS[1]) throw e;
+    await store(t, bytes([MGR_PAIR], pubkey), TOUCH_TIMEOUT); // firmware from before names
+  }
+}
+
+/** Names a paired computer (signed by a paired computer). */
+export async function rename(t: Transport, pubkey: Uint8Array, name: string, sign: Signer): Promise<void> {
+  const nb = nameBytes(name);
+  const c = await challenge(t);
+  const sig = await sign(ownerMessage(OWNER_RENAME, c, sha512(bytes(pubkey, nb))));
+  await store(t, bytes([MGR_RENAME], pubkey, nb, sig));
+}
+
+/** Deletes an app's data on the Dabao (signed, then a touch of PB1). The app must not run. */
+export async function wipeData(t: Transport, identity: Uint8Array, sign: Signer): Promise<void> {
+  const c = await challenge(t);
+  const sig = await sign(ownerMessage(OWNER_WIPE_DATA, c, sha512(identity)));
+  await store(t, bytes([MGR_WIPE_DATA], identity, sig), TOUCH_TIMEOUT);
+}
+
+export interface Usage {
+  /** RAM: total and free (bytes) */
+  ram: [number, number] | null;
+  /** storage: total, and what the boot code, firmware and built-in apps have */
+  rram: [number, number] | null;
+  /** the app store: total and used */
+  store: [number, number] | null;
+  /** app data: slots, used, bytes a slot */
+  data: [number, number, number] | null;
+  /** store bytes per installed app, by identity prefix (16 hex digits) */
+  apps: Record<string, number>;
+  /** app data slots per owner, by whole identity (hex) */
+  appData: Record<string, number>;
+}
+
+/** What uses the Dabao's RAM and storage. */
+export async function usage(t: Transport): Promise<Usage> {
+  const out: Usage = { ram: null, rram: null, store: null, data: null, apps: {}, appData: {} };
+  for (const line of fromAscii(await store(t, Uint8Array.of(MGR_USAGE))).split(/\r?\n/)) {
+    const f = line.split(" ");
+    if (f.length === 3 && f[0] === "app") out.apps[f[1]] = Number(f[2]);
+    else if (f.length === 3 && f[0] === "appdata") out.appData[f[1]] = Number(f[2]);
+    else if (["ram", "rram", "store"].includes(f[0]) && f.length === 3)
+      (out as unknown as Record<string, number[]>)[f[0]] = [Number(f[1]), Number(f[2])];
+    else if (f[0] === "data" && f.length === 4) out.data = [Number(f[1]), Number(f[2]), Number(f[3])];
+  }
+  return out;
 }
 
 export async function unpair(t: Transport, pubkey: Uint8Array, sign: Signer): Promise<void> {

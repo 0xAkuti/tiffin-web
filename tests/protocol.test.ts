@@ -50,9 +50,11 @@ describe.skipIf(!HAVE_APPS || !HAVE_TIFFIN)("packages", () => {
       const py = JSON.parse(
         execFileSync("/usr/bin/python3", [
           "-c",
-          `import sys, json; sys.path.insert(0, "${TIFFIN}/tools"); from tiffin_cli.package import Package, image_span; ` +
-            `p = Package(sys.argv[1]); p.check(); print(json.dumps({"identity": p.identity.hex(), "title": p.title, ` +
-            `"version": p.version, "ram": p.ram, "perms": p.permissions, "span": image_span(p.image)}))`,
+          `import sys, json; sys.path.insert(0, "${TIFFIN}/tools"); from tiffin_cli.package import Package, image_span, app_footprint; ` +
+            `p = Package(sys.argv[1]); p.check(); fp = app_footprint(p.image, p.ram, len(p.host_part())); ` +
+            `print(json.dumps({"identity": p.identity.hex(), "title": p.title, ` +
+            `"version": p.version, "ram": p.ram, "perms": p.permissions, "span": image_span(p.image), ` +
+            `"fp": {"keptRam": fp["kept_ram"], "ramRam": fp["ram_ram"], "stored": fp["stored"]}}))`,
           join(APPS, name),
         ]).toString(),
       );
@@ -63,7 +65,10 @@ describe.skipIf(!HAVE_APPS || !HAVE_TIFFIN)("packages", () => {
         ram: p.ram,
         perms: p.permissions,
         span: p.span(),
+        fp: p.footprint(),
       }).toEqual(py);
+      // installed, its code runs from the store: less RAM than loaded until restart
+      expect(p.footprint()!.keptRam).toBeLessThan(p.footprint()!.ramRam);
     });
   }
 

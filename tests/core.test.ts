@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // The core against the tiffin CLI's fake Dabao: the same device model the CLI's tests use.
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
 import { Encrypter, Decrypter } from "age-encryption";
@@ -17,10 +17,13 @@ describe.skipIf(!HAVE_APPS || !HAVE_TIFFIN)("the core against the fake Dabao", (
   let tf: Tiffin;
   let keys: ReturnType<typeof memoryKeys>;
   let touches: (TouchPrompt | null)[];
+  let state: string;
 
   beforeEach(() => {
     resetPrefs();
-    const { t } = fakeDabao();
+    const fake = fakeDabao();
+    const t = fake.t;
+    state = fake.state;
     keys = memoryKeys();
     tf = new Tiffin(() => t, async () => false, keys);
     touches = [];
@@ -60,6 +63,45 @@ describe.skipIf(!HAVE_APPS || !HAVE_TIFFIN)("the core against the fake Dabao", (
 
     await tf.remove(p.appId);
     expect((await tf.snapshot()).apps).toEqual([]);
+  });
+
+  it("names computers, removes an app with its data or keeps it, and says what uses the Dabao", async () => {
+    await tf.pair("Work laptop");
+    let s = await tf.snapshot();
+    expect(s.computerNames[s.thisComputer]).toBe("Work laptop");
+    await tf.rename(s.thisComputer, "Home desk");
+    expect((await tf.snapshot()).computerNames[s.thisComputer]).toBe("Home desk");
+
+    const p = pkg("tiffin-hello-2.1.1.tfn");
+    await tf.install(p, { keep: true, source: null });
+    const ident = hex(p.identity);
+    const withData = (n: number) => {
+      const st = JSON.parse(readFileSync(state, "utf8"));
+      st.app_data = { [ident]: n };
+      writeFileSync(state, JSON.stringify(st));
+    };
+    withData(3);
+    const u = await tf.usage();
+    expect(u.ram).toEqual([2048 * 1024, 600 * 1024]);
+    const row = u.rows.find((r) => r.key === ident.slice(0, 16))!;
+    expect([row.title, row.data, row.stored > 0]).toEqual(["Hello", 3 * 512, true]);
+    expect(u.orphans).toEqual([]);
+
+    // kept: it is listed as a removed app's data, and can be deleted with a touch
+    expect(await tf.remove(p.appId, true)).toBe(false);
+    expect((await tf.usage()).orphans).toEqual([{ identity: ident, data: 3 * 512 }]);
+    touches = [];
+    await tf.wipeData(ident);
+    expect(touches).toEqual([{ what: "Delete the app's data", hold: false }, null]);
+    expect((await tf.usage()).orphans).toEqual([]);
+
+    // by default the data goes with the app
+    await tf.install(p, { keep: true, source: null });
+    withData(2);
+    expect(await tf.remove(p.appId)).toBe(true);
+    expect(JSON.parse(readFileSync(state, "utf8")).app_data).toEqual({});
+    s = await tf.snapshot();
+    expect(s.apps).toEqual([]);
   });
 
   it("says an installed app that isn't running is not running", async () => {

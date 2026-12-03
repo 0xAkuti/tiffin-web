@@ -22,19 +22,36 @@ export const PERMS: [string, number][] = [
   ["keystore-admin", 1 << 10],
 ];
 
-/** What each permission lets an app do, for people deciding whether to install it. */
-export const PERM_HELP: Record<string, string> = {
-  keys: "Keep keys of its own on the Dabao",
-  "usb-frames": "Talk to programs on this computer",
-  "user-presence": "Ask you to touch the Dabao",
-  fido: "Act as a security key for websites",
-  storage: "Keep data on the Dabao that only it can read",
-  "ledger-hid": "Answer wallets as a Ledger",
-  "wallet-eth": "Use your recovery phrase's Ethereum accounts",
-  "host-console": "Use the console (built-in apps only)",
-  reset: "Restart the Dabao (built-in apps only)",
-  "keystore-admin": "Raw key access (built-in apps only)",
+/** What each permission lets an app do, for people deciding whether to install it (the CLI's
+ * tiffinlib has the same words): a short title, a line under it, an icon, and whether it is worth
+ * a second look (it reaches money or every key). */
+export interface PermInfo {
+  title: string;
+  line: string;
+  icon: string;
+  sensitive?: boolean;
+}
+
+export const PERM_INFO: Record<string, PermInfo> = {
+  keys: { title: "Own keys", line: "Keys from your recovery phrase that only this app can use", icon: "key" },
+  "usb-frames": { title: "Computer access", line: "Programs on this computer can send it requests", icon: "laptop" },
+  "user-presence": { title: "Touch approval", line: "Can ask you to touch the Dabao to approve something", icon: "pointer" },
+  fido: { title: "Security key", line: "Signs you in to websites with passkeys", icon: "fingerprint" },
+  storage: { title: "Storage", line: "Keeps data on the Dabao, sealed so only it can read it", icon: "database" },
+  "ledger-hid": { title: "Wallet connection", line: "Wallet apps and websites can use it as a hardware wallet", icon: "wallet" },
+  "wallet-eth": {
+    title: "Ethereum accounts",
+    line: "Uses the Ethereum accounts of your recovery phrase",
+    icon: "diamond",
+    sensitive: true,
+  },
+  "host-console": { title: "Console", line: "Uses the Dabao's console (built-in apps only)", icon: "terminal" },
+  reset: { title: "Restart", line: "Can restart the Dabao (built-in apps only)", icon: "power" },
+  "keystore-admin": { title: "All keys", line: "Raw access to the Dabao's keys (built-in apps only)", icon: "key", sensitive: true },
 };
+
+export const permInfo = (name: string): PermInfo =>
+  PERM_INFO[name] ?? { title: name, line: "A permission this site doesn't know", icon: "alert", sensitive: true };
 
 export function permNames(bits: number): string[] {
   const names = PERMS.filter(([, b]) => bits & b).map(([n]) => n);
