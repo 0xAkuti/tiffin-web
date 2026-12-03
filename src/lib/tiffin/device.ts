@@ -46,15 +46,27 @@ export interface StoppedApp {
 export interface AppTable {
   apps: DeviceApp[];
   stopped: StoppedApp[];
+  /** Tiffin's firmware version (a date) and build, if it says */
+  firmware: { version: string; build: string } | null;
+  /** whether the bootloader waits at every start, if the firmware says */
+  bootWait: boolean | null;
   /** RAM a new app could be given now (bytes), if the device says */
   room: number | null;
 }
 
 export async function deviceApps(t: Transport): Promise<AppTable> {
   const text = fromAscii(await t.request(ROUTER, utf8("apps")));
-  const out: AppTable = { apps: [], stopped: [], room: null };
+  const out: AppTable = { apps: [], stopped: [], room: null, firmware: null, bootWait: null };
   for (const line of text.split(/\r?\n/)) {
     const f = line.split(" ");
+    if (f[0] === "-" && f[1] === "firmware" && f.length === 4) {
+      out.firmware = { version: f[2], build: f[3] };
+      continue;
+    }
+    if (f[0] === "-" && f[1] === "bootwait" && f.length === 3) {
+      out.bootWait = f[2] === "1";
+      continue;
+    }
     if (f[0] === "-" && f[1] === "room" && f.length === 3) {
       out.room = Number(f[2]);
       continue;
@@ -150,7 +162,12 @@ const MGR_CHALLENGE = 0x15,
   MGR_PERSIST_STREAM = 0x28,
   MGR_RENAME = 0x29,
   MGR_WIPE_DATA = 0x2a,
-  MGR_USAGE = 0x2b;
+  MGR_USAGE = 0x2b,
+  MGR_BOOT = 0x2c;
+/** how the Dabao starts (`boot`): boot1 boots straight on, waits at every start, or restart into it now */
+export const BOOT_NO_WAIT = 0,
+  BOOT_WAIT = 1,
+  BOOT_RESTART = 2;
 const STORE_STATUS: Record<number, string> = {
   1: "This browser isn't paired with the Dabao",
   2: "No computer is paired with the Dabao yet",
@@ -176,7 +193,8 @@ export const OWNER_PERSIST = 1,
   OWNER_RESTORE = 6,
   OWNER_UNPAIR = 7,
   OWNER_RENAME = 8,
-  OWNER_WIPE_DATA = 9;
+  OWNER_WIPE_DATA = 9,
+  OWNER_BOOT = 10;
 /** A paired computer's name on the Dabao: UTF-8, zero-padded. */
 export const NAME_LEN = 32;
 export const MAX_HOST_PART = 8192;
@@ -260,6 +278,14 @@ export async function wipeData(t: Transport, identity: Uint8Array, sign: Signer)
   const c = await challenge(t);
   const sig = await sign(ownerMessage(OWNER_WIPE_DATA, c, sha512(identity)));
   await store(t, bytes([MGR_WIPE_DATA], identity, sig), TOUCH_TIMEOUT);
+}
+
+/** Changes how the Dabao starts (signed, then a 2-second hold of PB1). Returns whether boot1
+ * now waits. `BOOT_RESTART`: the Dabao restarts into boot1 a moment after answering. */
+export async function boot(t: Transport, mode: number, sign: Signer): Promise<boolean> {
+  const c = await challenge(t);
+  const sig = await sign(ownerMessage(OWNER_BOOT, c, sha512(bytes(utf8("tiffin.boot.v1"), [mode]))));
+  return (await store(t, bytes([MGR_BOOT, mode], sig), TOUCH_TIMEOUT))[0] === 1;
 }
 
 export interface Usage {

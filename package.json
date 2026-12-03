@@ -12,7 +12,8 @@
     "check": "svelte-check --tsconfig ./tsconfig.json",
     "test": "vitest run",
     "e2e": "playwright test",
-    "catalog": "node scripts/catalog.mjs"
+    "catalog": "node scripts/catalog.mjs",
+    "firmware": "node scripts/firmware.mjs"
   },
   "dependencies": {
     "@fontsource-variable/inter": "5.3.0",

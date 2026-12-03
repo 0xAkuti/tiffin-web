@@ -5,8 +5,11 @@
   import Board from "../lib/ui/Board.svelte";
   import CopyField from "../lib/ui/CopyField.svelte";
   import { isLinux, UDEV_COMMAND } from "../lib/platform";
+  import FirmwareDialog from "../lib/ui/FirmwareDialog.svelte";
 
   const linux = isLinux();
+  // a Dabao without Tiffin yet: install it through its bootloader
+  let installing = $state(false);
 </script>
 
 {#snippet udev()}
@@ -34,6 +37,8 @@
       </button>
     </div>
     <p class="links small">
+      <button class="link" onclick={() => (installing = true)}>Install Tiffin on a Dabao</button>
+      <span aria-hidden="true">·</span>
       <a href={href("get")}>Browse apps</a>
       <span aria-hidden="true">·</span>
       <a href={href("encrypt")}>Encrypt a file</a>
@@ -64,6 +69,8 @@
     <div class="callout danger note" role="alert"><Icon name="alert" /><span>{session.error}</span></div>
   {/if}
 </section>
+
+<FirmwareDialog bind:open={installing} fresh />
 
 <style>
   .hero {

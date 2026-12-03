@@ -70,6 +70,8 @@ test("pair, set up, install, use apps", async ({ page }) => {
   await expect(page.getByText("From your recovery phrase")).toBeVisible();
   await expect(page.getByText("Memory and storage")).toBeVisible();
   // a part of a bar says what it is on hover
+  await page.getByRole("button", { name: /^Firmware: / }).first().scrollIntoViewIfNeeded();
+  await page.waitForTimeout(200);
   await page.getByRole("button", { name: /^Firmware: / }).first().hover();
   await expect(page.getByRole("tooltip")).toContainText("The system and its services");
   // above the card, not clipped by it: wholly inside the window and in view
@@ -95,6 +97,14 @@ test("pair, set up, install, use apps", async ({ page }) => {
   await page.getByRole("textbox", { name: "Name" }).fill("Test browser");
   await page.getByRole("button", { name: "Save" }).click();
   await expect(page.getByText("Paired as “Test browser”")).toBeVisible();
+
+  // firmware: its version, and starting Tiffin straight away (the fake waits in its bootloader)
+  await expect(page.getByText("Tiffin 2026.12.03")).toBeVisible();
+  const straight = page.getByRole("switch");
+  await expect(straight).not.toBeChecked();
+  await straight.click();
+  await expect(page.getByText("Tiffin starts straight away", { exact: true })).toBeVisible();
+  await expect(straight).toBeChecked();
 
   // install the Authenticator from the catalog
   await page.getByRole("link", { name: "Get apps" }).first().click();
@@ -197,6 +207,9 @@ test("pair, set up, install, use apps", async ({ page }) => {
 
   // memory and storage, a part per app
   await page.goto("/?relay#/dabao");
+  // scrolled there first: a scroll hides the tooltip
+  await page.getByRole("button", { name: /^Authenticator: / }).last().scrollIntoViewIfNeeded();
+  await page.waitForTimeout(200);
   await page.getByRole("button", { name: /^Authenticator: / }).last().hover();
   await expect(page.getByRole("tooltip")).toContainText("Authenticator");
   await shot(page, "11b-usage");
@@ -209,6 +222,21 @@ test("pair, set up, install, use apps", async ({ page }) => {
   await expect(page.getByText("It keeps no data on the Dabao.")).toBeVisible();
   await page.getByRole("dialog").getByRole("button", { name: "Remove", exact: true }).click();
   await expect(page.getByText("age keys removed")).toBeVisible();
+});
+
+test("install Tiffin on a Dabao: asks before developer mode", async ({ page }) => {
+  test.skip(test.info().project.name !== "desktop");
+  await page.goto("/");
+  await page.getByRole("button", { name: "Install Tiffin on a Dabao" }).click();
+  await expect(page.getByText("This can’t be undone.")).toBeVisible();
+  const next = page.getByRole("dialog").getByRole("button", { name: "Next" });
+  await expect(next).toBeDisabled();
+  await page.getByLabel("I understand, switch this Dabao to developer mode").check();
+  await expect(page.getByLabel(/Start Tiffin straight away/)).toBeChecked();
+  await shot(page, "13-install-tiffin");
+  await next.click();
+  await expect(page.getByText("hold PROG")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Connect and install" })).toBeVisible();
 });
 
 test("tour", async ({ page }) => {

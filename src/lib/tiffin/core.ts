@@ -64,6 +64,10 @@ export interface Snapshot {
   thisComputer: string;
   paired: boolean;
   origin: number;
+  /** Tiffin's firmware version and build, if the firmware says */
+  release: { version: string; build: string } | null;
+  /** whether the bootloader waits at every start, if the firmware says */
+  bootWait: boolean | null;
 }
 
 const PLACE_TEXT: Record<Place, string> = { kept: "Installed", ram: "Until restart", firmware: "Built in" };
@@ -258,6 +262,8 @@ export class Tiffin {
       thisComputer: mineHex,
       paired: !!mineHex && owners.includes(mineHex),
       origin,
+      release: table.firmware,
+      bootWait: table.bootWait,
     };
   }
 
@@ -341,6 +347,23 @@ export class Tiffin {
     const target = (await dev.owners(this.t)).find((o) => hex(o) === keyHex);
     if (!target) throw new TiffinError("No such paired computer");
     await dev.rename(this.t, target, name, k.sign);
+  }
+
+  /** Whether the Dabao waits in its bootloader at every start (a 2-second hold). Off: it starts
+   * Tiffin straight away, and installing firmware needs `restartIntoBootloader`. */
+  async setBootWait(on: boolean): Promise<boolean> {
+    const k = await this.pairedKey();
+    return this.touching({ what: on ? "Wait in the bootloader at every start" : "Start Tiffin straight away", hold: true }, () =>
+      dev.boot(this.t, on ? dev.BOOT_WAIT : dev.BOOT_NO_WAIT, k.sign),
+    );
+  }
+
+  /** Restarts the Dabao into its bootloader, to install firmware (a 2-second hold). */
+  async restartIntoBootloader(): Promise<void> {
+    const k = await this.pairedKey();
+    await this.touching({ what: "Restart into the bootloader to install firmware", hold: true }, () =>
+      dev.boot(this.t, dev.BOOT_RESTART, k.sign),
+    );
   }
 
   async lock(): Promise<number> {

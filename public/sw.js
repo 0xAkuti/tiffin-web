@@ -39,5 +39,7 @@ self.addEventListener("fetch", (e) => {
   const req = e.request;
   const url = new URL(req.url);
   if (req.method !== "GET" || url.origin !== location.origin) return;
+  // firmware is large and only wanted online: straight from the network, never kept
+  if (url.pathname.includes("/firmware/")) return;
   e.respondWith(url.pathname.includes("/assets/") ? kept(req) : fresh(req));
 });

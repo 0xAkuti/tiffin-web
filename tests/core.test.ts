@@ -104,6 +104,19 @@ describe.skipIf(!HAVE_APPS || !HAVE_TIFFIN)("the core against the fake Dabao", (
     expect(s.apps).toEqual([]);
   });
 
+  it("says its firmware and changes how it starts with a hold", async () => {
+    await tf.pair();
+    let s = await tf.snapshot();
+    expect([s.release, s.bootWait]).toEqual([{ version: "2026.12.03", build: "ledger" }, true]);
+    touches = [];
+    expect(await tf.setBootWait(false)).toBe(false);
+    expect(touches).toEqual([{ what: "Start Tiffin straight away", hold: true }, null]);
+    s = await tf.snapshot();
+    expect(s.bootWait).toBe(false);
+    await tf.restartIntoBootloader();
+    expect(JSON.parse(readFileSync(state, "utf8")).restarted_into_boot1).toBe(true);
+  });
+
   it("says an installed app that isn't running is not running", async () => {
     await tf.pair();
     const p = pkg("tiffin-totp-2.2.1.tfn");

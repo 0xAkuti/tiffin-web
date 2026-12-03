@@ -1,0 +1,106 @@
+// SPDX-License-Identifier: Apache-2.0
+// Installing firmware: the boot1 client against a stand-in for the Dabao's bootloader, and the
+// firmware list (the same checks as the CLI's boot1.py and firmware list).
+import { describe, expect, it } from "vitest";
+import { Boot1, FirmwareError, uf2Blocks, type LineLink } from "../src/lib/tiffin/boot1";
+import { latest, isNewer, parseFirmwareIndex } from "../src/lib/tiffin/firmware";
+
+function uf2(blocks = 3, family = 0xa7d76373, addr = 0x6006_0000): Uint8Array {
+  const out = new Uint8Array(512 * blocks);
+  const v = new DataView(out.buffer);
+  for (let i = 0; i < blocks; i++) {
+    const o = 512 * i;
+    [0x0a324655, 0x9e5d5157, 0x2000, addr + 256 * i, 256, i, blocks, family].forEach((w, k) => v.setUint32(o + 4 * k, w, true));
+    out.fill(i, o + 32, o + 32 + 256);
+    v.setUint32(o + 508, 0x0ab16f30, true);
+  }
+  return out;
+}
+
+/** boot1's console: `uf2 <base64>` -> `Wrote n to 0xaddr`, bootwait, boot; `drop`: blocks whose
+ * first answer gets lost */
+class FakeBoot1 implements LineLink {
+  inbox = "";
+  out = "";
+  written = new Map<number, number>();
+  wait = true;
+  booted = false;
+  constructor(
+    private drop = new Set<number>(),
+    /** blocks it never answers */
+    private never = new Set<number>(),
+  ) {}
+  async write(text: string) {
+    this.inbox += text;
+    let i;
+    while ((i = this.inbox.indexOf("\r")) >= 0) {
+      const line = this.inbox.slice(0, i);
+      this.inbox = this.inbox.slice(i + 1);
+      if (line.startsWith("uf2 ")) {
+        const b = Uint8Array.from(atob(line.slice(4)), (c) => c.charCodeAt(0));
+        const v = new DataView(b.buffer);
+        const [addr, size, n] = [v.getUint32(12, true), v.getUint32(16, true), v.getUint32(20, true)];
+        if (this.drop.delete(n) || this.never.has(n)) continue;
+        this.written.set(addr, b[32]);
+        this.out += `Wrote ${size} to 0x${addr.toString(16).padStart(8, "0")}\n`;
+      } else if (line === "bootwait enable" || line === "bootwait disable") this.wait = line.endsWith("enable");
+      else if (line === "bootwait check") this.out += `bootwait is ${this.wait ? "Enable" : "Disable"}\n`;
+      else if (line === "boot") this.booted = true;
+    }
+  }
+  async read() {
+    const got = this.out;
+    this.out = "";
+    return got;
+  }
+  async close() {}
+}
+
+describe("boot1", () => {
+  it("installs every block (again when an answer is lost), chooses how it starts, boots", async () => {
+    const fake = new FakeBoot1(new Set([1]));
+    const b = new Boot1(fake);
+    await b.start();
+    const seen: number[] = [];
+    await b.flash(uf2Blocks(uf2(20)), (d) => seen.push(d));
+    expect(fake.written.size).toBe(20);
+    expect(fake.written.get(0x6006_0000 + 256)).toBe(1);
+    expect(seen.at(-1)).toBe(20);
+    expect(await b.bootWait(false)).toBe(false);
+    await b.boot();
+    expect(fake.booted).toBe(true);
+  });
+
+  it("stops before booting if a block never takes", async () => {
+    const fake = new FakeBoot1(new Set(), new Set([1]));
+    await expect(new Boot1(fake).flash(uf2Blocks(uf2(2)))).rejects.toThrow(/block 2 of 2/);
+    expect(fake.booted).toBe(false);
+  });
+
+  it("checks a file before anything reaches the board", () => {
+    expect(() => uf2Blocks(uf2(1, 0xe48bff56))).toThrow(/another chip/);
+    expect(() => uf2Blocks(uf2(1, 0xa7d76373, 0x6000_0000))).toThrow(/boot code/);
+    expect(() => uf2Blocks(uf2(1).slice(0, 511))).toThrow(FirmwareError);
+  });
+});
+
+describe("the firmware list", () => {
+  it("keeps well-formed releases and finds the newest of a build", () => {
+    const sha = "ab".repeat(32);
+    const rel = parseFirmwareIndex({
+      format: 1,
+      releases: [
+        { version: "2026.12.03", build: "ledger", file: "a.uf2", size: 10, sha256: sha },
+        { version: "2027.01.02", build: "ledger", file: "b.uf2", size: 10, sha256: sha },
+        { version: "2027.02.01", build: "default", file: "c.uf2", size: 10, sha256: sha },
+        { version: "2028.1.1", build: "ledger", file: "d.uf2", size: 10, sha256: sha },
+        { version: "2029.01.01", build: "ledger", file: "../e.uf2", size: 10, sha256: sha },
+      ],
+    });
+    expect(rel.map((r) => r.file)).toEqual(["a.uf2", "b.uf2", "c.uf2"]);
+    expect(latest(rel, "ledger")?.version).toBe("2027.01.02");
+    expect(isNewer(latest(rel, "ledger")!, "2026.12.03")).toBe(true);
+    expect(isNewer(latest(rel, "ledger")!, "2027.01.02")).toBe(false);
+    expect(isNewer(latest(rel, "ledger")!, null)).toBe(true);
+  });
+});

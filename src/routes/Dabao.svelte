@@ -5,6 +5,8 @@
   import { kib, size, save, readFile, shortKey } from "../lib/format";
   import { defaultName, type UsageView } from "../lib/tiffin/core";
   import UsageBars from "../lib/ui/UsageBars.svelte";
+  import FirmwareDialog from "../lib/ui/FirmwareDialog.svelte";
+  import { isNewer, latest, loadFirmware, type Build, type FirmwareRelease } from "../lib/tiffin/firmware";
   import Dialog from "../lib/ui/Dialog.svelte";
   import Icon from "../lib/ui/Icon.svelte";
   import PageHeader from "../lib/ui/PageHeader.svelte";
@@ -74,6 +76,19 @@
     wiping = null;
     await act(() => session.tiffin.wipeData(w.identity), "Data deleted");
     await loadUsage();
+  }
+
+  // firmware: what it runs, what's published, and how it starts
+  let firmwareOpen = $state(false);
+  let published = $state<FirmwareRelease[]>([]);
+  $effect(() => {
+    loadFirmware().then((l) => (published = l.releases), () => (published = []));
+  });
+  const newest = $derived(s?.release ? latest(published, s.release.build as Build) : null);
+  const update = $derived(newest && s?.release && isNewer(newest, s.release.version) ? newest : null);
+
+  async function setStraight(straight: boolean) {
+    await act(() => session.tiffin.setBootWait(!straight), straight ? "Tiffin starts straight away" : "The Dabao waits in its bootloader at every start");
   }
 
   const titleOf = (key: string) => [...(s?.apps ?? []), ...(s?.firmware ?? [])].find((a) => a.key === key);
@@ -226,6 +241,50 @@
     </div>
   {/if}
 
+  <h2 class="group-title">Firmware</h2>
+  <div class="group">
+    <div class="row">
+      <span class="row-ico"><Icon name="board" /></span>
+      <span class="row-text">
+        <span>Tiffin {s.release?.version ?? ""}</span>
+        <span class="sub">
+          {#if !s.release}An older version: update to see more
+          {:else if update}{update.version} is out
+          {:else}Up to date{/if}{s.release?.build === "ledger" ? " · wallet build" : ""}
+        </span>
+      </span>
+      <span class="row-end">
+        {#if update || !s.release}
+          <button class="btn sm primary" onclick={() => (firmwareOpen = true)} disabled={busy || !s.paired}>Update</button>
+        {:else if published.length}
+          <button class="btn sm quiet" onclick={() => (firmwareOpen = true)} disabled={busy || !s.paired}>Reinstall</button>
+        {/if}
+      </span>
+    </div>
+    <label class="row" class:disabled={s.bootWait === null || !s.paired || busy}>
+      <span class="row-ico"><Icon name="power" /></span>
+      <span class="row-text">
+        <span>Start Tiffin straight away</span>
+        <span class="sub">
+          {#if s.bootWait === null}Needs newer firmware
+          {:else if s.bootWait}Off: every start waits in the bootloader until PROG is pressed (for developers)
+          {:else}Installing firmware needs a hold of PB1, or PROG held while plugging in{/if}
+        </span>
+      </span>
+      <span class="row-end">
+        <input
+          class="switch"
+          type="checkbox"
+          role="switch"
+          checked={s.bootWait === false}
+          disabled={s.bootWait === null || !s.paired || busy}
+          onchange={(e) => { const on = e.currentTarget.checked; e.currentTarget.checked = !on; void setStraight(on); }}
+        />
+      </span>
+    </label>
+  </div>
+  {#if !s.paired}<p class="faint small note">Pair this browser to update the firmware or change how it starts.</p>{/if}
+
   <div class="group danger-group">
     <button class="row danger" onclick={() => (erasing = true)} disabled={busy || !s.paired}>
       <span class="row-ico"><Icon name="trash" /></span>
@@ -241,6 +300,7 @@
 {/if}
 
 <SetupDialog bind:open={setup} />
+<FirmwareDialog bind:open={firmwareOpen} />
 
 <Dialog bind:open={computers} title="Paired computers" subtitle="They can install and remove apps, back up and erase.">
   <div class="group">
@@ -316,6 +376,43 @@
   }
   .note {
     margin: 8px 4px 0;
+  }
+  label.row.disabled {
+    opacity: 0.6;
+  }
+  .switch {
+    appearance: none;
+    width: 40px;
+    height: 24px;
+    margin: 0;
+    border-radius: 99px;
+    background: var(--surface-3);
+    border: 1px solid var(--line-strong);
+    position: relative;
+    cursor: pointer;
+    transition: background 0.15s var(--ease);
+  }
+  .switch::after {
+    content: "";
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: white;
+    box-shadow: 0 1px 2px oklch(0 0 0 / 0.3);
+    transition: transform 0.15s var(--ease);
+  }
+  .switch:checked {
+    background: var(--brand);
+    border-color: var(--brand);
+  }
+  .switch:checked::after {
+    transform: translateX(16px);
+  }
+  .switch:disabled {
+    cursor: default;
   }
   .row-end {
     font-variant-numeric: tabular-nums;
