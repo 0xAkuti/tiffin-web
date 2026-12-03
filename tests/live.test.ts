@@ -16,6 +16,8 @@ import { APPS, memoryKeys, TIFFIN } from "./fake";
 import { Package } from "../src/lib/tiffin/package";
 import { schnorr } from "@noble/curves/secp256k1.js";
 import { conversationKey, nip44Decrypt, NOSTR_APP_ID, NostrDevice, npub, verifyEvent } from "../src/lib/tiffin/nostr";
+import { BLACKJACK_APP_ID, BlackjackClient, cardName, checkHand, DICE_APP_ID, DiceClient, Outcome, random, total } from "../src/lib/tiffin/games";
+import { Passwords, PASSWORDS_APP_ID } from "../src/lib/tiffin/passwords";
 
 class BoardLink implements Link {
   readonly label = "board bridge";
@@ -122,5 +124,65 @@ describe.skipIf(!process.env.TIFFIN_LIVE)("a real Dabao: Ethereum accounts and N
     press();
     const [ct] = await d.encrypt(schnorr.getPublicKey(other), "hello");
     expect(nip44Decrypt(conversationKey(other, d.publicKey), ct)).toBe("hello");
+  }, 300_000);
+});
+
+describe.skipIf(!process.env.TIFFIN_LIVE)("a real Dabao: dice, blackjack and passwords", () => {
+  const t = new Transport(new BoardLink());
+  const tf = new Tiffin(() => t, async () => false, memoryKeys());
+  const target = async (appId: string) => {
+    const a = (await tf.snapshot()).apps.find((x) => x.appId === appId && x.state === "running");
+    return a ? `${appId}@${a.key}` : null;
+  };
+
+  it("rolls dice this computer can verify (TIFFIN_LIVE_DICE=1: the dice app runs)", async (ctx) => {
+    const to = process.env.TIFFIN_LIVE_DICE ? await target(DICE_APP_ID) : null;
+    if (!to) return ctx.skip();
+    const dice = new DiceClient(t, to);
+    const key = await dice.key();
+    let last = 0;
+    for (const [count, sides] of [[1, 6], [3, 6], [10, 100], [2, 20], [5, 2]]) {
+      const r = await dice.roll(count, sides, key);
+      console.log(`roll ${r.n}: ${count}d${sides} ${r.dice.join(" ")} verified ${r.verified}`);
+      expect(r.verified).toBe(true);
+      expect(r.dice.length).toBe(count);
+      expect(r.n).toBeGreaterThan(last);
+      last = r.n;
+    }
+  }, 300_000);
+
+  it("deals fair blackjack hands and keeps the chips (TIFFIN_LIVE_BLACKJACK=1)", async (ctx) => {
+    const to = process.env.TIFFIN_LIVE_BLACKJACK ? await target(BLACKJACK_APP_ID) : null;
+    if (!to) return ctx.skip();
+    const bj = new BlackjackClient(t, to);
+    const key = await bj.key();
+    let tb = await bj.state();
+    if (tb.hand?.outcome === Outcome.Playing) tb = await bj.stand();
+    if (tb.chips === 0) tb = await bj.refill();
+    for (let n = 0; n < 4; n++) {
+      const before = tb.chips;
+      const seed = random(16);
+      tb = await bj.deal(1, seed);
+      expect(checkHand(key, tb.hand!, seed)).toBeNull();
+      while (tb.hand!.outcome === Outcome.Playing) tb = total(tb.hand!.player).total < 17 ? await bj.hit() : await bj.stand();
+      const h = tb.hand!;
+      console.log(`hand ${h.no}: you ${h.player.map(cardName).join(" ")}, dealer ${h.dealer.map(cardName).join(" ")}, outcome ${h.outcome}, paid ${h.paid}, chips ${tb.chips}`);
+      expect(checkHand(key, h, seed)).toBeNull();
+      expect(tb.chips).toBe(before - h.bet + h.paid);
+    }
+  }, 600_000);
+
+  it("makes passwords and lists logins without a touch (TIFFIN_LIVE_PASSWORDS=1)", async (ctx) => {
+    const to = process.env.TIFFIN_LIVE_PASSWORDS ? await target(PASSWORDS_APP_ID) : null;
+    if (!to) return ctx.skip();
+    const pw = new Passwords(t, to);
+    const made = await pw.generate(24, 15);
+    console.log(`made ${made.length} characters; logins: ${(await pw.list()).map((l) => l.name).join(", ") || "none"}`);
+    expect(made).toMatch(/^[A-Za-z0-9!#$%&*+\-=?@^_]{24}$/);
+    expect(made).toMatch(/[a-z]/);
+    expect(made).toMatch(/[A-Z]/);
+    expect(made).toMatch(/[0-9]/);
+    expect(made).toMatch(/[!#$%&*+\-=?@^_]/);
+    expect(await pw.generate(8, 4)).toMatch(/^\d{8}$/);
   }, 300_000);
 });
