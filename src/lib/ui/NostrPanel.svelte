@@ -81,11 +81,11 @@
               : a.method;
 </script>
 
-<h2 class="group-title">Your Nostr key</h2>
+<h2 class="group-title">Your Nostr public key</h2>
 {#if npubText}
   <CopyField value={npubText} label="Public key" wrap />
   <p class="faint small hint">
-    The key of your recovery phrase (NIP-06): Nostr apps that take a recovery phrase make the same one. It never leaves the Dabao.
+    Share it so people can find and follow you. It belongs to a private key made from your recovery phrase (NIP-06), so Nostr apps that take a recovery phrase make the same one. The private key never leaves the Dabao.
   </p>
 {:else if error}
   <div class="callout danger"><Icon name="alert" /><span>{error}</span></div>
