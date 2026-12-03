@@ -2,6 +2,7 @@
   // Installs Tiffin's firmware through the Dabao's bootloader (Chrome's Web Serial): on a Dabao
   // that doesn't run Tiffin yet (`fresh`), or as an update. Apps, their data, keys and paired
   // computers stay: they live outside the firmware.
+  import { untrack } from "svelte";
   import { session, message } from "../session.svelte";
   import { size } from "../format";
   import { openBoot1, type Boot1 } from "../tiffin/boot1";
@@ -25,17 +26,22 @@
   const running = $derived(fresh ? null : (session.snapshot?.release ?? null));
   const builds = $derived([...new Set(releases.map((r) => r.build))] as Build[]);
   const release = $derived(latest(releases, build));
-  // a running Tiffin can restart itself into the bootloader (a hold); else the person does it
-  const canRestart = $derived(!fresh && session.connected && !!session.snapshot?.paired);
+  // a running Tiffin can restart itself into the bootloader (a hold); else the person does it.
+  // Decided when the dialog opens: the Dabao leaves USB on the way, and the page with it.
+  let canRestart = $state(false);
+  let restarted = $state(false);
 
+  // only on opening: the Dabao's state changes under the dialog (it disconnects, comes back)
   $effect(() => {
-    if (open) void prepare();
+    if (open) untrack(() => void prepare());
   });
 
   async function prepare() {
     phase = "loading";
     error = "";
     consent = false;
+    restarted = false;
+    canRestart = !fresh && session.connected && !!session.snapshot?.paired;
     straight = session.snapshot?.bootWait === true && !fresh ? false : true;
     try {
       const l = await loadFirmware();
@@ -57,7 +63,7 @@
       phase = "restarting";
       try {
         await session.tiffin.restartIntoBootloader();
-        await session.close();
+        restarted = true;
       } catch (e) {
         error = message(e);
         phase = "error";
@@ -72,12 +78,12 @@
     if (!release) return;
     let b: Boot1 | null = null;
     try {
+      // the port first: the browser asks which one only straight after a click
+      b = await openBoot1();
       what = "Downloading";
       pct = 0;
       phase = "flashing";
       const blocks = await downloadFirmware(release, indexUrl, (g, t) => (pct = Math.round((10 * g) / t)));
-      what = "Connecting";
-      b = await openBoot1();
       await b.start();
       what = "Installing";
       await b.flash(blocks, (d, t) => (pct = 10 + Math.round((90 * d) / t)));
@@ -85,11 +91,8 @@
       await b.bootWait(!straight);
       await b.boot();
       b = null;
-      // Tiffin enumerates a few seconds after boot
-      for (let i = 0; i < 20 && !session.connected; i++) {
-        await new Promise((r) => setTimeout(r, 1000));
-        await session.resume().catch(() => undefined);
-      }
+      // Tiffin comes back on USB a few seconds after boot; the session reconnects by itself
+      for (let i = 0; i < 30 && !session.connected; i++) await new Promise((r) => setTimeout(r, 1000));
       phase = "done";
     } catch (e) {
       error = message(e);
@@ -146,12 +149,12 @@
     <div class="center"><span class="spinner"></span><span class="muted">Restarting into the bootloader…</span></div>
   {:else if phase === "connect"}
     <ol class="steps">
-      {#if canRestart}
-        <li>The Dabao restarted into its bootloader.</li>
+      {#if restarted}
+        <li>The Dabao is restarting into its bootloader: give it a few seconds.</li>
       {:else if fresh}
         <li>Plug in the Dabao. If it doesn’t show up below, unplug it, hold <strong>PROG</strong>, and plug it in again.</li>
       {:else}
-        <li>Unplug the Dabao, hold <strong>PROG</strong>, plug it in, then let go.</li>
+        <li>If the Dabao is in its bootloader already, go on. Otherwise unplug it, hold <strong>PROG</strong>, plug it in, then let go.</li>
       {/if}
       <li>Choose <strong>Dabao bootloader</strong> in the list the browser shows.</li>
     </ol>

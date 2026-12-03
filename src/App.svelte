@@ -8,6 +8,8 @@
   import Logo from "./lib/ui/Logo.svelte";
   import Toasts from "./lib/ui/Toasts.svelte";
   import TouchPrompt from "./lib/ui/TouchPrompt.svelte";
+  import FirmwareDialog from "./lib/ui/FirmwareDialog.svelte";
+  import { firmwareFlow } from "./lib/firmware.svelte";
   import Landing from "./routes/Landing.svelte";
   import Apps from "./routes/Apps.svelte";
   import AppPage from "./routes/AppPage.svelte";
@@ -113,7 +115,10 @@
           <Icon name="plug" size={28} />
           <h1>Dabao disconnected</h1>
           <p class="muted">Plug it back in. This page reconnects by itself.</p>
-          <button class="btn" onclick={() => session.connect()}>Choose it again</button>
+          <div class="lost-actions">
+            <button class="btn" onclick={() => session.connect()}>Choose it again</button>
+            <button class="btn quiet" onclick={() => firmwareFlow.start(false)}>It’s in its bootloader: install firmware</button>
+          </div>
         </div>
       {:else if r.name === "encrypt"}
         <Encrypt />
@@ -126,6 +131,7 @@
   </div>
 {/if}
 
+<FirmwareDialog bind:open={firmwareFlow.open} fresh={firmwareFlow.fresh} />
 <TouchPrompt />
 <Toasts />
 
@@ -351,5 +357,11 @@
   }
   .lost .btn {
     margin-top: 8px;
+  }
+  .lost-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    justify-content: center;
   }
 </style>

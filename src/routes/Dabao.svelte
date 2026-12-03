@@ -5,7 +5,7 @@
   import { kib, size, save, readFile, shortKey } from "../lib/format";
   import { defaultName, type UsageView } from "../lib/tiffin/core";
   import UsageBars from "../lib/ui/UsageBars.svelte";
-  import FirmwareDialog from "../lib/ui/FirmwareDialog.svelte";
+  import { firmwareFlow } from "../lib/firmware.svelte";
   import { isNewer, latest, loadFirmware, type Build, type FirmwareRelease } from "../lib/tiffin/firmware";
   import Dialog from "../lib/ui/Dialog.svelte";
   import Icon from "../lib/ui/Icon.svelte";
@@ -79,7 +79,6 @@
   }
 
   // firmware: what it runs, what's published, and how it starts
-  let firmwareOpen = $state(false);
   let published = $state<FirmwareRelease[]>([]);
   $effect(() => {
     loadFirmware().then((l) => (published = l.releases), () => (published = []));
@@ -255,9 +254,9 @@
       </span>
       <span class="row-end">
         {#if update || !s.release}
-          <button class="btn sm primary" onclick={() => (firmwareOpen = true)} disabled={busy || !s.paired}>Update</button>
+          <button class="btn sm primary" onclick={() => firmwareFlow.start(false)} disabled={busy || !s.paired}>Update</button>
         {:else if published.length}
-          <button class="btn sm quiet" onclick={() => (firmwareOpen = true)} disabled={busy || !s.paired}>Reinstall</button>
+          <button class="btn sm quiet" onclick={() => firmwareFlow.start(false)} disabled={busy || !s.paired}>Reinstall</button>
         {/if}
       </span>
     </div>
@@ -300,7 +299,6 @@
 {/if}
 
 <SetupDialog bind:open={setup} />
-<FirmwareDialog bind:open={firmwareOpen} />
 
 <Dialog bind:open={computers} title="Paired computers" subtitle="They can install and remove apps, back up and erase.">
   <div class="group">

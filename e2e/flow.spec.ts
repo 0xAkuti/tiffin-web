@@ -106,6 +106,16 @@ test("pair, set up, install, use apps", async ({ page }) => {
   await expect(page.getByText("Tiffin starts straight away", { exact: true })).toBeVisible();
   await expect(straight).toBeChecked();
 
+  // update: restart into the bootloader (a hold), then the dialog waits to connect to it; it stays
+  // at that step while the session refreshes under it (the real Dabao leaves USB meanwhile)
+  await page.getByRole("button", { name: "Reinstall" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Restart into the bootloader" }).click();
+  await expect(page.getByText("The Dabao is restarting into its bootloader")).toBeVisible();
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await page.waitForTimeout(1500);
+  await expect(page.getByRole("button", { name: "Connect and install" })).toBeVisible();
+  await page.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
+
   // install the Authenticator from the catalog
   await page.getByRole("link", { name: "Get apps" }).first().click();
   await expect(page.getByRole("button", { name: "Authenticator: details" })).toBeVisible();
