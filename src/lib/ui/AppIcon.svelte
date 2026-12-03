@@ -6,6 +6,7 @@
     "io.github.0xakuti.tiffin.totp": ["clock", 45],
     "io.github.0xakuti.tiffin.ssh": ["terminal", 250],
     "io.github.0xakuti.tiffin.eth": ["diamond", 275],
+    "io.github.0xakuti.tiffin.nostr": ["broadcast", 330],
     "io.github.0xakuti.tiffin.hello": ["wave", 0],
   };
 

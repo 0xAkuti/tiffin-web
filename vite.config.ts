@@ -2,10 +2,11 @@ import { svelte } from "@sveltejs/vite-plugin-svelte";
 import { defineConfig, type Plugin } from "vite";
 import { relay } from "./scripts/relay";
 
-// what the built site may load: its own files; app indexes and packages from https sites
+// what the built site may load: its own files; app indexes and packages from https sites; Nostr
+// relays (wss) for the remote signer
 const CSP =
   "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; " +
-  "connect-src 'self' https:; object-src 'none'; base-uri 'self'; form-action 'none'";
+  "connect-src 'self' https: wss:; object-src 'none'; base-uri 'self'; form-action 'none'";
 
 const csp = (): Plugin => ({
   name: "tiffin-csp",

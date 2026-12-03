@@ -11,6 +11,7 @@
   import TouchPrompt from "./lib/ui/TouchPrompt.svelte";
   import FirmwareDialog from "./lib/ui/FirmwareDialog.svelte";
   import { firmwareFlow } from "./lib/firmware.svelte";
+  import { nostrSigner } from "./lib/nostr.svelte";
   import Landing from "./routes/Landing.svelte";
   import Apps from "./routes/Apps.svelte";
   import AppPage from "./routes/AppPage.svelte";
@@ -47,6 +48,12 @@
   onMount(() => {
     if (RELAY && new URLSearchParams(location.search).has("relay")) void session.connectRelay();
     else void session.resume();
+  });
+
+  // the Nostr signer starts again if it ran when the site was last open, once the app is there
+  $effect(() => {
+    void session.snapshot;
+    void nostrSigner.resume();
   });
 </script>
 

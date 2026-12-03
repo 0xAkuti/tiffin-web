@@ -18,6 +18,8 @@
   import SshPanel from "../lib/ui/SshPanel.svelte";
   import SecurityKeyPanel from "../lib/ui/SecurityKeyPanel.svelte";
   import EthPanel from "../lib/ui/EthPanel.svelte";
+  import NostrPanel from "../lib/ui/NostrPanel.svelte";
+  import { NOSTR_APP_ID } from "../lib/tiffin/nostr";
   import Permissions from "../lib/ui/Permissions.svelte";
   import { toasts } from "../lib/ui/toast.svelte";
 
@@ -94,6 +96,8 @@
         ? "age"
         : a.appId === "io.github.0xakuti.tiffin.ssh"
           ? "ssh"
+          : a.appId === NOSTR_APP_ID
+            ? "nostr"
           : a.host?.adapter === "browser"
             ? "fido"
             : a.appId === "io.github.0xakuti.tiffin.eth"
@@ -153,6 +157,8 @@
     <SshPanel app={a} />
   {:else if kind === "fido"}
     <SecurityKeyPanel app={a} />
+  {:else if kind === "nostr"}
+    <NostrPanel app={a} />
   {:else if kind === "eth"}
     <EthPanel app={a} />
   {:else if kind === "screen" && a.host}

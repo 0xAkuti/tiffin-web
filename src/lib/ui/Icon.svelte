@@ -21,6 +21,7 @@
   import Globe from "@lucide/svelte/icons/globe";
   import Grid from "@lucide/svelte/icons/layout-grid";
   import Hand from "@lucide/svelte/icons/hand";
+  import RadioTower from "@lucide/svelte/icons/radio-tower";
   import HandMetal from "@lucide/svelte/icons/hand-metal";
   import Image from "@lucide/svelte/icons/image";
   import Info from "@lucide/svelte/icons/info";
@@ -68,6 +69,7 @@
     back: Back,
     bag: Bag,
     board: Cpu,
+    broadcast: RadioTower,
     camera: Camera,
     check: Check,
     "check-circle": CheckCircle,
