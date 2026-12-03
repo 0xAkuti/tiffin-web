@@ -27,6 +27,19 @@ function migration(accounts: [number[], string, string, number][]): string {
   return `otpauth-migration://offline?data=${encodeURIComponent(Buffer.from(body).toString("base64"))}`;
 }
 
+/** The firmware list the site sees: one release, the version tiffin's fake Dabao runs, whatever
+ * is in public/firmware (local builds come and go; nothing here downloads the file). */
+const FAKE_FIRMWARE = "2026.12.03";
+const firmwareList = (page: Page) =>
+  page.route("**/firmware/index.json", (route) =>
+    route.fulfill({
+      json: {
+        format: 1,
+        releases: [{ version: FAKE_FIRMWARE, build: "ledger", file: `tiffin-dabao-${FAKE_FIRMWARE}-ledger.uf2`, size: 3948544, sha256: "0".repeat(64) }],
+      },
+    }),
+  );
+
 const shots = process.env.SHOTS;
 async function shot(page: Page, name: string) {
   // after page transitions and dialog animations end
@@ -44,6 +57,7 @@ test("landing without a Dabao", async ({ page }) => {
 
 test("pair, set up, install, use apps", async ({ page }) => {
   test.skip(test.info().project.name !== "desktop", "the flow runs once; the phone tours its pages");
+  await firmwareList(page);
   await page.goto("/?relay");
   await expect(page.getByRole("heading", { name: "Apps", level: 1 })).toBeVisible();
   await expect(page.getByText("Set up your Dabao")).toBeVisible();
@@ -102,7 +116,7 @@ test("pair, set up, install, use apps", async ({ page }) => {
   await expect(page.getByText("Paired as “Test browser”")).toBeVisible();
 
   // firmware: its version, and starting Tiffin straight away (the fake waits in its bootloader)
-  await expect(page.getByText("Tiffin 2026.12.03")).toBeVisible();
+  await expect(page.getByText(`Tiffin ${FAKE_FIRMWARE}`)).toBeVisible();
   const straight = page.getByRole("switch");
   await expect(straight).not.toBeChecked();
   await straight.click();
@@ -377,6 +391,7 @@ function fakeBootloader(page: Page, dev: boolean) {
 test("install Tiffin on a factory Dabao: asks before developer mode", async ({ page }) => {
   test.skip(test.info().project.name !== "desktop");
   await fakeBootloader(page, false);
+  await firmwareList(page);
   await page.goto("/");
   await page.getByRole("button", { name: "Install Tiffin on a Dabao" }).click();
   await expect(page.getByLabel(/Start Tiffin straight away/)).toBeChecked();
@@ -396,6 +411,7 @@ test("install Tiffin on a factory Dabao: asks before developer mode", async ({ p
 test("install Tiffin on a Dabao in developer mode: no warning", async ({ page }) => {
   test.skip(test.info().project.name !== "desktop");
   await fakeBootloader(page, true);
+  await firmwareList(page);
   await page.goto("/");
   await page.getByRole("button", { name: "Install Tiffin on a Dabao" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Next" }).click();
