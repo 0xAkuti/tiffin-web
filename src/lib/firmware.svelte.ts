@@ -2,7 +2,7 @@
 // The firmware install (FirmwareDialog), app-wide: it outlives the pages, because the Dabao leaves
 // USB on the way into its bootloader and the app shows "disconnected" meanwhile.
 
-import { BOOT1_FILTER } from "./tiffin/boot1";
+import { BOOT1_FILTER, openBoot1 } from "./tiffin/boot1";
 
 const isBoot1 = (p: SerialPort) => {
   const i = p.getInfo();
@@ -25,6 +25,20 @@ class FirmwareFlow {
   }
   /** a Dabao without Tiffin yet (asks for the developer-mode consent) */
   fresh = $state(false);
+
+  booting = $state(false);
+
+  /** Tells the waiting bootloader to start the firmware (as PROG does); the page reconnects to
+   * Tiffin by itself. Its wait setting stays as it is. */
+  async boot(): Promise<void> {
+    this.booting = true;
+    try {
+      const b = await openBoot1();
+      await b.boot();
+    } finally {
+      this.booting = false;
+    }
+  }
 
   start(fresh: boolean) {
     this.fresh = fresh;

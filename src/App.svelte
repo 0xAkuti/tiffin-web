@@ -7,6 +7,7 @@
   import Icon from "./lib/ui/Icon.svelte";
   import Logo from "./lib/ui/Logo.svelte";
   import Toasts from "./lib/ui/Toasts.svelte";
+  import { toasts } from "./lib/ui/toast.svelte";
   import TouchPrompt from "./lib/ui/TouchPrompt.svelte";
   import FirmwareDialog from "./lib/ui/FirmwareDialog.svelte";
   import { firmwareFlow } from "./lib/firmware.svelte";
@@ -33,6 +34,15 @@
   $effect(() => {
     if (session.connected) void catalog.load();
   });
+
+  async function bootNow() {
+    try {
+      await firmwareFlow.boot();
+      toasts.show("Starting Tiffin…");
+    } catch (e) {
+      toasts.show(`Couldn't reach the bootloader: ${(e as Error).message}`, "error");
+    }
+  }
 
   onMount(() => {
     if (RELAY && new URLSearchParams(location.search).has("relay")) void session.connectRelay();
@@ -115,9 +125,12 @@
           <Icon name="plug" size={28} />
           <h1>Dabao disconnected</h1>
           {#if firmwareFlow.bootloader}
-            <p class="muted">It’s waiting in its bootloader. Press PROG to start Tiffin, or install firmware.</p>
+            <p class="muted">It’s waiting in its bootloader.</p>
             <div class="lost-actions">
-              <button class="btn primary" onclick={() => firmwareFlow.start(false)}>Install firmware</button>
+              <button class="btn primary" onclick={bootNow} disabled={firmwareFlow.booting}>
+                {firmwareFlow.booting ? "Starting…" : "Start Tiffin"}
+              </button>
+              <button class="btn" onclick={() => firmwareFlow.start(false)}>Install firmware</button>
             </div>
           {:else}
             <p class="muted">Plug it back in. This page reconnects by itself.</p>
