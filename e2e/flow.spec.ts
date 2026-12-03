@@ -3,6 +3,8 @@
 // catalog, use the Authenticator's screen and age, back up. Screenshots go to $SHOTS if set.
 import { expect, test, type Page } from "@playwright/test";
 import QRCode from "qrcode";
+import { readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 
 /** A QR code image of `text`, as a website or an authenticator app shows it. */
 const qr = async (text: string) => ({ name: "qr.png", mimeType: "image/png", buffer: await QRCode.toBuffer(text, { margin: 4, scale: 6 }) });
@@ -134,13 +136,13 @@ test("pair, set up, install, use apps", async ({ page }) => {
   // its screen: add an account, show codes
   await expect(page.getByRole("heading", { name: "Authenticator", level: 1 })).toBeVisible();
   await page.getByRole("button", { name: "Add account" }).first().click();
-  await page.getByLabel("Name").fill("GitHub");
+  await page.getByLabel("Name", { exact: true }).fill("GitHub");
   await page.getByLabel("Secret key").fill("JBSWY3DPEHPK3PXP");
   await shot(page, "07-totp-add");
   await page.getByRole("dialog").getByRole("button", { name: "Add account" }).click();
   await expect(page.locator(".list li", { hasText: "GitHub" })).toBeVisible();
   await page.getByRole("button", { name: "Add account" }).first().click();
-  await page.getByLabel("Name").fill("Fastmail");
+  await page.getByLabel("Name", { exact: true }).fill("Fastmail");
   await page.getByLabel("Secret key").fill("GEZDGNBVGY3TQOJQ");
   await page.getByRole("dialog").getByRole("button", { name: "Add account" }).click();
   await expect(page.locator(".list li", { hasText: "Fastmail" })).toBeVisible();
@@ -274,6 +276,72 @@ test("pair, set up, install, use apps", async ({ page }) => {
   await expect(page.getByRole("tooltip")).toHaveCount(0);
   await page.getByRole("button", { name: "Stop", exact: true }).click();
   await expect(page.getByRole("button", { name: "Start", exact: true })).toBeVisible();
+
+  // Passwords: one the Dabao makes, one of my own, shown after a touch, removed
+  await page.goto("/?relay#/get/passwords");
+  await page.getByRole("button", { name: "Install", exact: true }).click();
+  await page.getByRole("button", { name: "Open", exact: true }).click();
+  await expect(page.getByText("No logins yet")).toBeVisible();
+  await page.getByRole("button", { name: "New login" }).click();
+  await page.getByLabel("Name", { exact: true }).fill("GitHub");
+  await page.getByLabel("Username").fill("akuti");
+  await page.getByRole("dialog").getByRole("button", { name: "Save" }).click();
+  await expect(page.getByRole("dialog").getByText("Login saved")).toBeVisible();
+  await expect(page.getByRole("dialog").locator(".copy code")).toHaveText(/^\S{20}$/);
+  await shot(page, "13a-passwords-made");
+  await page.getByRole("button", { name: "Done" }).click();
+  await page.getByRole("button", { name: "New login" }).click();
+  await page.getByLabel("Name", { exact: true }).fill("Mail");
+  await page.getByRole("tab", { name: "Use my own" }).click();
+  await page.getByLabel("Password", { exact: true }).fill("hunter2");
+  await page.getByRole("dialog").getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Mail saved")).toBeVisible();
+  await page.getByRole("button", { name: "Show Mail password" }).click();
+  await expect(page.locator("code.secret")).toHaveText("hunter2");
+  await shot(page, "13b-passwords");
+  await page.getByRole("button", { name: "More for Mail" }).click();
+  await page.getByRole("menuitem", { name: /Remove/ }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Remove", exact: true }).click();
+  await expect(page.getByText("Mail removed")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Show Mail password" })).toHaveCount(0);
+
+  // Dice: every roll signed by the Dabao
+  await page.goto("/?relay#/get/dice");
+  await page.getByRole("button", { name: "Install", exact: true }).click();
+  await page.getByRole("button", { name: "Open", exact: true }).click();
+  await page.getByRole("tab", { name: "d20" }).click();
+  await page.getByRole("button", { name: "One die more" }).click();
+  await page.getByRole("button", { name: "Roll 3d20" }).click();
+  await expect(page.getByText("Signed by your Dabao")).toBeVisible();
+  await page.getByRole("tab", { name: "d6" }).click();
+  await page.getByRole("button", { name: "Roll 3d6" }).click();
+  await expect(page.locator(".group .row")).toHaveCount(2);
+  await expect(page.getByText("Not signed")).toHaveCount(0);
+  await shot(page, "14-dice");
+
+  // Blackjack from a stacked deck: 10 and 6 against 9 and 7, a hit of 4, the dealer busts on a king
+  await page.goto("/?relay#/get/blackjack");
+  await page.getByRole("button", { name: "Install", exact: true }).click();
+  await page.getByRole("button", { name: "Open", exact: true }).click();
+  await expect(page.getByText("Place a bet to start")).toBeVisible();
+  const stateFile = join(process.cwd(), ".dev-state", "state.json");
+  const st = JSON.parse(readFileSync(stateFile, "utf8"));
+  const top = [9, 8, 5, 6, 3, 25];
+  st.blackjack = { chips: 100, hands: 0, hand: null, deck: [...top, ...[...Array(52).keys()].filter((c) => !top.includes(c))] };
+  writeFileSync(stateFile, JSON.stringify(st));
+  await page.getByRole("button", { name: "10", exact: true }).click();
+  await page.getByRole("button", { name: "Deal" }).click();
+  await expect(page.getByText("Deck locked in")).toBeVisible();
+  await expect(page.getByLabel("Face-down card")).toBeVisible();
+  await shot(page, "15a-blackjack-playing");
+  await page.getByRole("button", { name: "Hit" }).click();
+  await page.getByRole("button", { name: "Stand" }).click();
+  await expect(page.getByText("Dealer busts")).toBeVisible();
+  await expect(page.getByText("Fair deck")).toBeVisible();
+  await expect(page.locator(".chips b")).toHaveText("110");
+  await page.getByRole("button", { name: "Show deck" }).click();
+  await expect(page.locator(".deck .mini.used")).toHaveCount(6);
+  await shot(page, "15b-blackjack-over");
 });
 
 /** A Dabao waiting in its bootloader behind a stand-in for Chrome's Web Serial, port already

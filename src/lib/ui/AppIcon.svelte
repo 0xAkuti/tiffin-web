@@ -8,6 +8,9 @@
     "io.github.0xakuti.tiffin.eth": ["diamond", 275],
     "io.github.0xakuti.tiffin.nostr": ["broadcast", 330],
     "io.github.0xakuti.tiffin.hello": ["wave", 0],
+    "io.github.0xakuti.tiffin.passwords": ["password", 215],
+    "io.github.0xakuti.tiffin.dice": ["dice", 20],
+    "io.github.0xakuti.tiffin.blackjack": ["spade", 150],
   };
 
   function hue(s: string): number {

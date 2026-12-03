@@ -56,6 +56,11 @@
   import Users from "@lucide/svelte/icons/users";
   import X from "@lucide/svelte/icons/x";
   import Asterisk from "@lucide/svelte/icons/asterisk";
+  import BadgeCheck from "@lucide/svelte/icons/badge-check";
+  import Dices from "@lucide/svelte/icons/dices";
+  import EyeOff from "@lucide/svelte/icons/eye-off";
+  import RectangleEllipsis from "@lucide/svelte/icons/rectangle-ellipsis";
+  import Spade from "@lucide/svelte/icons/spade";
   import Database from "@lucide/svelte/icons/database";
   import HardDrive from "@lucide/svelte/icons/hard-drive";
   import MemoryStick from "@lucide/svelte/icons/memory-stick";
@@ -67,6 +72,11 @@
     alert: Alert,
     archive: Archive,
     asterisk: Asterisk,
+    "badge-check": BadgeCheck,
+    dice: Dices,
+    "eye-off": EyeOff,
+    password: RectangleEllipsis,
+    spade: Spade,
     back: Back,
     bag: Bag,
     board: Cpu,
