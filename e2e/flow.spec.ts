@@ -69,7 +69,9 @@ test("pair, set up, install, use apps", async ({ page }) => {
   await page.getByRole("button", { name: "Done" }).click();
   await expect(page.getByText("From your recovery phrase")).toBeVisible();
   await expect(page.getByText("Memory and storage")).toBeVisible();
-  await expect(page.getByText(/^Firmware \d/).first()).toBeVisible();
+  // a part of a bar says what it is on hover
+  await page.getByRole("button", { name: /^Firmware: / }).first().hover();
+  await expect(page.getByRole("tooltip")).toContainText("The system and its services");
   await shot(page, "04-dabao");
 
   // name this browser
@@ -178,7 +180,14 @@ test("pair, set up, install, use apps", async ({ page }) => {
   await expect(page.locator(".grid .tile", { hasText: "age keys" }).locator(".sub")).toHaveText("Not running");
   await shot(page, "11-apps");
 
+  // memory and storage, a part per app
+  await page.goto("/?relay#/dabao");
+  await page.getByRole("button", { name: /^Authenticator: / }).last().hover();
+  await expect(page.getByRole("tooltip")).toContainText("Authenticator");
+  await shot(page, "11b-usage");
+
   // remove age keys: it keeps no data here, so nothing to delete
+  await page.goto("/?relay#/");
   await page.locator(".grid .tile", { hasText: "age keys" }).click();
   await page.getByRole("button", { name: "More for age keys" }).click();
   await page.getByRole("menuitem", { name: /Remove/ }).click();

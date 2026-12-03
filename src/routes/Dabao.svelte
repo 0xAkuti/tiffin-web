@@ -4,7 +4,7 @@
   import { backupParse } from "../lib/tiffin/device";
   import { kib, size, save, readFile, shortKey } from "../lib/format";
   import { defaultName, type UsageView } from "../lib/tiffin/core";
-  import AppIcon from "../lib/ui/AppIcon.svelte";
+  import UsageBars from "../lib/ui/UsageBars.svelte";
   import Dialog from "../lib/ui/Dialog.svelte";
   import Icon from "../lib/ui/Icon.svelte";
   import PageHeader from "../lib/ui/PageHeader.svelte";
@@ -195,71 +195,22 @@
 
   <h2 class="group-title">Memory and storage</h2>
   {#if usage && usage.ram && usage.store && usage.data && usage.rram}
-    {@const [ramTotal, ramFree] = usage.ram}
-    {@const [rramTotal, firmware] = usage.rram}
-    {@const [, storeUsed] = usage.store}
-    {@const dataUsed = usage.data[1] * usage.data[2]}
-    {@const appRam = usage.rows.filter((r) => r.ram && r.place !== "firmware")}
-    {@const builtInRam = usage.rows.filter((r) => r.ram && r.place === "firmware").reduce((n, r) => n + (r.ram ?? 0), 0)}
-    <div class="group meters">
-      <div class="meter-block">
-        <div class="meter-head"><span><Icon name="memory" size={16} /> Memory</span><span class="faint">{size(ramTotal - ramFree)} of {size(ramTotal)} used</span></div>
-        <div class="bar" role="img" aria-label="Memory: {size(ramTotal - ramFree)} of {size(ramTotal)} used">
-          <span class="seg fw" style="width:{pct(usage.system + builtInRam, ramTotal)}"></span>
-          {#each appRam as r, i (r.key)}{#if r.ram}<span class="seg app c{i % 4}" style="width:{pct(r.ram, ramTotal)}"></span>{/if}{/each}
-        </div>
-        <div class="legend">
-          <span><i class="fw"></i>Firmware {size(usage.system + builtInRam)}</span>
-          {#each appRam as r, i (r.key)}<span><i class="app c{i % 4}"></i>{r.title} {size(r.ram)}</span>{/each}
-          <span><i class="free"></i>Free {size(ramFree)}</span>
-        </div>
+    <div class="group"><UsageBars {usage} /></div>
+    {#if usage.orphans.length}
+      <div class="group">
+        {#each usage.orphans as o (o.identity)}
+          <div class="row">
+            <span class="row-ico"><Icon name="database" /></span>
+            <span class="row-text">
+              <span>Data of a removed app</span>
+              <span class="sub">{size(o.data)} · comes back if it is installed again · <span class="mono">{o.identity.slice(0, 8)}</span></span>
+            </span>
+            <button class="btn sm" onclick={() => (wiping = o)} disabled={busy || !s.paired}>Delete</button>
+          </div>
+        {/each}
       </div>
-      <div class="meter-block">
-        <div class="meter-head"><span><Icon name="disk" size={16} /> Storage</span><span class="faint">{size(firmware + storeUsed + dataUsed)} of {size(rramTotal)} used</span></div>
-        <div class="bar" role="img" aria-label="Storage: {size(firmware + storeUsed + dataUsed)} of {size(rramTotal)} used">
-          <span class="seg fw" style="width:{pct(firmware, rramTotal)}"></span>
-          {#if storeUsed}<span class="seg app c0" style="width:{pct(storeUsed, rramTotal)}"></span>{/if}
-          {#if dataUsed}<span class="seg data" style="width:{pct(dataUsed, rramTotal)}"></span>{/if}
-        </div>
-        <div class="legend">
-          <span><i class="fw"></i>Firmware {size(firmware)} (reserved)</span>
-          <span><i class="app c0"></i>Apps {size(storeUsed)} of {size(usage.store[0])}</span>
-          <span><i class="data"></i>App data {size(dataUsed)} of {size(usage.data[0] * usage.data[2])}</span>
-        </div>
-      </div>
-    </div>
-    <div class="group">
-      <div class="row">
-        <span class="row-ico"><Icon name="board" /></span>
-        <span class="row-text">
-          <span>Firmware</span>
-          <span class="sub">The system and its services{s.firmware.length ? `, with ${s.firmware.map((f) => f.title).join(", ")} built in` : ""}</span>
-        </span>
-        <span class="row-end sizes"><span>{size(usage.system + builtInRam)} RAM</span><span class="faint">{size(firmware)}</span></span>
-      </div>
-      {#each usage.rows.filter((r) => r.place !== "firmware") as r (r.key)}
-        {@const app = titleOf(r.key)}
-        <a class="row" href="#/app/{r.key}">
-          <span class="row-ico plain"><AppIcon appId={app?.appId ?? ""} title={r.title} size={28} /></span>
-          <span class="row-text">
-            <span>{r.title}</span>
-            <span class="sub">{r.place === "ram" ? "Until restart" : r.ram === null ? "Not running" : "Running"}{r.data ? ` · data ${size(r.data)}` : ""}</span>
-          </span>
-          <span class="row-end sizes"><span>{r.ram !== null ? `${size(r.ram)} RAM` : "–"}</span><span class="faint">{r.stored ? size(r.stored) : ""}</span></span>
-        </a>
-      {/each}
-      {#each usage.orphans as o (o.identity)}
-        <div class="row">
-          <span class="row-ico"><Icon name="database" /></span>
-          <span class="row-text">
-            <span>Data of a removed app</span>
-            <span class="sub">{size(o.data)} · comes back if it is installed again · <span class="mono">{o.identity.slice(0, 8)}</span></span>
-          </span>
-          <button class="btn sm" onclick={() => (wiping = o)} disabled={busy || !s.paired}>Delete</button>
-        </div>
-      {/each}
-    </div>
-    <p class="faint small note">{s.storedCount} of 16 app places used. Code runs from storage; RAM holds what apps work on.</p>
+    {/if}
+    <p class="faint small note">{s.storedCount} of 16 app places used. Apps run their code from storage; memory holds what they work on.</p>
   {:else}
     <div class="group">
       <div class="row">
@@ -368,100 +319,6 @@
   }
   .row-end {
     font-variant-numeric: tabular-nums;
-  }
-  .sizes {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-end;
-    font-size: 0.88rem;
-    white-space: nowrap;
-  }
-  .row-ico.plain {
-    background: none;
-  }
-  a.row {
-    color: inherit;
-    text-decoration: none;
-  }
-  .meters {
-    padding: 14px 16px;
-    display: grid;
-    gap: 18px;
-  }
-  .meter-head {
-    display: flex;
-    justify-content: space-between;
-    gap: 12px;
-    flex-wrap: wrap;
-    margin-bottom: 8px;
-    font-size: 0.9rem;
-  }
-  .meter-head > span:first-child {
-    display: flex;
-    gap: 7px;
-    align-items: center;
-    font-weight: 600;
-  }
-  .bar {
-    display: flex;
-    height: 10px;
-    border-radius: 99px;
-    overflow: hidden;
-    background: var(--surface-3);
-  }
-  .seg {
-    height: 100%;
-  }
-  .seg + .seg {
-    border-left: 2px solid var(--surface);
-  }
-  .fw {
-    background: var(--ink-3);
-  }
-  .data {
-    background: var(--warn);
-  }
-  .c0 {
-    background: var(--brand);
-  }
-  .c1 {
-    background: oklch(0.62 0.13 250);
-  }
-  .c2 {
-    background: oklch(0.65 0.13 150);
-  }
-  .c3 {
-    background: oklch(0.6 0.15 320);
-  }
-  .free {
-    background: var(--surface-3);
-    border: 1px solid var(--line-strong);
-  }
-  .legend {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px 14px;
-    margin-top: 8px;
-    font-size: 0.8rem;
-    color: var(--ink-3);
-  }
-  .legend span {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-  }
-  .legend i {
-    width: 9px;
-    height: 9px;
-    border-radius: 3px;
-    display: inline-block;
-  }
-  button.row:disabled {
-    opacity: 0.5;
-    cursor: default;
-  }
-  .dev {
-    margin-top: 24px;
   }
   @media (max-width: 520px) {
     .hide-sm {

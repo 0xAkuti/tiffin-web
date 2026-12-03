@@ -11,6 +11,7 @@
   async function copy() {
     await navigator.clipboard.writeText(SETTINGS).catch(() => undefined);
     toasts.show("Copied: paste it in the address bar");
+    // (a link or window.open to chrome:// is blocked for web pages: it would do nothing)
   }
 </script>
 
@@ -27,7 +28,7 @@
     <span class="row-ico"><Icon name="key" /></span>
     <span class="row-text">
       <span>Passkeys and PIN</span>
-      <span class="sub">In Chrome’s settings: <code>{SETTINGS}</code></span>
+      <span class="sub">In Chrome’s settings, <code>{SETTINGS}</code>. Websites can’t open Chrome’s own pages: copy it and paste it in the address bar.</span>
     </span>
     <span class="row-end"><Icon name="copy" size={16} /></span>
   </button>
