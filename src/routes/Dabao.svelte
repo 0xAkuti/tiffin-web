@@ -9,6 +9,8 @@
   import { isNewer, latest, loadFirmware, type Build, type FirmwareRelease } from "../lib/tiffin/firmware";
   import Dialog from "../lib/ui/Dialog.svelte";
   import Icon from "../lib/ui/Icon.svelte";
+  import InfoTip from "../lib/ui/InfoTip.svelte";
+  import Notice from "../lib/ui/Notice.svelte";
   import PageHeader from "../lib/ui/PageHeader.svelte";
   import SetupDialog from "../lib/ui/SetupDialog.svelte";
   import { toasts } from "../lib/ui/toast.svelte";
@@ -150,13 +152,20 @@
 </PageHeader>
 
 {#if s}
+  {#if !s.paired}
+    <div class="notices">
+      <Notice icon="laptop" tone="brand" title="Pair this browser" text="to make changes.">
+        <button class="btn sm primary" onclick={pair} disabled={busy}>Pair</button>
+      </Notice>
+    </div>
+  {/if}
   <h2 class="group-title">Security</h2>
   <div class="group">
     <div class="row">
       <span class="row-ico"><Icon name="words" /></span>
       <span class="row-text">
-        <span>Keys</span>
-        <span class="sub">{s.origin === 0 ? "Not set up yet" : "From your recovery phrase"}</span>
+        <span>Recovery phrase</span>
+        {#if s.origin === 0}<span class="sub">Apps need it for their keys</span>{/if}
       </span>
       <span class="row-end">
         {#if s.origin === 0}
@@ -170,10 +179,7 @@
       <span class="row-ico"><Icon name="laptop" /></span>
       <span class="row-text">
         <span>This browser</span>
-        <span class="sub">{s.paired ? `Paired as “${nameOf(s.thisComputer)}”: can install and remove apps` : "Not paired"}</span>
-      </span>
-      <span class="row-end">
-        {#if !s.paired}<button class="btn sm primary" onclick={pair} disabled={busy}>Pair</button>{/if}
+        <span class="sub">{s.paired ? `Paired as “${nameOf(s.thisComputer)}”` : "Not paired"}</span>
       </span>
     </div>
     <button class="row" onclick={() => (computers = true)}>
@@ -186,7 +192,7 @@
     </button>
     <button class="row" onclick={lock} disabled={busy}>
       <span class="row-ico"><Icon name="lock" /></span>
-      <span class="row-text"><span>Lock now</span><span class="sub">Apps unlocked by a hold need a touch again</span></span>
+      <span class="row-text"><span>Lock now</span><span class="sub">Apps ask for a touch again</span></span>
     </button>
   </div>
 
@@ -196,7 +202,7 @@
       <span class="row-ico"><Icon name="download" /></span>
       <span class="row-text">
         <span>{backupPct !== null ? `Backing up… ${backupPct}%` : "Back up"}</span>
-        <span class="sub">Passkeys, PIN, authenticator accounts — sealed to this Dabao</span>
+        <span class="sub">Passkeys, PIN and authenticator accounts</span>
       </span>
     </button>
     <button class="row" onclick={() => restoreInput?.click()} disabled={busy || !s.paired}>
@@ -205,7 +211,6 @@
     </button>
   </div>
   <input bind:this={restoreInput} type="file" accept=".tfb" hidden onchange={(e) => { void pickRestore(e.currentTarget.files?.[0]); e.currentTarget.value = ""; }} />
-  {#if !s.paired}<p class="faint small note">Pair this browser to back up and restore.</p>{/if}
 
   <h2 class="group-title">Memory and storage</h2>
   {#if usage && usage.ram && usage.store && usage.data && usage.rram}
@@ -217,19 +222,19 @@
             <span class="row-ico"><Icon name="database" /></span>
             <span class="row-text">
               <span>Data of a removed app</span>
-              <span class="sub">{size(o.data)} · comes back if it is installed again · <span class="mono">{o.identity.slice(0, 8)}</span></span>
+              <span class="sub">{size(o.data)} · Returns if you reinstall the app</span>
             </span>
             <button class="btn sm" onclick={() => (wiping = o)} disabled={busy || !s.paired}>Delete</button>
           </div>
         {/each}
       </div>
     {/if}
-    <p class="faint small note">{s.storedCount} of 16 app places used. Apps run their code from storage; memory holds what they work on.</p>
+    <p class="faint small note">{s.storedCount} of 16 app slots used</p>
   {:else}
     <div class="group">
       <div class="row">
         <span class="row-ico"><Icon name="memory" /></span>
-        <span class="row-text"><span>Memory free</span>{#if usageError}<span class="sub">Update the Dabao's firmware to see more.</span>{/if}</span>
+        <span class="row-text"><span>Memory free</span>{#if usageError}<span class="sub">Update the firmware to see more</span>{/if}</span>
         <span class="row-end">{kib(s.ramRoom)}</span>
       </div>
       <div class="row">
@@ -247,7 +252,7 @@
       <span class="row-text">
         <span>Tiffin {s.release?.version ?? ""}</span>
         <span class="sub">
-          {#if !s.release}An older version: update to see more
+          {#if !s.release}Older version
           {:else if update}{update.version} is out
           {:else}Up to date{/if}{s.release?.build === "ledger" ? " · wallet build" : ""}
         </span>
@@ -263,12 +268,11 @@
     <label class="row" class:disabled={s.bootWait === null || !s.paired || busy}>
       <span class="row-ico"><Icon name="power" /></span>
       <span class="row-text">
-        <span>Start Tiffin straight away</span>
-        <span class="sub">
-          {#if s.bootWait === null}Needs newer firmware
-          {:else if s.bootWait}Off: every start waits in the bootloader until PROG is pressed (for developers)
-          {:else}Installing firmware needs a hold of PB1, or PROG held while plugging in{/if}
+        <span>
+          Start Tiffin straight away
+          <InfoTip>When off, the Dabao waits in its bootloader at every start, so installing firmware needs no PB1 hold. For developers.</InfoTip>
         </span>
+        {#if s.bootWait === null}<span class="sub">Needs newer firmware</span>{/if}
       </span>
       <span class="row-end">
         <input
@@ -282,7 +286,6 @@
       </span>
     </label>
   </div>
-  {#if !s.paired}<p class="faint small note">Pair this browser to update the firmware or change how it starts.</p>{/if}
 
   <div class="group danger-group">
     <button class="row danger" onclick={() => (erasing = true)} disabled={busy || !s.paired}>
@@ -300,7 +303,7 @@
 
 <SetupDialog bind:open={setup} />
 
-<Dialog bind:open={computers} title="Paired computers" subtitle="They can install and remove apps, back up and erase.">
+<Dialog bind:open={computers} title="Paired computers" subtitle="They can change apps and settings on this Dabao.">
   <div class="group">
     {#each s?.computers ?? [] as k (k)}
       {@const mine = k === s?.thisComputer}
@@ -322,7 +325,6 @@
 </Dialog>
 
 <Dialog open={!!naming} title={naming?.key === null ? "Pair this browser" : "Rename computer"}
-  subtitle={naming?.key === null ? "The Dabao shows paired computers by this name. Then hold PB1 for 2 seconds." : "Every paired computer sees this name."}
   onclose={() => (naming = null)}>
   {#if naming}
     <form id="name-form" onsubmit={(e) => { e.preventDefault(); void saveName(); }}>
@@ -335,21 +337,21 @@
   {/snippet}
 </Dialog>
 
-<Dialog open={!!wiping} title="Delete this data?" subtitle="It belonged to an app that was removed. It can't come back; you touch PB1 to confirm." onclose={() => (wiping = null)}>
+<Dialog open={!!wiping} title="Delete this data?" subtitle="This can’t be undone." onclose={() => (wiping = null)}>
   {#snippet actions()}
     <button class="btn" onclick={() => (wiping = null)}>Cancel</button>
     <button class="btn danger solid" onclick={wipeOrphan}>Delete</button>
   {/snippet}
 </Dialog>
 
-<Dialog open={!!unpairing} title={unpairing?.mine ? "Unpair this browser?" : "Unpair this computer?"} subtitle="It can pair again later with a hold of PB1." onclose={() => (unpairing = null)}>
+<Dialog open={!!unpairing} title={unpairing?.mine ? "Unpair this browser?" : "Unpair this computer?"} subtitle="You can pair it again later." onclose={() => (unpairing = null)}>
   {#snippet actions()}
     <button class="btn" onclick={() => (unpairing = null)}>Cancel</button>
     <button class="btn danger solid" onclick={unpair}>Unpair</button>
   {/snippet}
 </Dialog>
 
-<Dialog open={!!restoreData} title="Restore {restoreData?.name ?? ''}?" subtitle="App data on the Dabao is replaced; anything added since is lost." onclose={() => (restoreData = null)}>
+<Dialog open={!!restoreData} title="Restore {restoreData?.name ?? ''}?" subtitle="Anything added since the backup will be lost." onclose={() => (restoreData = null)}>
   {#snippet actions()}
     <button class="btn" onclick={() => (restoreData = null)}>Cancel</button>
     <button class="btn danger solid" onclick={restore}>Restore</button>
@@ -358,8 +360,8 @@
 
 <Dialog bind:open={erasing} title="Erase your Dabao?">
   <p class="muted">
-    Removes its keys and all app data: passkeys, PIN, authenticator accounts. Apps and paired computers stay.
-    {s?.origin ? "Your recovery phrase brings the keys back, not the data." : "Without a recovery phrase this can’t be undone."}
+    This removes all keys and app data, including passkeys, PIN and authenticator accounts. Apps and paired computers stay.
+    {s?.origin ? "Your recovery phrase brings back the keys, but not the data." : "This can’t be undone."}
   </p>
   <label class="field">Type ERASE to confirm<input type="text" bind:value={eraseText} autocomplete="off" autocapitalize="characters" /></label>
   {#snippet actions()}
@@ -374,6 +376,9 @@
   }
   .note {
     margin: 8px 4px 0;
+  }
+  .notices {
+    margin-bottom: 8px;
   }
   label.row.disabled {
     opacity: 0.6;

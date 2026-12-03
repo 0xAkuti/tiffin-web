@@ -38,7 +38,7 @@ export const PERM_INFO: Record<string, PermInfo> = {
   "usb-frames": { title: "Computer access", line: "Programs on this computer can send it requests", icon: "laptop" },
   "user-presence": { title: "Touch approval", line: "Can ask you to touch the Dabao to approve something", icon: "pointer" },
   fido: { title: "Security key", line: "Signs you in to websites with passkeys", icon: "fingerprint" },
-  storage: { title: "Storage", line: "Keeps data on the Dabao, sealed so only it can read it", icon: "database" },
+  storage: { title: "Storage", line: "Keeps private data on the Dabao", icon: "database" },
   "ledger-hid": { title: "Wallet connection", line: "Wallet apps and websites can use it as a hardware wallet", icon: "wallet" },
   "wallet-eth": {
     title: "Ethereum accounts",

@@ -67,7 +67,8 @@ test("pair, set up, install, use apps", async ({ page }) => {
   await page.getByRole("button", { name: "Finish" }).click();
   await expect(page.getByText("Your Dabao is set up")).toBeVisible();
   await page.getByRole("button", { name: "Done" }).click();
-  await expect(page.getByText("From your recovery phrase")).toBeVisible();
+  await expect(page.getByText("Recovery phrase", { exact: true })).toBeVisible();
+  await expect(page.getByText("Apps need it for their keys")).toHaveCount(0);
   await expect(page.getByText("Memory and storage")).toBeVisible();
   // a part of a bar says what it is on hover
   await page.getByRole("button", { name: /^Firmware: / }).first().scrollIntoViewIfNeeded();
@@ -110,7 +111,7 @@ test("pair, set up, install, use apps", async ({ page }) => {
   // at that step while the session refreshes under it (the real Dabao leaves USB meanwhile)
   await page.getByRole("button", { name: "Reinstall" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Restart into the bootloader" }).click();
-  await expect(page.getByText("The Dabao is restarting into its bootloader")).toBeVisible();
+  await expect(page.getByText("The Dabao is restarting")).toBeVisible();
   await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
   await page.waitForTimeout(1500);
   await expect(page.getByRole("button", { name: "Connect and install" })).toBeVisible();
@@ -229,7 +230,7 @@ test("pair, set up, install, use apps", async ({ page }) => {
   await page.locator(".grid .tile", { hasText: "age keys" }).click();
   await page.getByRole("button", { name: "More for age keys" }).click();
   await page.getByRole("menuitem", { name: /Remove/ }).click();
-  await expect(page.getByText("It keeps no data on the Dabao.")).toBeVisible();
+  await expect(page.getByText("It has no data on the Dabao.")).toBeVisible();
   await page.getByRole("dialog").getByRole("button", { name: "Remove", exact: true }).click();
   await expect(page.getByText("age keys removed")).toBeVisible();
 
@@ -252,6 +253,17 @@ test("pair, set up, install, use apps", async ({ page }) => {
   await page.getByRole("button", { name: "Start", exact: true }).click();
   await expect(page.locator(".copy code", { hasText: /^bunker:\/\/[0-9a-f]{64}\?relay=/ })).toBeVisible();
   await shot(page, "12b-nostr");
+  // details sit behind an (i): on hover, and on tap for touch screens
+  const info = page.getByRole("button", { name: "More info" }).first();
+  await info.hover();
+  await expect(page.getByRole("tooltip")).toContainText("NIP-06");
+  await shot(page, "12c-info");
+  await page.mouse.move(0, 0);
+  await expect(page.getByRole("tooltip")).toHaveCount(0);
+  await info.click();
+  await expect(page.getByRole("tooltip")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("tooltip")).toHaveCount(0);
   await page.getByRole("button", { name: "Stop", exact: true }).click();
   await expect(page.getByRole("button", { name: "Start", exact: true })).toBeVisible();
 });
@@ -263,7 +275,7 @@ test("install Tiffin on a Dabao: asks before developer mode", async ({ page }) =
   await expect(page.getByText("This can’t be undone.")).toBeVisible();
   const next = page.getByRole("dialog").getByRole("button", { name: "Next" });
   await expect(next).toBeDisabled();
-  await page.getByLabel("I understand, switch this Dabao to developer mode").check();
+  await page.getByLabel("I understand. Switch to developer mode.").check();
   await expect(page.getByLabel(/Start Tiffin straight away/)).toBeChecked();
   await shot(page, "13-install-tiffin");
   await next.click();
@@ -284,7 +296,8 @@ test("tour", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Authenticator: details" })).toBeVisible();
   await shot(page, "05-get-apps");
   await page.goto("/?relay#/dabao");
-  await expect(page.getByText("From your recovery phrase")).toBeVisible();
+  await expect(page.getByText("Recovery phrase", { exact: true })).toBeVisible();
+  await expect(page.getByText("Apps need it for their keys")).toHaveCount(0);
   await shot(page, "04-dabao");
   await page.goto("/#/encrypt?to=age1ql3z7hjy54pw3hyww5ayyfg7zqgvc7w3j2elw8zmrj2kg5sfn9aqmcac8p");
   await expect(page.getByRole("heading", { name: "Encrypt for a Dabao" })).toBeVisible();

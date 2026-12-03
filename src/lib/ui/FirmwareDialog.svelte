@@ -11,6 +11,7 @@
   import CopyField from "./CopyField.svelte";
   import Dialog from "./Dialog.svelte";
   import Icon from "./Icon.svelte";
+  import InfoTip from "./InfoTip.svelte";
 
   let { open = $bindable(false), fresh = false }: { open?: boolean; fresh?: boolean } = $props();
 
@@ -126,44 +127,43 @@
     <div class="center"><span class="spinner"></span><span class="muted">Looking for firmware…</span></div>
   {:else if phase === "error"}
     <div class="callout danger" role="alert"><Icon name="alert" /><span>{error}</span></div>
-    <p class="muted small">Nothing is lost: if installing stopped part way, start again; the Dabao waits in its bootloader until it has whole firmware.</p>
+    <p class="muted small">Nothing was lost. You can try again.</p>
   {:else if phase === "intro" && release}
     {#if fresh}
-      <p>Tiffin turns a Dabao into a key for your logins, files and wallets, with apps you choose.</p>
+      <p>Tiffin turns your Dabao into a key for logins, files and wallets.</p>
       <div class="callout warn">
         <Icon name="alert" />
         <span>
-          <strong>This can’t be undone.</strong> Tiffin runs in the chip’s developer mode: the first start erases the
-          Dabao’s factory secrets for good, and the Dabao will then start any firmware signed with the public developer key.
-          Tiffin is for developers for now.
+          <strong>This can’t be undone.</strong> Developer mode permanently erases the Dabao’s factory secrets, and it will
+          then run any firmware signed with the public developer key. Tiffin is for developers for now.
         </span>
       </div>
-      <label class="check"><input type="checkbox" bind:checked={consent} /> I understand, switch this Dabao to developer mode</label>
+      <label class="check"><input type="checkbox" bind:checked={consent} /> I understand. Switch to developer mode.</label>
     {:else}
       <p>
-        {#if running && !isNewer(release, running.version)}This Dabao already runs {running.version}; installing it again is fine.
-        {:else}From {running?.version ?? "an older version"} to {release.version}.{/if}
-        Apps, their data, keys and paired computers stay.
+        {#if running && !isNewer(release, running.version)}Reinstall {running.version}.
+        {:else}{running?.version ?? "Older version"} → {release.version}{/if}
+        <span class="muted">Your apps, data and keys stay.</span>
       </p>
     {/if}
     {#if builds.length > 1}
       <fieldset class="builds">
         <legend class="label">Build</legend>
         <label><input type="radio" bind:group={build} value="default" /> Standard</label>
-        <label><input type="radio" bind:group={build} value="ledger" /> Wallet: wallets and websites can use it as a Ledger</label>
+        <label><input type="radio" bind:group={build} value="ledger" /> Wallet <InfoTip>Adds Ledger support, so wallet apps and websites can use the Dabao.</InfoTip></label>
       </fieldset>
     {/if}
     <label class="check">
       <input type="checkbox" bind:checked={straight} />
-      <span>Start Tiffin straight away <span class="faint">(recommended; updates then need a hold of PB1 or PROG held while plugging in)</span></span>
+      <span>Start Tiffin straight away <InfoTip>Recommended. Firmware updates then need a 2-second hold of PB1. When off, the Dabao waits in its bootloader at every start.</InfoTip></span>
     </label>
-    <p class="faint small">{size(release.size)} · checked against its SHA-256 before anything is written</p>
+    <p class="faint small">{size(release.size)}</p>
   {:else if phase === "restarting"}
     <div class="center"><span class="spinner"></span><span class="muted">Restarting into the bootloader…</span></div>
   {:else if phase === "connect"}
     <ol class="steps">
       {#if restarted}
-        <li>The Dabao is restarting into its bootloader: give it a few seconds.</li>
+        <li>The Dabao is restarting. Give it a few seconds.</li>
       {:else if fresh}
         <li>Plug in the Dabao. If it doesn’t show up below, unplug it, hold <strong>PROG</strong>, and plug it in again.</li>
       {:else}
@@ -174,11 +174,11 @@
   {:else if phase === "port"}
     <div class="callout warn" role="alert"><Icon name="alert" /><span>Chrome found the bootloader but couldn’t open its port.</span></div>
     {#if isLinux()}
-      <p>Linux lets only some users open serial ports. Run this once, then unplug the Dabao and plug it in again (it stays in its bootloader):</p>
+      <p>On Linux, run this once, then unplug the Dabao and plug it back in.</p>
       <CopyField value={UDEV_COMMAND} label="Command" wrap />
-      <p class="muted small">Also close anything else that may have the port open: another tab with this site, a terminal, <code>tiffin</code>.</p>
+      <p class="muted small">Also close other tabs or programs that may be using it, such as <code>tiffin</code>.</p>
     {:else}
-      <p class="muted">Close anything else that may have the port open (another tab with this site, a terminal, <code>tiffin</code>), then try again.</p>
+      <p class="muted">Close other tabs or programs that may be using it, such as <code>tiffin</code>, then try again.</p>
     {/if}
     <p class="faint small">Chrome said: {error}</p>
   {:else if phase === "flashing" || phase === "starting"}
@@ -190,7 +190,7 @@
     <div class="done">
       <span class="big"><Icon name="check" size={26} /></span>
       <p><strong>Tiffin {release?.version} is installed</strong></p>
-      <p class="muted small">{fresh ? "Next: connect to it, pair this browser and set up its keys." : "Your apps start again on their own."}</p>
+      <p class="muted small">{fresh ? "Next, connect and set up your Dabao." : "Your apps start again on their own."}</p>
     </div>
   {/if}
 

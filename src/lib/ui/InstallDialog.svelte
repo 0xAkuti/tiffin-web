@@ -11,6 +11,7 @@
   import AppIcon from "./AppIcon.svelte";
   import Dialog from "./Dialog.svelte";
   import Icon from "./Icon.svelte";
+  import InfoTip from "./InfoTip.svelte";
   import Permissions from "./Permissions.svelte";
 
   let {
@@ -126,11 +127,15 @@
           <Icon name="shield" size={18} />
           <span>
             <span class="who">
-              Signed by {#if signer?.url}<a href={signer.url} target="_blank" rel="noopener noreferrer">{signer.name}</a>{:else}{signer?.name ?? "an unnamed developer"}{/if}
+              {#if signer?.url}<a href={signer.url} target="_blank" rel="noopener noreferrer">{signer.name}</a>{:else}{signer?.name ?? "Unknown developer"}{/if}
             </span>
             <span class="how">
-              {#if signer?.from}Named by {signer.from}.{:else if signer}The developer's own name for themselves.{:else}Key <span class="mono">{p.developerHex().slice(0, 16)}</span>.{/if}
-              Nothing in it changed since.
+              {signer?.from ? "Verified developer" : signer ? "Unverified name" : "Signed package"}
+              <InfoTip label="About the signature">
+                Signed with the developer’s key and unchanged since.
+                {signer?.from ? `${signer.from} confirms who the key belongs to.` : signer ? "The name comes from the developer and isn’t confirmed." : ""}
+                Key <code>{p.developerHex().slice(0, 16)}</code>
+              </InfoTip>
             </span>
           </span>
         </div>
@@ -141,10 +146,9 @@
       <Permissions bits={p.permissions} />
       <dl class="facts">
         {#if fp}
-          <div><dt><Icon name="memory" size={15} /> Memory</dt><dd>up to {kib(fp.keptRam)} <span class="faint">({kib(fp.ramRam)} until restart)</span></dd></div>
+          <div><dt><Icon name="memory" size={15} /> Memory</dt><dd>{kib(fp.keptRam)}</dd></div>
           <div><dt><Icon name="disk" size={15} /> Storage</dt><dd>{kib(fp.stored)}</dd></div>
         {/if}
-        <div><dt><Icon name="key" size={15} /> Developer</dt><dd class="mono">{p.developerHex().slice(0, 16)}</dd></div>
         {#if website}
           <div><dt><Icon name="external" size={15} /> Website</dt><dd><a href={website} target="_blank" rel="noopener noreferrer">{linkText(website)}</a></dd></div>
         {/if}
@@ -162,7 +166,7 @@
       <div class="done">
         <span class="big"><Icon name="check" size={26} /></span>
         <p><strong>{title} is ready</strong></p>
-        <p class="muted small">{keptIt ? "It starts with your Dabao." : "Until the Dabao restarts."}</p>
+        <p class="muted small">{keptIt ? "It starts with your Dabao." : "It runs until the Dabao restarts."}</p>
       </div>
     {/if}
   {/if}

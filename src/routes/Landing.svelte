@@ -13,7 +13,7 @@
 
 {#snippet udev()}
   <div class="udev">
-    <p><strong>Linux needs a permission rule</strong> for the browser to use the Dabao. Run this once, then replug it:</p>
+    <p>On Linux, run this once so the browser can use the Dabao, then replug it.</p>
     <CopyField value={UDEV_COMMAND} label="Command" wrap />
   </div>
 {/snippet}
@@ -26,7 +26,7 @@
   {#if session.status === "unsupported"}
     <div class="callout warn note">
       <Icon name="alert" />
-      <span>This browser can’t reach USB devices. Use Chrome or Edge on a computer — or <a href={href("encrypt")}>encrypt a file</a> for a Dabao.</span>
+      <span>This browser doesn’t support USB devices. Use Chrome or Edge on a computer, or <a href={href("encrypt")}>encrypt a file</a> for a Dabao.</span>
     </div>
   {:else}
     <div class="cta">

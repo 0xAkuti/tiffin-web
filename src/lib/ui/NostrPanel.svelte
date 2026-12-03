@@ -8,6 +8,7 @@
   import type { AppView } from "../tiffin/core";
   import CopyField from "./CopyField.svelte";
   import Icon from "./Icon.svelte";
+  import InfoTip from "./InfoTip.svelte";
   import { toasts } from "./toast.svelte";
 
   let { app }: { app: AppView } = $props();
@@ -44,7 +45,7 @@
       if (!(await ns.open())) throw new Error("The Nostr app isn’t running");
       ns.connect(connectUri);
       connectUri = "";
-      toasts.show("Connected: the app can ask the Dabao to sign now");
+      toasts.show("App connected");
     } catch (e) {
       toasts.show(message(e), "error");
     }
@@ -56,7 +57,7 @@
       .map((r) => r.trim())
       .filter(Boolean);
     if (!list.length || list.some((r) => !/^wss?:\/\/[^\s/]+/.test(r))) {
-      toasts.show("Relays are wss:// addresses", "error");
+      toasts.show("Relay addresses start with wss://", "error");
       return;
     }
     ns.setRelays([...new Set(list)]);
@@ -81,30 +82,33 @@
               : a.method;
 </script>
 
-<h2 class="group-title">Your Nostr public key</h2>
+<h2 class="group-title">
+  Public key
+  <InfoTip>Made from your recovery phrase (NIP-06), so other apps with that phrase show the same key. The private key never leaves the Dabao.</InfoTip>
+</h2>
 {#if npubText}
   <CopyField value={npubText} label="Public key" wrap />
-  <p class="faint small hint">
-    Share it so people can find and follow you. It belongs to a private key made from your recovery phrase (NIP-06), so Nostr apps that take a recovery phrase make the same one. The private key never leaves the Dabao.
-  </p>
 {:else if error}
   <div class="callout danger"><Icon name="alert" /><span>{error}</span></div>
 {:else}
   <div class="sk"></div>
 {/if}
 
-<h2 class="group-title">Use it in Nostr apps</h2>
+<h2 class="group-title">Sign in to Nostr apps</h2>
 <div class="group">
   <div class="row">
     <span class="row-ico"><Icon name="broadcast" /></span>
     <span class="row-text">
-      <span>Signer in this tab</span>
+      <span>
+        Remote signer
+        <InfoTip>Nostr apps send requests through relays. Touch PB1 to approve each one, or hold it for 2 seconds to approve all for 5 minutes.</InfoTip>
+      </span>
       <span class="sub">
         {#if ns.running}
           <span class="dot" class:up={relaysUp > 0}></span>
-          {relaysUp ? `Listening on ${relaysUp} of ${Object.keys(ns.relays).length} relays` : "Connecting to relays…"}
+          {relaysUp ? `Connected to ${relaysUp} of ${Object.keys(ns.relays).length} relays` : "Connecting…"}
         {:else}
-          Nostr apps send it what to sign; the Dabao signs after a touch. Keep this tab open.
+          Works while this tab is open
         {/if}
       </span>
     </span>
@@ -119,9 +123,11 @@
 </div>
 
 {#if ns.running}
-  <p class="label">Log in to a Nostr app with a remote signer (“bunker”) and paste this address:</p>
+  <p class="label">
+    Paste this into your Nostr app’s bunker login
+    <InfoTip>Each address works for one app. A new one appears after an app connects.</InfoTip>
+  </p>
   <CopyField value={ns.uri} label="Bunker address" wrap />
-  <p class="faint small hint">It works for one app: after an app connects, a new address shows here for the next.</p>
 
   <form
     class="connect"
@@ -130,21 +136,13 @@
       void connect();
     }}
   >
-    <label class="label" for="nc">Or, if the app shows a <code>nostrconnect://</code> address, paste it here:</label>
+    <label class="label" for="nc">Or paste a <code>nostrconnect://</code> link from the app</label>
     <div class="line">
       <input id="nc" type="text" bind:value={connectUri} placeholder="nostrconnect://…" autocomplete="off" spellcheck="false" />
       <button class="btn" disabled={!connectUri.startsWith("nostrconnect://")}>Connect</button>
     </div>
   </form>
 {/if}
-
-<div class="callout touch">
-  <Icon name="pointer" />
-  <span>
-    Every signature and decryption waits for a touch of PB1. Hold it for 2 seconds to approve the next 5 minutes at once (likes,
-    follows and relay logins add up); touch PC1 to lock again.
-  </span>
-</div>
 
 {#if clients.length}
   <h2 class="group-title">Connected apps</h2>
@@ -154,7 +152,7 @@
         <span class="row-ico"><Icon name="link" /></span>
         <span class="row-text">
           <span>{c.name ?? `App ${key.slice(0, 8)}`}</span>
-          <span class="sub">Since {new Date(c.since * 1000).toLocaleDateString()} · {c.how === "secret" ? "bunker address" : "nostrconnect"}</span>
+          <span class="sub">Connected {new Date(c.since * 1000).toLocaleDateString()}</span>
         </span>
         <span class="row-end"><button class="btn sm" onclick={() => ns.forget(key)}>Forget</button></span>
       </div>
@@ -163,7 +161,7 @@
 {/if}
 
 {#if ns.activity.length}
-  <h2 class="group-title">Recent requests</h2>
+  <h2 class="group-title">Activity</h2>
   <div class="group">
     {#each ns.activity as a (a.at + a.method + a.client)}
       <div class="row">
@@ -178,7 +176,7 @@
 {/if}
 
 <details class="more">
-  <summary>Relays and the signer’s address</summary>
+  <summary>Relays</summary>
   {#if editingRelays}
     <textarea rows="3" bind:value={relayText}></textarea>
     <div class="line">
@@ -195,21 +193,15 @@
         onclick={() => {
           relayText = ns.relayList.join("\n");
           editingRelays = true;
-        }}><Icon name="pencil" size={14} /> Change relays</button
+        }}><Icon name="pencil" size={14} /> Edit relays</button
       >
-      <button class="btn sm" onclick={() => ns.renew()}><Icon name="refresh" size={14} /> New signer address</button>
+      <button class="btn sm" onclick={() => ns.renew()}><Icon name="refresh" size={14} /> New address</button>
     </div>
-    <p class="faint small">
-      A new address forgets every connected app. The signer’s own key (for talking to apps) is kept in this browser; your Nostr key
-      stays on the Dabao. Also on the command line: <code>tiffin nostr signer</code>.
-    </p>
+    <p class="faint small">A new address disconnects all apps.</p>
   {/if}
 </details>
 
 <style>
-  .hint {
-    margin: 8px 4px 0;
-  }
   .sk {
     height: 64px;
     border-radius: var(--r);
@@ -233,9 +225,6 @@
   .line input {
     flex: 1 1 220px;
     min-width: 0;
-  }
-  .touch {
-    margin-top: 18px;
   }
   .dot {
     display: inline-block;

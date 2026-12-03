@@ -19,7 +19,7 @@
     session.tiffin.t
       .request(`${app.appId}@${app.key}`, Uint8Array.of(1))
       .then((r) => {
-        if (r.length !== 65 || r[0] !== 0) throw new Error("No key yet: set up the Dabao first");
+        if (r.length !== 65 || r[0] !== 0) throw new Error("Set up your Dabao first.");
         key = `ssh-ed25519 ${base64.encode(bytes(sshString(utf8("ssh-ed25519")), sshString(r.slice(1, 33))))} dabao`;
       })
       .catch((e) => (error = message(e)));
@@ -29,7 +29,7 @@
 <h2 class="group-title">Public key</h2>
 {#if key}
   <CopyField value={key} label="Public key" wrap />
-  <p class="faint small hint">Add it to a server’s <code>authorized_keys</code> or your GitHub SSH keys.</p>
+  <p class="faint small hint">Add it to GitHub or a server’s <code>authorized_keys</code>.</p>
 {:else if error}
   <div class="callout danger"><Icon name="alert" /><span>{error}</span></div>
 {:else}
@@ -42,7 +42,7 @@
     <span class="row-ico"><Icon name="terminal" /></span>
     <span class="row-text">
       <span>Run <code>tiffin ssh-agent</code></span>
-      <span class="sub">Logins and git signatures then ask for a touch.</span>
+      <span class="sub">SSH and git signing then ask for a touch</span>
     </span>
   </div>
 </div>

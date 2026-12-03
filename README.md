@@ -62,6 +62,17 @@ The dev relay (`scripts/relay.ts`, dev server only) hands frames to the CLI's fa
 (`TIFFIN_RELAY=fake`, with fake age and Authenticator apps) or to a Dabao on the board bridge
 (`TIFFIN_RELAY=board`). The built site has no relay; it talks WebHID only.
 
+## Writing UI text
+
+Write it like a phone's settings app, not like documentation.
+
+- **Short.** A label is a few words; a hint is one short sentence, or nothing.
+- **What to do, not how it works.** Leave protocols, key derivation and storage details to `tiffin/docs`.
+- **One idea per sentence.** No semicolons, colon-joined clauses, brackets or dashes; split into sentences.
+- **Buttons are verbs** ("Start", "Edit relays"); headings are nouns ("Public key", "Activity").
+- **Name the button:** "Touch PB1", "Hold PB1 for 2 seconds".
+- The TUI and CLI use the same words for the same things.
+
 ## License
 
 Apache-2.0, as Tiffin.

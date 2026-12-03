@@ -30,7 +30,7 @@ async function fakeHid(page: Page, platform: "Linux" | "Windows", picker: "fails
   await page.goto("/");
 }
 
-const RULE = "Linux needs a permission rule";
+const RULE = "On Linux, run this once";
 
 test.beforeEach(({}, info) => test.skip(info.project.name !== "desktop"));
 

@@ -148,7 +148,7 @@
 
 <InstallDialog bind:open={dialog} {entry} {pkg} onclose={closed} />
 
-<Dialog bind:open={sources} title="App sources" subtitle="Lists of apps. Each app is checked against the developer its source names.">
+<Dialog bind:open={sources} title="App sources">
   <div class="group">
     {#each urls as u (u)}
       {@const i = catalog.indexes.find((x) => x.url === u)}

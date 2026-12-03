@@ -9,6 +9,7 @@
   import CopyField from "./CopyField.svelte";
   import Dropzone from "./Dropzone.svelte";
   import Icon from "./Icon.svelte";
+  import InfoTip from "./InfoTip.svelte";
 
   let { app }: { app: AppView } = $props();
 
@@ -160,13 +161,18 @@
           <button role="tab" aria-selected={!pq} onclick={() => (pq = false)}>Classic</button>
         </div>
       {/if}
-      <div class="field"><span>Recipient</span><CopyField value={mine} label="Recipient" /></div>
-      <div class="field"><span>Link anyone can use to encrypt for you</span><CopyField value={shareLink} label="Link" /></div>
-      <p class="faint small">{pq && rec.pq ? "Needs age 1.3 or later. Safe against future quantum computers." : "Works with every age version."}</p>
+      <div class="field">
+        <span>Recipient <InfoTip>{pq && rec.pq ? "Needs age 1.3 or later. Safe against future quantum computers." : "Works with every age version."}</InfoTip></span>
+        <CopyField value={mine} label="Recipient" />
+      </div>
+      <div class="field">
+        <span>Share link <InfoTip>Anyone with this link can encrypt files for this Dabao in their browser.</InfoTip></span>
+        <CopyField value={shareLink} label="Link" />
+      </div>
       <div class="group">
         <button class="row" onclick={() => rec && save(identityFile(rec), "tiffin.txt", "text/plain")}>
           <span class="row-ico"><Icon name="terminal" /></span>
-          <span class="row-text"><span>Identity file for the age command</span><span class="sub">With the Tiffin CLI: <code>age -d -i tiffin.txt</code></span></span>
+          <span class="row-text"><span>Identity file</span><span class="sub">For the <code>age</code> command line</span></span>
           <span class="row-end"><Icon name="download" size={16} /></span>
         </button>
       </div>

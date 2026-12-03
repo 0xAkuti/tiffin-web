@@ -5,6 +5,7 @@
   import { bytes, fromUtf8, getU32, u32 } from "../tiffin/bytes";
   import type { AppView } from "../tiffin/core";
   import Icon from "./Icon.svelte";
+  import InfoTip from "./InfoTip.svelte";
 
   let { app }: { app: AppView } = $props();
 
@@ -24,7 +25,7 @@
 
   async function fetchAccounts(s: Scheme, first: number): Promise<Account[]> {
     const r = await session.tiffin.t.request(`${app.appId}@${app.key}`, bytes([1, s === "ledger" ? 1 : 2], u32(first), [PAGE]));
-    if (!r.length || r[0] !== 0) throw new Error(r[0] === 3 ? "The Dabao has no keys yet: set it up first" : "The Ethereum app refused the request (update it to 2.2)");
+    if (!r.length || r[0] !== 0) throw new Error(r[0] === 3 ? "Set up your Dabao first." : "Update the Ethereum app to 2.2 or later.");
     const out: Account[] = [];
     for (let i = 1; i < r.length; ) {
       const n = getU32(r, i);
@@ -75,24 +76,21 @@
     <span class="row-ico"><Icon name="diamond" /></span>
     <span class="row-text">
       <span>Use it as a Ledger</span>
-      <span class="sub">In MetaMask, Rabby or Foundry, connect a Ledger. Each signature needs a touch.</span>
+      <span class="sub">In MetaMask, Rabby or Foundry, choose Ledger</span>
     </span>
   </div>
 </div>
 
 <div class="head">
-  <h2 class="group-title">Your accounts</h2>
+  <h2 class="group-title">
+    Accounts
+    <InfoTip>Wallets number accounts in one of two ways. Ledger Live matches “Ledger Live” in wallets. Standard matches MetaMask and “BIP44”.</InfoTip>
+  </h2>
   <div class="seg" role="radiogroup" aria-label="Derivation path">
     <button role="radio" aria-checked={scheme === "ledger"} class:on={scheme === "ledger"} onclick={() => (scheme = "ledger")}>Ledger Live</button>
     <button role="radio" aria-checked={scheme === "standard"} class:on={scheme === "standard"} onclick={() => (scheme = "standard")}>Standard</button>
   </div>
 </div>
-<p class="faint small hint">
-  {scheme === "ledger"
-    ? "Ledger Live’s accounts (m/44'/60'/N'/0/0): what wallets list when you pick “Ledger Live”."
-    : "The standard path (m/44'/60'/0'/0/N): MetaMask’s own accounts, and “BIP44” in wallets’ Ledger options."}
-  The same addresses as in any wallet with your recovery phrase.
-</p>
 
 {#if error}
   <div class="callout danger"><Icon name="alert" /><span>{error}</span></div>
@@ -113,7 +111,7 @@
       </div>
     {/each}
     {#if loading}
-      <div class="row"><span class="row-ico"><span class="spinner"></span></span><span class="row-text muted">Asking the Dabao…</span></div>
+      <div class="row"><span class="row-ico"><span class="spinner"></span></span><span class="row-text muted">Loading…</span></div>
     {/if}
   </div>
   {#if accounts.length && !loading}
@@ -128,6 +126,7 @@
     justify-content: space-between;
     gap: 12px;
     flex-wrap: wrap;
+    margin-bottom: 8px;
   }
   .head .group-title {
     margin-bottom: 0;
@@ -154,9 +153,6 @@
     background: var(--surface);
     color: var(--ink);
     box-shadow: var(--shadow-sm, 0 1px 2px oklch(0 0 0 / 0.1));
-  }
-  .hint {
-    margin: 6px 4px 10px;
   }
   .num {
     font-variant-numeric: tabular-nums;

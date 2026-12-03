@@ -169,7 +169,7 @@
     <div class="empty card">
       <Icon name="package" size={28} />
       <h2>Open its package to use it here</h2>
-      <p class="muted">It was loaded from another computer until restart.</p>
+      <p class="muted">It was installed from another computer.</p>
       <button class="btn" onclick={() => fileInput?.click()}><Icon name="file" size={16} /> Open .tfn file</button>
       <input bind:this={fileInput} type="file" accept=".tfn" hidden onchange={(e) => learn(e.currentTarget.files?.[0])} />
     </div>
@@ -222,7 +222,7 @@
   <Dialog
     bind:open={confirmRemove}
     title="Remove {a.title}?"
-    subtitle={hasData === false ? "It keeps no data on the Dabao." : keepData ? "Its data stays on the Dabao and comes back if you install it again." : "Its data on the Dabao is deleted too. You touch PB1 to confirm."}
+    subtitle={hasData === false ? "It has no data on the Dabao." : keepData ? "Its data returns if you reinstall it." : "Its data is deleted too."}
   >
     {#if hasData}
       <label class="keep"><input type="checkbox" bind:checked={keepData} /> Keep its data</label>

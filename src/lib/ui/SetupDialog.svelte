@@ -60,7 +60,7 @@
       tries++;
       error =
         tries >= 3
-          ? "Still not matching, so nothing was saved. Start again for new words."
+          ? "The words still don’t match. Nothing was saved, so start again for new words."
           : `Word${wrong.length > 1 ? "s" : ""} ${wrong.map((i) => i + 1).join(", ")} ${wrong.length > 1 ? "don’t" : "doesn’t"} match.`;
       if (tries >= 3) {
         step = "choose";
@@ -103,7 +103,7 @@
   }
 
   function close() {
-    if (step === "words" || step === "check") toasts.show("Setup stopped: nothing was saved", "info");
+    if (step === "words" || step === "check") toasts.show("Setup cancelled. Nothing was saved.", "info");
     words = [];
     phrase = "";
   }
@@ -116,8 +116,8 @@
     done: "All set",
   };
   const subs: Record<Step, string> = {
-    choose: "Its keys come from a recovery phrase you keep on paper.",
-    words: "In order, on paper. They’re shown only once.",
+    choose: "Your keys come from a recovery phrase. Have pen and paper ready.",
+    words: "In order. They’re shown only once.",
     check: "Type these from your paper.",
     import: "12 to 24 words. The first four letters of each are enough.",
     done: "",
@@ -185,7 +185,7 @@
     {:else if step === "done"}
       <button class="btn primary" onclick={() => (open = false)}>Done</button>
     {:else if !session.snapshot?.paired}
-      <span class="faint small pairnote">Pairs this browser first (hold PB1)</span>
+      <span class="faint small pairnote">This pairs the browser first</span>
     {/if}
   {/snippet}
 </Dialog>

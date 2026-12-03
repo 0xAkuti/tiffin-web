@@ -12,7 +12,7 @@
 <div class="wrap">
   <PageHeader
     title={to.length ? "Encrypt for a Dabao" : "Encrypt"}
-    subtitle={to.length ? "Only that Dabao can open it. Your file stays on this computer." : "With age. Your file stays on this computer."}
+    subtitle={to.length ? "Only that Dabao can open it. Your file stays on this computer." : "Your file stays on this computer."}
     back={session.connected ? href("") : ""}
   />
   <div class="card pane">
