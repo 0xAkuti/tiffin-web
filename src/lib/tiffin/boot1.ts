@@ -16,6 +16,8 @@ const BAOCHIP_1X_FAMILY = 0xa7d76373;
 const RRAM_WRITE_LOW = 0x6006_0000;
 const RRAM_WRITE_HIGH = 0x6000_0000 + 0x3d_a000;
 const ANSWER_MS = 1000;
+/** the audit hashes the boot partitions first */
+const AUDIT_MS = 5000;
 const TRIES = 3;
 
 export class FirmwareError extends Error {}
@@ -56,6 +58,26 @@ export interface LineLink {
 
 const b64 = (b: Uint8Array) => btoa(String.fromCharCode(...b));
 
+export interface Boot1Audit {
+  /** the one-way DEVELOPER_MODE counter is set: the factory secrets are gone already */
+  developerMode: boolean;
+  /** the firmware boot1 starts, by its signing key: slot 3 is the public developer key */
+  firmware: "none" | "developer" | "factory";
+  /** boot1's own version */
+  version: string | null;
+}
+
+/** boot1's `audit` output (xous-core bao1x-boot/boot1/src/audit.rs). */
+export function parseAudit(text: string): Boot1Audit | null {
+  if (!/In-system keys have/.test(text)) return null;
+  const key = /Next stage:.*?key (\d)\//.exec(text);
+  return {
+    developerMode: /== IN DEVELOPER MODE ==/.test(text),
+    firmware: key ? (key[1] === "3" ? "developer" : "factory") : "none",
+    version: /Semver is: (\S+)/.exec(text)?.[1] ?? null,
+  };
+}
+
 export class Boot1 {
   constructor(private link: LineLink) {}
 
@@ -91,6 +113,14 @@ export class Boot1 {
     const m = /bootwait is (Enable|Disable)/.exec(got);
     if (!m) throw new FirmwareError("The Dabao's bootloader didn't say how it starts");
     return m[1] === "Enable";
+  }
+
+  /** What boot1's `audit` says about the chip; null when its answer can't be read (an unknown
+   * boot1: assume production mode). */
+  async audit(): Promise<Boot1Audit | null> {
+    await this.link.write("audit\r");
+    // boot1 checks developer mode before "In-system keys have [NOT ]been generated"
+    return parseAudit(await this.link.read((s) => /In-system keys have/.test(s), AUDIT_MS));
   }
 
   /** Starts the firmware (the serial port goes away). */

@@ -1,11 +1,12 @@
 <script lang="ts">
   // Installs Tiffin's firmware through the Dabao's bootloader (Chrome's Web Serial): on a Dabao
   // that doesn't run Tiffin yet (`fresh`), or as an update. Apps, their data, keys and paired
-  // computers stay: they live outside the firmware.
+  // computers stay: they live outside the firmware. Once connected, boot1's audit says whether
+  // the chip is in developer mode yet: if not, installing asks first, however the dialog opened.
   import { untrack } from "svelte";
   import { session, message } from "../session.svelte";
   import { size } from "../format";
-  import { openBoot1, type Boot1 } from "../tiffin/boot1";
+  import { openBoot1, type Boot1, type Boot1Audit } from "../tiffin/boot1";
   import { downloadFirmware, isNewer, latest, loadFirmware, type Build, type FirmwareRelease } from "../tiffin/firmware";
   import { isLinux, UDEV_COMMAND } from "../platform";
   import CopyField from "./CopyField.svelte";
@@ -15,7 +16,7 @@
 
   let { open = $bindable(false), fresh = false }: { open?: boolean; fresh?: boolean } = $props();
 
-  type Phase = "loading" | "intro" | "restarting" | "connect" | "port" | "flashing" | "starting" | "done" | "error";
+  type Phase = "loading" | "intro" | "restarting" | "connect" | "port" | "checking" | "confirm" | "flashing" | "starting" | "done" | "error";
   let phase = $state<Phase>("loading");
   let error = $state("");
   let releases = $state<FirmwareRelease[]>([]);
@@ -25,6 +26,10 @@
   let straight = $state(true);
   let pct = $state(0);
   let what = $state("");
+  /** the connected Dabao, per boot1's audit (null: it didn't say), and its port while asking */
+  let board = $state<Boot1Audit | null>(null);
+  let held: Boot1 | null = null;
+  const FIRMWARE = { none: "None", developer: "Developer firmware", factory: "Factory firmware" };
 
   const running = $derived(fresh ? null : (session.snapshot?.release ?? null));
   const builds = $derived([...new Set(releases.map((r) => r.build))] as Build[]);
@@ -37,12 +42,21 @@
   // only on opening: the Dabao's state changes under the dialog (it disconnects, comes back)
   $effect(() => {
     if (open) untrack(() => void prepare());
+    else untrack(letGo);
   });
+
+  /** lets go of a port kept open while asking */
+  function letGo() {
+    void held?.close().catch(() => undefined);
+    held = null;
+  }
 
   async function prepare() {
     phase = "loading";
     error = "";
     consent = false;
+    board = null;
+    letGo();
     restarted = false;
     canRestart = !fresh && session.connected && !!session.snapshot?.paired;
     straight = session.snapshot?.bootWait === true && !fresh ? false : true;
@@ -77,7 +91,7 @@
   }
 
   // connecting needs a click (the browser asks which port)
-  async function connectAndFlash() {
+  async function connect() {
     if (!release) return;
     let b: Boot1 | null = null;
     try {
@@ -94,24 +108,49 @@
         if (e instanceof DOMException && e.name === "NotFoundError") return; // nothing picked
         throw e;
       }
+      phase = "checking";
+      await b.start();
+      board = await b.audit();
+      if (fresh || !board?.developerMode) {
+        consent = false;
+        held = b;
+        phase = "confirm";
+        return;
+      }
+    } catch (e) {
+      error = message(e);
+      phase = "error";
+      await b?.close().catch(() => undefined);
+      return;
+    }
+    await install(b);
+  }
+
+  async function installHeld() {
+    const b = held;
+    held = null;
+    if (b) await install(b);
+  }
+
+  async function install(b: Boot1) {
+    if (!release) return;
+    try {
       what = "Downloading";
       pct = 0;
       phase = "flashing";
       const blocks = await downloadFirmware(release, indexUrl, (g, t) => (pct = Math.round((10 * g) / t)));
-      await b.start();
       what = "Installing";
       await b.flash(blocks, (d, t) => (pct = 10 + Math.round((90 * d) / t)));
       phase = "starting";
       await b.bootWait(!straight);
       await b.boot();
-      b = null;
       // Tiffin comes back on USB a few seconds after boot; the session reconnects by itself
       for (let i = 0; i < 30 && !session.connected; i++) await new Promise((r) => setTimeout(r, 1000));
       phase = "done";
     } catch (e) {
       error = message(e);
       phase = "error";
-      await b?.close().catch(() => undefined);
+      await b.close().catch(() => undefined);
     }
   }
 
@@ -131,14 +170,6 @@
   {:else if phase === "intro" && release}
     {#if fresh}
       <p>Tiffin turns your Dabao into a key for logins, files and wallets.</p>
-      <div class="callout warn">
-        <Icon name="alert" />
-        <span>
-          <strong>This can’t be undone.</strong> Developer mode permanently erases the Dabao’s factory secrets, and it will
-          then run any firmware signed with the public developer key. Tiffin is for developers for now.
-        </span>
-      </div>
-      <label class="check"><input type="checkbox" bind:checked={consent} /> I understand. Switch to developer mode.</label>
     {:else}
       <p>
         {#if running && !isNewer(release, running.version)}Reinstall {running.version}.
@@ -181,6 +212,30 @@
       <p class="muted">Close other tabs or programs that may be using it, such as <code>tiffin</code>, then try again.</p>
     {/if}
     <p class="faint small">Chrome said: {error}</p>
+  {:else if phase === "checking"}
+    <div class="center"><span class="spinner"></span><span class="muted">Checking the Dabao…</span></div>
+  {:else if phase === "confirm"}
+    {#if board?.developerMode}
+      <p>This Dabao is in developer mode already.</p>
+    {:else}
+      <div class="callout warn">
+        <Icon name="alert" />
+        <span>
+          <strong>This can’t be undone.</strong> Developer mode permanently erases the Dabao’s factory secrets, and it will
+          then run any firmware signed with the public developer key. Tiffin is for developers for now.
+        </span>
+      </div>
+      <label class="check"><input type="checkbox" bind:checked={consent} /> I understand. Switch to developer mode.</label>
+    {/if}
+    {#if board}
+      <dl class="facts">
+        <dt>Runs now</dt>
+        <dd>
+          {FIRMWARE[board.firmware]}
+          {#if board.version}<InfoTip>Bootloader {board.version}</InfoTip>{/if}
+        </dd>
+      </dl>
+    {/if}
   {:else if phase === "flashing" || phase === "starting"}
     <div class="progress" role="progressbar" aria-valuenow={phase === "starting" ? 100 : pct} aria-valuemin={0} aria-valuemax={100} aria-label="Installing">
       <div style="width:{phase === 'starting' ? 100 : pct}%"></div>
@@ -197,12 +252,15 @@
   {#snippet actions()}
     {#if phase === "intro"}
       <button class="btn" onclick={() => (open = false)}>Cancel</button>
-      <button class="btn primary" onclick={begin} disabled={fresh && !consent}>
+      <button class="btn primary" onclick={begin}>
         {canRestart ? "Restart into the bootloader" : "Next"}
       </button>
     {:else if phase === "connect" || phase === "port"}
       <button class="btn" onclick={() => (open = false)}>Cancel</button>
-      <button class="btn primary" onclick={connectAndFlash}><Icon name="usb" size={16} /> {phase === "port" ? "Try again" : "Connect and install"}</button>
+      <button class="btn primary" onclick={connect}><Icon name="usb" size={16} /> {phase === "port" ? "Try again" : fresh ? "Connect" : "Connect and install"}</button>
+    {:else if phase === "confirm"}
+      <button class="btn" onclick={() => (open = false)}>Cancel</button>
+      <button class="btn primary" onclick={installHeld} disabled={!board?.developerMode && !consent}>Install</button>
     {:else if phase === "done"}
       <button class="btn primary" onclick={finish}>{session.connected ? "Done" : "Connect"}</button>
     {:else if phase === "error"}
@@ -227,6 +285,21 @@
   }
   .check input {
     margin-top: 4px;
+  }
+  .facts {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    margin: 0;
+  }
+  .facts dt {
+    color: var(--ink-3);
+  }
+  .facts dd {
+    margin: 0;
+    display: flex;
+    align-items: center;
+    gap: 6px;
   }
   .builds {
     border: 0;

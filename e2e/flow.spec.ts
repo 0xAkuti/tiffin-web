@@ -276,19 +276,67 @@ test("pair, set up, install, use apps", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Start", exact: true })).toBeVisible();
 });
 
-test("install Tiffin on a Dabao: asks before developer mode", async ({ page }) => {
+/** A Dabao waiting in its bootloader behind a stand-in for Chrome's Web Serial, port already
+ * allowed: it answers `audit` as a factory Dabao or one in developer mode (`dev`). */
+function fakeBootloader(page: Page, dev: boolean) {
+  return page.addInitScript((dev) => {
+    let push: (s: string) => void = () => undefined;
+    const enc = new TextEncoder();
+    const port = {
+      getInfo: () => ({ usbVendorId: 0x1d50, usbProductId: 0x6196 }),
+      open: async () => undefined,
+      close: async () => undefined,
+      readable: new ReadableStream<Uint8Array>({ start: (c) => void (push = (s) => c.enqueue(enc.encode(s))) }),
+      writable: new WritableStream<Uint8Array>({
+        write(chunk) {
+          if (new TextDecoder().decode(chunk) !== "audit\r") return;
+          push(
+            [
+              "Semver is: v0.10.0-61-g5397e1b48",
+              dev ? "Next stage: arb 0|0, key 3/3 (dev ), pq \"No PQ sig\" -> 0" : "Next stage: arb 0|0, key 2/2 (beta), pq \"No PQ sig\" -> 0",
+              ...(dev ? ["== IN DEVELOPER MODE =="] : []),
+              "In-system keys have been generated\n",
+            ].join("\n"),
+          );
+        },
+      }),
+    };
+    const serial = Object.assign(new EventTarget(), { getPorts: async () => [port], requestPort: async () => port });
+    Object.defineProperty(navigator, "serial", { value: serial });
+  }, dev);
+}
+
+test("install Tiffin on a factory Dabao: asks before developer mode", async ({ page }) => {
   test.skip(test.info().project.name !== "desktop");
+  await fakeBootloader(page, false);
   await page.goto("/");
   await page.getByRole("button", { name: "Install Tiffin on a Dabao" }).click();
-  await expect(page.getByText("This can’t be undone.")).toBeVisible();
-  const next = page.getByRole("dialog").getByRole("button", { name: "Next" });
-  await expect(next).toBeDisabled();
-  await page.getByLabel("I understand. Switch to developer mode.").check();
   await expect(page.getByLabel(/Start Tiffin straight away/)).toBeChecked();
-  await shot(page, "13-install-tiffin");
-  await next.click();
+  await page.getByRole("dialog").getByRole("button", { name: "Next" }).click();
   await expect(page.getByText("hold PROG")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Connect and install" })).toBeVisible();
+  await page.getByRole("button", { name: "Connect", exact: true }).click();
+  await expect(page.getByText("This can’t be undone.")).toBeVisible();
+  await expect(page.getByText("Factory firmware")).toBeVisible();
+  const install = page.getByRole("dialog").getByRole("button", { name: "Install" });
+  await expect(install).toBeDisabled();
+  await page.getByLabel("I understand. Switch to developer mode.").check();
+  await expect(install).toBeEnabled();
+  await shot(page, "13-install-tiffin");
+  await page.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
+});
+
+test("install Tiffin on a Dabao in developer mode: no warning", async ({ page }) => {
+  test.skip(test.info().project.name !== "desktop");
+  await fakeBootloader(page, true);
+  await page.goto("/");
+  await page.getByRole("button", { name: "Install Tiffin on a Dabao" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Next" }).click();
+  await page.getByRole("button", { name: "Connect", exact: true }).click();
+  await expect(page.getByText("This Dabao is in developer mode already.")).toBeVisible();
+  await expect(page.getByText("Developer firmware")).toBeVisible();
+  await expect(page.getByText("This can’t be undone.")).toHaveCount(0);
+  await expect(page.getByRole("dialog").getByRole("button", { name: "Install" })).toBeEnabled();
+  await shot(page, "14-install-tiffin-dev");
 });
 
 test("tour", async ({ page }) => {

@@ -2,7 +2,7 @@
 // Installing firmware: the boot1 client against a stand-in for the Dabao's bootloader, and the
 // firmware list (the same checks as the CLI's boot1.py and firmware list).
 import { describe, expect, it } from "vitest";
-import { Boot1, FirmwareError, uf2Blocks, type LineLink } from "../src/lib/tiffin/boot1";
+import { Boot1, FirmwareError, parseAudit, uf2Blocks, type LineLink } from "../src/lib/tiffin/boot1";
 import { latest, isNewer, parseFirmwareIndex } from "../src/lib/tiffin/firmware";
 
 function uf2(blocks = 3, family = 0xa7d76373, addr = 0x6006_0000): Uint8Array {
@@ -25,6 +25,8 @@ class FakeBoot1 implements LineLink {
   written = new Map<number, number>();
   wait = true;
   booted = false;
+  /** what `audit` prints */
+  auditText = "";
   constructor(
     private drop = new Set<number>(),
     /** blocks it never answers */
@@ -46,6 +48,7 @@ class FakeBoot1 implements LineLink {
       } else if (line === "bootwait enable" || line === "bootwait disable") this.wait = line.endsWith("enable");
       else if (line === "bootwait check") this.out += `bootwait is ${this.wait ? "Enable" : "Disable"}\n`;
       else if (line === "boot") this.booted = true;
+      else if (line === "audit") this.out += this.auditText;
     }
   }
   async read() {
@@ -55,6 +58,41 @@ class FakeBoot1 implements LineLink {
   }
   async close() {}
 }
+
+/** boot1's audit, trimmed to the lines around the ones read (a factory Dabao, then after Tiffin) */
+const audit = (dev: boolean, next = dev ? "Next stage: arb 0|0, key 3/3 (dev ), pq \"No PQ sig\" -> 0" : "Next stage: arb 0|0, key 2/2 (beta), pq \"No PQ sig\" -> 0") =>
+  [
+    "Board type reads as: Dabao",
+    "Semver is: v0.10.0-61-g5397e1b48",
+    "Boot1: arb 0, key 2/2 (beta), pq \"No PQ sig\" -> 0",
+    next,
+    `Erase proof: ${dev ? "erased" : "not erased"}`,
+    ...(dev ? ["== IN DEVELOPER MODE =="] : []),
+    "In-system keys have been generated",
+    "CM7 & debug confirmed fused off",
+    "",
+  ].join("\n");
+
+describe("boot1's audit", () => {
+  it("tells a factory Dabao from one in developer mode, and what it runs", () => {
+    expect(parseAudit(audit(false))).toEqual({ developerMode: false, firmware: "factory", version: "v0.10.0-61-g5397e1b48" });
+    expect(parseAudit(audit(true))).toEqual({ developerMode: true, firmware: "developer", version: "v0.10.0-61-g5397e1b48" });
+    expect(parseAudit(audit(true, "Next stage did not validate: InvalidSignature"))?.firmware).toBe("none");
+  });
+
+  it("says nothing when the answer is cut short", () => {
+    expect(parseAudit(audit(true).split("== IN")[0])).toBeNull();
+    expect(parseAudit("")).toBeNull();
+  });
+
+  it("asks the bootloader", async () => {
+    const fake = new FakeBoot1();
+    fake.auditText = audit(true);
+    const b = new Boot1(fake);
+    await b.start();
+    expect((await b.audit())?.developerMode).toBe(true);
+  });
+});
 
 describe("boot1", () => {
   it("installs every block (again when an answer is lost), chooses how it starts, boots", async () => {
