@@ -77,6 +77,12 @@ const WHY_TEXT: Record<string, string> = {
   "out-of-ram": "Out of memory",
   ended: "Stopped",
 };
+/** Why a kept app didn't start at boot (firmware 2026.12.03.3 on): the manager's status. */
+const NOT_STARTED_TEXT: Record<number, string> = {
+  3: "Damaged, didn’t start",
+  4: "Refused at start",
+  5: "Not enough memory to start",
+};
 
 export const keysText = (origin: number): string => (origin === 0 ? "Not set up" : "Recovery phrase");
 
@@ -201,7 +207,7 @@ export class Tiffin {
       const rec = inst[s.appId];
       const host = hostFor(rec, s.identity, s.version);
       const isKept = kept.has(s.identity);
-      const why = WHY_TEXT[s.why] ?? "Stopped";
+      const why = s.why === "not-started" ? (NOT_STARTED_TEXT[s.code] ?? "Didn’t start") : (WHY_TEXT[s.why] ?? "Stopped");
       apps.push({
         key: s.identity,
         appId: s.appId,
