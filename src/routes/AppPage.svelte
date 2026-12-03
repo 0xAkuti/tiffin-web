@@ -154,7 +154,7 @@
   {:else if kind === "fido"}
     <SecurityKeyPanel app={a} />
   {:else if kind === "eth"}
-    <EthPanel />
+    <EthPanel app={a} />
   {:else if kind === "screen" && a.host}
     <AppScreen app={a} host={a.host} />
   {:else if kind === "commands" && a.host}
