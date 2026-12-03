@@ -7,12 +7,14 @@
   import { size } from "../format";
   import { openBoot1, type Boot1 } from "../tiffin/boot1";
   import { downloadFirmware, isNewer, latest, loadFirmware, type Build, type FirmwareRelease } from "../tiffin/firmware";
+  import { isLinux, UDEV_COMMAND } from "../platform";
+  import CopyField from "./CopyField.svelte";
   import Dialog from "./Dialog.svelte";
   import Icon from "./Icon.svelte";
 
   let { open = $bindable(false), fresh = false }: { open?: boolean; fresh?: boolean } = $props();
 
-  type Phase = "loading" | "intro" | "restarting" | "connect" | "flashing" | "starting" | "done" | "error";
+  type Phase = "loading" | "intro" | "restarting" | "connect" | "port" | "flashing" | "starting" | "done" | "error";
   let phase = $state<Phase>("loading");
   let error = $state("");
   let releases = $state<FirmwareRelease[]>([]);
@@ -79,7 +81,18 @@
     let b: Boot1 | null = null;
     try {
       // the port first: the browser asks which one only straight after a click
-      b = await openBoot1();
+      try {
+        b = await openBoot1();
+      } catch (e) {
+        // picked, but the system wouldn't let Chrome open it: permissions, or another program has it
+        if (e instanceof DOMException && (e.name === "NetworkError" || e.name === "InvalidStateError")) {
+          error = e.message;
+          phase = "port";
+          return;
+        }
+        if (e instanceof DOMException && e.name === "NotFoundError") return; // nothing picked
+        throw e;
+      }
       what = "Downloading";
       pct = 0;
       phase = "flashing";
@@ -158,6 +171,16 @@
       {/if}
       <li>Choose <strong>Dabao bootloader</strong> in the list the browser shows.</li>
     </ol>
+  {:else if phase === "port"}
+    <div class="callout warn" role="alert"><Icon name="alert" /><span>Chrome found the bootloader but couldn’t open its port.</span></div>
+    {#if isLinux()}
+      <p>Linux lets only some users open serial ports. Run this once, then unplug the Dabao and plug it in again (it stays in its bootloader):</p>
+      <CopyField value={UDEV_COMMAND} label="Command" wrap />
+      <p class="muted small">Also close anything else that may have the port open: another tab with this site, a terminal, <code>tiffin</code>.</p>
+    {:else}
+      <p class="muted">Close anything else that may have the port open (another tab with this site, a terminal, <code>tiffin</code>), then try again.</p>
+    {/if}
+    <p class="faint small">Chrome said: {error}</p>
   {:else if phase === "flashing" || phase === "starting"}
     <div class="progress" role="progressbar" aria-valuenow={phase === "starting" ? 100 : pct} aria-valuemin={0} aria-valuemax={100} aria-label="Installing">
       <div style="width:{phase === 'starting' ? 100 : pct}%"></div>
@@ -177,9 +200,9 @@
       <button class="btn primary" onclick={begin} disabled={fresh && !consent}>
         {canRestart ? "Restart into the bootloader" : "Next"}
       </button>
-    {:else if phase === "connect"}
+    {:else if phase === "connect" || phase === "port"}
       <button class="btn" onclick={() => (open = false)}>Cancel</button>
-      <button class="btn primary" onclick={connectAndFlash}><Icon name="usb" size={16} /> Connect and install</button>
+      <button class="btn primary" onclick={connectAndFlash}><Icon name="usb" size={16} /> {phase === "port" ? "Try again" : "Connect and install"}</button>
     {:else if phase === "done"}
       <button class="btn primary" onclick={finish}>{session.connected ? "Done" : "Connect"}</button>
     {:else if phase === "error"}
