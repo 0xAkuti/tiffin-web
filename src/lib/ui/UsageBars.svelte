@@ -53,7 +53,7 @@
           title: r.title,
           bytes: r.stored + r.data,
           tone: tone(r.key),
-          lines: [`App ${size(r.stored)}`, ...(r.data ? [`Its data ${size(r.data)}`] : []), place(r)],
+          lines: [`App ${size(r.stored)}`, ...(r.data ? [`Data ${size(r.data)}`] : []), place(r)],
         })),
     ];
     const left = usage.orphans.reduce((n, o) => n + o.data, 0);
@@ -64,13 +64,21 @@
   });
 
   // the part whose details show: by bar and key
-  let shown = $state<{ bar: string; key: string; x: number } | null>(null);
+  // placed by the window (position: fixed), so the card around the bars can't clip it
+  let shown = $state<{ bar: string; key: string; x: number; y: number } | null>(null);
+
+  // it would stay put while the page scrolls under it
+  $effect(() => {
+    const hide = () => (shown = null);
+    document.addEventListener("scroll", hide, { capture: true, passive: true });
+    return () => document.removeEventListener("scroll", hide, { capture: true });
+  });
 
   function show(bar: string, p: Part, e: Event) {
     const el = e.currentTarget as HTMLElement;
-    const box = el.parentElement!.getBoundingClientRect();
     const r = el.getBoundingClientRect();
-    shown = { bar, key: p.key, x: Math.min(Math.max(r.left + r.width / 2 - box.left, 90), box.width - 90) };
+    const x = Math.min(Math.max(r.left + r.width / 2, 130), window.innerWidth - 130);
+    shown = { bar, key: p.key, x, y: r.top };
   }
 
   const pct = (n: number, total: number) => (100 * n) / Math.max(total, 1);
@@ -103,7 +111,7 @@
       {#if shown?.bar === name}
         {@const p = b.parts.find((x) => x.key === shown?.key)}
         {#if p}
-          <div class="tip" style="left:{shown.x}px" role="tooltip">
+          <div class="tip" style="left:{shown.x}px; top:{shown.y}px" role="tooltip">
             <span class="tip-title"><i class={p.tone}></i>{p.title}<span class="tip-size">{size(p.bytes)}</span></span>
             {#each p.lines as l (l)}<span>{l}</span>{/each}
           </div>
@@ -178,9 +186,8 @@
     box-shadow: inset 0 0 0 2px oklch(1 0 0 / 0.55);
   }
   .tip {
-    position: absolute;
-    bottom: calc(100% + 8px);
-    transform: translateX(-50%);
+    position: fixed;
+    transform: translate(-50%, calc(-100% - 8px));
     z-index: 5;
     min-width: 160px;
     max-width: 240px;

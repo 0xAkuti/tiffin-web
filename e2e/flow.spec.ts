@@ -72,6 +72,21 @@ test("pair, set up, install, use apps", async ({ page }) => {
   // a part of a bar says what it is on hover
   await page.getByRole("button", { name: /^Firmware: / }).first().hover();
   await expect(page.getByRole("tooltip")).toContainText("The system and its services");
+  // above the card, not clipped by it: wholly inside the window and in view
+  const tip = (await page.getByRole("tooltip").boundingBox())!;
+  const card = (await page.locator(".group", { has: page.getByRole("button", { name: /^Firmware: / }) }).boundingBox())!;
+  expect(tip.y).toBeLessThan(card.y + 40);
+  expect(tip.y).toBeGreaterThanOrEqual(0);
+  // nothing clips or covers its top edge (it lets the pointer through, so switch that off to look)
+  expect(
+    await page.getByRole("tooltip").evaluate((el: HTMLElement) => {
+      el.style.pointerEvents = "auto";
+      const r = el.getBoundingClientRect();
+      const hit = document.elementFromPoint(r.left + r.width / 2, r.top + 3);
+      el.style.pointerEvents = "";
+      return !!hit && el.contains(hit);
+    }),
+  ).toBe(true);
   await shot(page, "04-dabao");
 
   // name this browser
