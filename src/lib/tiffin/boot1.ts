@@ -136,6 +136,15 @@ export class Boot1 {
   }
 }
 
+/** How Tiffin should start after an install when nobody has said (no running Tiffin to ask): a
+ * Dabao still in production mode gets a first install and the recommended start; one in
+ * developer mode keeps boot1's setting. `true`: straight away; null: boot1 didn't say, leave it. */
+export async function defaultStart(b: Boot1, audit: Boot1Audit | null): Promise<boolean | null> {
+  if (!audit?.developerMode) return true;
+  const wait = await b.bootWait().catch(() => null);
+  return wait === null ? null : !wait;
+}
+
 /** boot1's serial port in this browser (Chrome's Web Serial); asks the person to pick it. */
 export async function openBoot1(): Promise<Boot1> {
   if (!("serial" in navigator)) throw new FirmwareError("This browser can't reach the Dabao's bootloader: use Chrome or Edge on a computer");

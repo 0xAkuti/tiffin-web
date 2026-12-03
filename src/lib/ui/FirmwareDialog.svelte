@@ -3,10 +3,12 @@
   // that doesn't run Tiffin yet (`fresh`), or as an update. Apps, their data, keys and paired
   // computers stay: they live outside the firmware. Once connected, boot1's audit says whether
   // the chip is in developer mode yet: if not, installing asks first, however the dialog opened.
+  // Whether it waits in boot1 at every start comes from the running Tiffin; when the dialog opens
+  // without one (the Dabao in its bootloader already), boot1's own setting is kept.
   import { untrack } from "svelte";
   import { session, message } from "../session.svelte";
   import { size } from "../format";
-  import { openBoot1, type Boot1, type Boot1Audit } from "../tiffin/boot1";
+  import { defaultStart, openBoot1, type Boot1, type Boot1Audit } from "../tiffin/boot1";
   import { downloadFirmware, isNewer, latest, loadFirmware, type Build, type FirmwareRelease } from "../tiffin/firmware";
   import { isLinux, UDEV_COMMAND } from "../platform";
   import CopyField from "./CopyField.svelte";
@@ -24,6 +26,10 @@
   let build = $state<Build>("default");
   let consent = $state(false);
   let straight = $state(true);
+  /** the wait setting is known before connecting (shown on the intro), else asked of boot1 */
+  let straightKnown = $state(true);
+  /** boot1 didn't say how it starts: leave it as it is */
+  let keepWait = false;
   let pct = $state(0);
   let what = $state("");
   /** the connected Dabao, per boot1's audit (null: it didn't say), and its port while asking */
@@ -59,7 +65,10 @@
     letGo();
     restarted = false;
     canRestart = !fresh && session.connected && !!session.snapshot?.paired;
-    straight = session.snapshot?.bootWait === true && !fresh ? false : true;
+    const wait = session.connected ? session.snapshot?.bootWait : null;
+    straightKnown = fresh || typeof wait === "boolean";
+    straight = fresh || wait !== true;
+    keepWait = false;
     try {
       const l = await loadFirmware();
       releases = l.releases;
@@ -111,6 +120,11 @@
       phase = "checking";
       await b.start();
       board = await b.audit();
+      if (!straightKnown) {
+        const start = await defaultStart(b, board);
+        keepWait = start === null;
+        straight = start ?? true;
+      }
       if (fresh || !board?.developerMode) {
         consent = false;
         held = b;
@@ -142,7 +156,7 @@
       what = "Installing";
       await b.flash(blocks, (d, t) => (pct = 10 + Math.round((90 * d) / t)));
       phase = "starting";
-      await b.bootWait(!straight);
+      if (!keepWait) await b.bootWait(!straight);
       await b.boot();
       // Tiffin comes back on USB a few seconds after boot; the session reconnects by itself
       for (let i = 0; i < 30 && !session.connected; i++) await new Promise((r) => setTimeout(r, 1000));
@@ -160,6 +174,13 @@
     if (fresh && session.connected) location.hash = "#/dabao?setup";
   }
 </script>
+
+{#snippet straightAway()}
+  <label class="check">
+    <input type="checkbox" bind:checked={straight} />
+    <span>Start Tiffin straight away <InfoTip>Recommended. Firmware updates then need a 2-second hold of PB1. When off, the Dabao waits in its bootloader at every start.</InfoTip></span>
+  </label>
+{/snippet}
 
 <Dialog bind:open title={fresh ? "Install Tiffin" : "Update the firmware"} subtitle={release ? `Tiffin ${release.version}${builds.length > 1 || build !== "default" ? ` (${build === "ledger" ? "wallet" : "standard"} build)` : ""}` : ""}>
   {#if phase === "loading"}
@@ -184,10 +205,7 @@
         <label><input type="radio" bind:group={build} value="ledger" /> Wallet <InfoTip>Adds Ledger support, so wallet apps and websites can use the Dabao.</InfoTip></label>
       </fieldset>
     {/if}
-    <label class="check">
-      <input type="checkbox" bind:checked={straight} />
-      <span>Start Tiffin straight away <InfoTip>Recommended. Firmware updates then need a 2-second hold of PB1. When off, the Dabao waits in its bootloader at every start.</InfoTip></span>
-    </label>
+    {#if straightKnown}{@render straightAway()}{/if}
     <p class="faint small">{size(release.size)}</p>
   {:else if phase === "restarting"}
     <div class="center"><span class="spinner"></span><span class="muted">Restarting into the bootloader…</span></div>
@@ -227,6 +245,7 @@
       </div>
       <label class="check"><input type="checkbox" bind:checked={consent} /> I understand. Switch to developer mode.</label>
     {/if}
+    {#if !straightKnown}{@render straightAway()}{/if}
     {#if board}
       <dl class="facts">
         <dt>Runs now</dt>

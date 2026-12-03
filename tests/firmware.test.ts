@@ -2,7 +2,7 @@
 // Installing firmware: the boot1 client against a stand-in for the Dabao's bootloader, and the
 // firmware list (the same checks as the CLI's boot1.py and firmware list).
 import { describe, expect, it } from "vitest";
-import { Boot1, FirmwareError, parseAudit, uf2Blocks, type LineLink } from "../src/lib/tiffin/boot1";
+import { Boot1, defaultStart, FirmwareError, parseAudit, uf2Blocks, type LineLink } from "../src/lib/tiffin/boot1";
 import { latest, isNewer, parseFirmwareIndex } from "../src/lib/tiffin/firmware";
 
 function uf2(blocks = 3, family = 0xa7d76373, addr = 0x6006_0000): Uint8Array {
@@ -27,6 +27,8 @@ class FakeBoot1 implements LineLink {
   booted = false;
   /** what `audit` prints */
   auditText = "";
+  /** every command line it got */
+  lines: string[] = [];
   constructor(
     private drop = new Set<number>(),
     /** blocks it never answers */
@@ -38,6 +40,7 @@ class FakeBoot1 implements LineLink {
     while ((i = this.inbox.indexOf("\r")) >= 0) {
       const line = this.inbox.slice(0, i);
       this.inbox = this.inbox.slice(i + 1);
+      this.lines.push(line);
       if (line.startsWith("uf2 ")) {
         const b = Uint8Array.from(atob(line.slice(4)), (c) => c.charCodeAt(0));
         const v = new DataView(b.buffer);
@@ -83,6 +86,23 @@ describe("boot1's audit", () => {
   it("says nothing when the answer is cut short", () => {
     expect(parseAudit(audit(true).split("== IN")[0])).toBeNull();
     expect(parseAudit("")).toBeNull();
+  });
+
+  it("keeps how a Dabao in developer mode starts; a factory one starts straight away", async () => {
+    const fake = new FakeBoot1();
+    const b = new Boot1(fake);
+    fake.wait = true;
+    expect(await defaultStart(b, parseAudit(audit(true)))).toBe(false);
+    fake.wait = false;
+    expect(await defaultStart(b, parseAudit(audit(true)))).toBe(true);
+    expect(await defaultStart(b, parseAudit(audit(false)))).toBe(true);
+    expect(await defaultStart(b, null)).toBe(true);
+    expect(fake.lines.some((l) => /bootwait (enable|disable)/.test(l))).toBe(false);
+  });
+
+  it("leaves the setting alone when the bootloader doesn't say", async () => {
+    const silent: LineLink = { write: async () => undefined, read: async () => "", close: async () => undefined };
+    expect(await defaultStart(new Boot1(silent), parseAudit(audit(true)))).toBeNull();
   });
 
   it("asks the bootloader", async () => {
