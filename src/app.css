@@ -322,7 +322,7 @@ code,
   font-size: 0.92rem;
 }
 
-.callout :global(svg),
+/* (plain CSS: one invalid selector, such as Svelte's :global(), would drop the whole rule) */
 .callout > svg {
   flex: none;
   margin-top: 2px;
