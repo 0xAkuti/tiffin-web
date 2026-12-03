@@ -33,7 +33,7 @@
 </span>
 
 <style>
-  /* a tin: a squircle in the app's hue, lit from above, with a faint lid line */
+  /* a tin: a squircle in the app's hue, lit from above */
   .tin {
     position: relative;
     flex: none;
@@ -48,15 +48,6 @@
       inset 0 1px 0 oklch(1 0 0 / 0.3),
       inset 0 -1px 0 oklch(0 0 0 / 0.15),
       0 1px 2px oklch(0.2 0.05 var(--h) / 0.25);
-  }
-  .tin::after {
-    content: "";
-    position: absolute;
-    left: 18%;
-    right: 18%;
-    top: 24%;
-    height: 1px;
-    background: oklch(1 0 0 / 0.22);
   }
   .ch {
     font-weight: 650;
