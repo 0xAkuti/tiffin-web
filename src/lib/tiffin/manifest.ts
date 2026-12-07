@@ -21,6 +21,7 @@ export const PERMS: [string, number][] = [
   ["host-console", 1 << 8],
   ["reset", 1 << 9],
   ["keystore-admin", 1 << 10],
+  ["io", 1 << 11],
 ];
 
 /** What each permission lets an app do, for people deciding whether to install it (the CLI's
@@ -50,6 +51,7 @@ export const PERM_INFO: Record<string, PermInfo> = {
   "host-console": { title: "Console", line: "Uses the Dabao's console (built-in apps only)", icon: "terminal" },
   reset: { title: "Restart", line: "Can restart the Dabao (built-in apps only)", icon: "power" },
   "keystore-admin": { title: "All keys", line: "Raw access to the Dabao's keys (built-in apps only)", icon: "key", sensitive: true },
+  io: { title: "Pins", line: "Uses the Dabao's pins and BIO cores (built-in apps only)", icon: "board" },
 };
 
 export const permInfo = (name: string): PermInfo =>
