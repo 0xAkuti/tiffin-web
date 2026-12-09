@@ -18,6 +18,8 @@
   import SshPanel from "../lib/ui/SshPanel.svelte";
   import SecurityKeyPanel from "../lib/ui/SecurityKeyPanel.svelte";
   import EthPanel from "../lib/ui/EthPanel.svelte";
+  import EthPqPanel from "../lib/ui/EthPqPanel.svelte";
+  import { ETHPQ_APP_ID } from "../lib/tiffin/ethpq";
   import NostrPanel from "../lib/ui/NostrPanel.svelte";
   import { NOSTR_APP_ID } from "../lib/tiffin/nostr";
   import PasswordsPanel from "../lib/ui/PasswordsPanel.svelte";
@@ -125,6 +127,8 @@
             ? "dice"
           : a.appId === BLACKJACK_APP_ID
             ? "blackjack"
+          : a.appId === ETHPQ_APP_ID
+            ? "ethpq"
           : a.host?.adapter === "browser"
             ? "fido"
             : a.appId === "io.github.0xakuti.tiffin.eth"
@@ -202,6 +206,8 @@
     <DicePanel app={a} />
   {:else if kind === "blackjack"}
     <BlackjackPanel app={a} />
+  {:else if kind === "ethpq"}
+    <EthPqPanel app={a} />
   {:else if kind === "screen" && a.host}
     <AppScreen app={a} host={a.host} />
   {:else if kind === "commands" && a.host}
