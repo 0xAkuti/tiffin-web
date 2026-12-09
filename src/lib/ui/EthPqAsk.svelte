@@ -1,23 +1,27 @@
 <script lang="ts">
   // What apps ask of the post-quantum account, one at a time in a sheet over any page: to connect, to
   // sign, to send. Sends from one app on one chain wait together and go as one operation (one touch).
-  // Closed, it waits until something new comes; the Ethereum PQ page can open it again.
+  // Closed, it waits until something new comes; the Ethereum PQ page can open it again. Once approved, it
+  // stays open with how it goes, step by step.
   import { asks, callsOf, ethpq as pq, typedOf } from "../ethpq.svelte";
   import { chainName, formatEth, toHex, type Call } from "../tiffin/ethpq";
   import { message } from "../session.svelte";
   import Addr from "./Addr.svelte";
   import Dialog from "./Dialog.svelte";
   import PeerIcon from "./PeerIcon.svelte";
+  import PqSteps from "./PqSteps.svelte";
 
   /** one at a time, even where sends could go together */
   let apart = $state(false);
 
-  const proposal = $derived(pq.proposals[0] ?? null);
-  const request = $derived(proposal ? null : (pq.requests[0] ?? null));
-  const group = $derived(request ? (apart ? [request] : pq.together(request)) : []);
+  /** what was approved, while it goes and once it went */
+  const job = $derived(pq.progress?.kind === "app" ? pq.progress : null);
+  const proposal = $derived(job ? null : (pq.proposals[0] ?? null));
+  const request = $derived(job ? job.requests[0] : proposal ? null : (pq.requests[0] ?? null));
+  const group = $derived(job ? job.requests : request ? (apart ? [request] : pq.together(request)) : []);
   const peer = $derived(proposal?.peer ?? request?.peer ?? null);
   const chainId = $derived(request ? request.chainId || pq.chainId : pq.chainId);
-  const open = $derived(!!peer && !pq.later);
+  const open = $derived(job ? !job.hidden : !!peer && !pq.later);
   /** what waits, counting sends that go together as one */
   const count = $derived(pq.pending - Math.max(group.length - 1, 0));
 
@@ -31,6 +35,15 @@
     }
   });
   const signs = $derived(request && !sends ? asks(request, pq.address) : null);
+  /** the calls in words, with what tokens they move, once known */
+  let words = $state<string[]>([]);
+  $effect(() => {
+    const list = sends?.calls ?? [];
+    words = [];
+    void Promise.all(list.map((c) => pq.describe(c))).then((w) => {
+      if (sends?.calls === list) words = w;
+    });
+  });
   const typed = $derived.by(() => {
     try {
       return request?.method === "eth_signTypedData_v4" ? typedOf(request) : null;
@@ -52,6 +65,11 @@
   const host = (url: string) => url.replace(/^https?:\/\//, "").replace(/\/.*$/, "");
   const selector = (c: Call) => toHex(c.data.subarray(0, 4));
 
+  function closed() {
+    if (job) pq.dismiss("app");
+    else pq.later = true;
+  }
+
   function reject() {
     if (proposal) pq.rejectApp(proposal);
     else for (const r of group) pq.reject(r);
@@ -62,7 +80,7 @@
   }
 </script>
 
-<Dialog open={open} title={peer?.name ?? ""} subtitle={peer ? host(peer.url) + (count > 1 ? ` · 1 of ${count}` : "") : ""} onclose={() => (pq.later = true)}>
+<Dialog open={open} title={peer?.name ?? ""} subtitle={peer ? host(peer.url) + (!job && count > 1 ? ` · 1 of ${count}` : "") : ""} onclose={closed}>
   {#snippet header()}
     {#if peer}<PeerIcon name={peer.name} url={peer.url} icons={peer.icons} size={40} />{/if}
   {/snippet}
@@ -88,14 +106,15 @@
         {#each sends.calls as c, i (i)}
           <li>
             <span>
-              {#if c.data.length}Call <code>{selector(c)}</code>{#if c.value} with {formatEth(c.value)} ETH{/if}
+              {#if words[i] && !words[i].startsWith("A call")}{words[i].replace(/ to 0x\S+$/, "")}
+              {:else if c.data.length}Call <code>{selector(c)}</code>{#if c.value} with {formatEth(c.value)} ETH{/if}
               {:else}Send {formatEth(c.value)} ETH{/if}
             </span>
             <span class="to"><span class="faint small">to</span> <Addr address={c.to} {chainId} label="call {i + 1}'s address" /></span>
           </li>
         {/each}
       </ol>
-      {#if group.length > 1}
+      {#if group.length > 1 && !job}
         <p class="faint small">
           Sent together: if one fails, none happens.
           <button class="link" onclick={() => (apart = true)}>One at a time</button>
@@ -107,14 +126,20 @@
       <strong>{signs.title}</strong>
       {#if typed?.domain?.chainId}<span class="badge">{chainName(Number(typed.domain.chainId))}</span>{/if}
     </div>
-    {#if signs.detail}<pre class="detail">{signs.detail}</pre>{/if}
+    {#if signs.detail && !job}<pre class="detail">{signs.detail}</pre>{/if}
   {/if}
+  {#if job}<PqSteps p={job} />{/if}
 
   {#snippet actions()}
+    {#if job}
+      {#if job.done || job.error}<button class="btn primary" onclick={() => pq.dismiss("app")}>{job.done ? "Done" : "Close"}</button>
+      {:else}<button class="btn" disabled>{sends ? "Sending…" : "Signing…"}</button>{/if}
+    {:else}
     <button class="btn" onclick={reject} disabled={!proposal && pq.busy === "send"}>Reject</button>
     <button class="btn primary" onclick={approve} disabled={proposal ? !!proposal.unsupported : !!pq.busy || !pq.key || !!sends?.error}>
       {proposal ? "Connect" : sends && sends.calls.length > 1 ? `Approve ${sends.calls.length}` : "Approve"}
     </button>
+    {/if}
   {/snippet}
 </Dialog>
 

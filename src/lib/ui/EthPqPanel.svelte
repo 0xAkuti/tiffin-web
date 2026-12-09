@@ -11,12 +11,14 @@
   import { SEPOLIA, chainName, explorer, formatEth, isAddress, parseEth, toHex, type Call } from "../tiffin/ethpq";
   import { calldata, canonical, lookUp, parseType, parseValue, signature, type AbiFunction } from "../tiffin/abi";
   import { fromHex } from "../tiffin/bytes";
+  import { formatUnits, parseUnits, plainUnits, transfer, type Token } from "../tiffin/erc20";
   import { toasts } from "./toast.svelte";
   import Addr from "./Addr.svelte";
   import Dialog from "./Dialog.svelte";
   import Icon from "./Icon.svelte";
   import InfoTip from "./InfoTip.svelte";
   import PeerIcon from "./PeerIcon.svelte";
+  import PqSteps from "./PqSteps.svelte";
   import QrScan from "./QrScan.svelte";
 
   let { app }: { app: AppView } = $props();
@@ -29,22 +31,48 @@
   let scanning = $state(false);
   let connecting = $state(false);
   let copied = $state("");
+  let importing = $state(false);
+  let tokenText = $state("");
+  let tokenSeen = $state<Token | null | "looking" | "none">(null);
+  /** what is being sent, in words, while it goes */
+  let sendingWhat = $state<string[]>([]);
 
   /** One call of what is sent, as typed in. */
   interface CallForm {
+    /** ETH, a token (`token`), or a call to a contract */
+    kind: "eth" | "token" | "call";
+    token: string;
     to: string;
     eth: string;
+    /** the token amount, in its units */
+    amount: string;
     /** what is at `to`, once looked at */
     what: "" | "looking" | "account" | "verified" | "unverified" | "error";
     name: string;
+    /** the ERC-20 token at `to`, if it is one */
+    erc20: Token | null;
     functions: AbiFunction[];
     /** the chosen function's signature, or "" for call data typed in */
     fn: string;
     args: string[];
     data: string;
   }
-  const newCall = (to = ""): CallForm => ({ to, eth: "", what: "", name: "", functions: [], fn: "", args: [], data: "" });
+  const newCall = (to = "", token = ""): CallForm => ({ kind: token ? "token" : "eth", token, to, eth: "", amount: "", what: "", name: "", erc20: null, functions: [], fn: "", args: [], data: "" });
   let calls = $state<CallForm[]>([newCall()]);
+
+  /** ERC-20's own functions, for a token not verified on Sourcify */
+  const ERC20_FUNCTIONS: AbiFunction[] = [
+    { type: "function", name: "transfer", stateMutability: "nonpayable", inputs: [{ name: "to", type: "address" }, { name: "amount", type: "uint256" }] },
+    { type: "function", name: "approve", stateMutability: "nonpayable", inputs: [{ name: "spender", type: "address" }, { name: "amount", type: "uint256" }] },
+    { type: "function", name: "transferFrom", stateMutability: "nonpayable", inputs: [{ name: "from", type: "address" }, { name: "to", type: "address" }, { name: "amount", type: "uint256" }] },
+  ];
+  /** a token function's argument that is an amount of the token */
+  const AMOUNT_ARG: Record<string, number> = { "transfer(address,uint256)": 1, "approve(address,uint256)": 1, "transferFrom(address,address,uint256)": 2 };
+  const isAmount = (x: CallForm, j: number) => !!x.erc20 && AMOUNT_ARG[x.fn] === j;
+
+  const holding = (address: string) => pq.tokens.find((h) => h.token.address.toLowerCase() === address.toLowerCase()) ?? null;
+  const job = $derived(pq.progress?.kind === "page" ? pq.progress : null);
+  const fundJob = $derived(pq.progress?.kind === "fund" ? pq.progress : null);
 
   $effect(() => {
     void app.key;
@@ -60,33 +88,48 @@
     untrack(() => calls.forEach((_, i) => void inspect(i)));
   });
   $effect(() => {
-    if (pq.from && !calls[0].to) calls[0].to = pq.from;
+    if (pq.from && !calls[0].to && calls[0].kind === "eth") calls[0].to = pq.from;
   });
 
   const balance = $derived(pq.funds ? pq.funds.balance + pq.funds.deposit : null);
 
-  /** Looks at what is at a call's address: an account, or a contract, verified on Sourcify or not. */
+  /** Looks at what is at a call's address: an account, or a contract, verified on Sourcify or not, and
+   * whether it is a token. */
   async function inspect(i: number) {
     const x = calls[i];
+    if (!x) return;
     const to = x.to.trim();
     const chain = pq.chain;
     if (!chain || !isAddress(to)) {
       x.what = "";
+      x.erc20 = null;
       return;
     }
     x.what = "looking";
     try {
       if (!(await chain.code(to))) {
-        Object.assign(x, { what: "account", functions: [], fn: "", name: "" });
+        Object.assign(x, { what: "account", functions: [], fn: "", name: "", erc20: null });
         return;
       }
-      const v = await lookUp(pq.chainId, to).catch(() => null);
+      const [v, erc20] = await Promise.all([x.kind === "call" ? lookUp(pq.chainId, to).catch(() => null) : null, pq.tokenAt(to)]);
       if (x.to.trim() !== to) return;
-      if (v && v.functions.length) Object.assign(x, { what: "verified", name: v.name, functions: v.functions, fn: x.fn && v.functions.some((f) => signature(f) === x.fn) ? x.fn : "" });
-      else Object.assign(x, { what: "unverified", name: v?.name ?? "", functions: [], fn: "" });
+      const keep = (fs: AbiFunction[]) => (x.fn && fs.some((f) => signature(f) === x.fn) ? x.fn : "");
+      if (v && v.functions.length) Object.assign(x, { what: "verified", name: v.name, functions: v.functions, fn: keep(v.functions), erc20 });
+      else if (erc20) Object.assign(x, { what: "unverified", name: v?.name ?? "", functions: ERC20_FUNCTIONS, fn: keep(ERC20_FUNCTIONS) || "transfer(address,uint256)", erc20 });
+      else Object.assign(x, { what: "unverified", name: v?.name ?? "", functions: [], fn: "", erc20 });
     } catch {
       x.what = "error";
     }
+  }
+
+  /** The asset picked for a call: "eth", "call", or a token's address. */
+  const assetOf = (x: CallForm) => (x.kind === "token" ? x.token : x.kind);
+  function pickAsset(i: number, v: string) {
+    const x = calls[i];
+    if (v === "eth" || v === "call") Object.assign(x, { kind: v, token: "" });
+    else Object.assign(x, { kind: "token", token: v });
+    if (x.kind !== "eth" && x.to === pq.from) x.to = "";
+    void inspect(i);
   }
 
   const fnOf = (x: CallForm) => x.functions.find((f) => signature(f) === x.fn);
@@ -96,12 +139,22 @@
     const where = calls.length > 1 ? `Call ${n + 1}: ` : "";
     try {
       if (!isAddress(x.to)) throw new Error("Enter the address, 0x and 40 hex digits");
+      if (x.kind === "token") {
+        const h = holding(x.token);
+        if (!h) throw new Error("Choose a token");
+        const amount = parseUnits(x.amount, h.token.decimals);
+        if (!amount) throw new Error("Enter an amount");
+        if (h.balance !== null && amount > h.balance) throw new Error(`You have ${formatUnits(h.balance, h.token.decimals)} ${h.token.symbol}`);
+        return transfer(h.token.address, x.to.trim(), amount);
+      }
       const value = x.eth.trim() ? parseEth(x.eth) : 0n;
-      const f = fnOf(x);
+      const f = x.kind === "call" ? fnOf(x) : undefined;
+      if (x.kind === "eth" && !value) throw new Error("Enter an amount");
       if (f) {
         if (value && f.stateMutability !== "payable") throw new Error(`${f.name} takes no ETH`);
         const values = (f.inputs ?? []).map((p, i) => {
           try {
+            if (isAmount(x, i)) return parseUnits(x.args[i] ?? "", x.erc20!.decimals);
             return parseValue(parseType(canonical(p)), x.args[i] ?? "");
           } catch (e) {
             throw new Error(`${p.name || `argument ${i + 1}`}: ${message(e)}`);
@@ -109,21 +162,30 @@
         });
         return { to: x.to.trim(), value, data: calldata(signature(f), values) };
       }
-      const d = x.data.trim().replace(/^0x/i, "");
-      if (x.what !== "account" && d === "" && x.what !== "" && !value) throw new Error("Choose a function, or enter call data");
+      const d = x.kind === "call" ? x.data.trim().replace(/^0x/i, "") : "";
+      if (x.kind === "call" && x.what !== "account" && d === "" && x.what !== "" && !value) throw new Error("Choose a function, or enter call data");
       return { to: x.to.trim(), value, data: d ? fromHex(d) : new Uint8Array() };
     } catch (e) {
       throw new Error(where + message(e));
     }
   }
 
-  /** What the touch is for, in a few words. */
-  function describe(list: Call[]): string {
-    if (list.length > 1) return `${list.length} calls`;
-    const [c] = list;
-    const f = fnOf(calls[0]);
-    if (f) return `${f.name} on ${calls[0].name || short(c.to)}`;
-    return c.data.length ? `A call to ${short(c.to)}` : `Send ${formatEth(c.value)} ETH`;
+  /** A call in words: a token's amount and symbol, a function's name. */
+  function wordsOf(x: CallForm, c: Call): string {
+    if (x.kind === "token") {
+      const h = holding(x.token)!;
+      return `Send ${x.amount.trim()} ${h.token.symbol} to ${short(x.to.trim())}`;
+    }
+    if (x.kind === "eth") return `Send ${formatEth(c.value)} ETH to ${short(c.to)}`;
+    const f = fnOf(x);
+    if (f && x.erc20 && AMOUNT_ARG[x.fn] !== undefined) {
+      const amt = `${x.args[AMOUNT_ARG[x.fn]]?.trim()} ${x.erc20.symbol}`;
+      if (f.name === "transfer") return `Send ${amt} to ${short(x.args[0]?.trim() ?? "")}`;
+      if (f.name === "approve") return `Let ${short(x.args[0]?.trim() ?? "")} spend ${amt}`;
+      return `Move ${amt}`;
+    }
+    if (f) return `${f.name} on ${x.erc20?.symbol || x.name || short(c.to)}`;
+    return c.data.length ? `A call to ${short(c.to)}` : `Send ${formatEth(c.value)} ETH to ${short(c.to)}`;
   }
 
   async function send() {
@@ -134,14 +196,56 @@
       toasts.show(message(e), "error");
       return;
     }
-    // the page shows how it goes; the form stays as it was if it fails
-    sending = false;
-    if (await pq.send(list, describe(list))) calls = [newCall()];
+    sendingWhat = list.map((c, i) => wordsOf(calls[i], c));
+    const done = list.length > 1 ? `Sent ${list.length} calls` : `${sendingWhat[0].replace(/^Send /, "Sent ")}`;
+    // the dialog shows how it goes; the form stays as it was if it fails
+    if (await pq.send(list, list.length > 1 ? `${list.length} calls` : sendingWhat[0], done)) calls = [newCall()];
   }
 
+  const closeSend = () => pq.dismiss("page");
+  /** Back to the form after it failed. */
+  const back = () => pq.dismiss("page");
+
   function fund() {
-    adding = false;
     void pq.fund(fundAmount);
+  }
+
+  /** Opens Send with a token chosen. */
+  function sendToken(address: string) {
+    if (job) pq.dismiss("page");
+    calls = [newCall("", address)];
+    sending = true;
+  }
+
+  /** Shows the dialog of what runs with its dialog closed. */
+  function reopen() {
+    const p = pq.progress;
+    if (!p) return;
+    p.hidden = false;
+    if (p.kind === "page") sending = true;
+    else if (p.kind === "fund") adding = true;
+  }
+
+  let lookFor = "";
+  async function lookToken() {
+    const a = tokenText.trim();
+    lookFor = a;
+    if (!isAddress(a)) return void (tokenSeen = null);
+    tokenSeen = "looking";
+    const t = await pq.tokenAt(a);
+    if (lookFor === a) tokenSeen = t ?? "none";
+  }
+
+  async function importToken() {
+    try {
+      const t = await pq.importToken(tokenText);
+      toasts.show(`Added ${t.symbol}`);
+      importing = false;
+      tokenText = "";
+      tokenSeen = null;
+    } catch (e) {
+      toasts.show(message(e), "error");
+    }
   }
 
   async function pair(link = wcLink) {
@@ -258,21 +362,43 @@
 {#if pq.step}
   <div class="callout progress" role="status">
     <span class="spinner"></span>
-    <span>{pq.step}{pq.signed !== null ? ` … ${Math.round(pq.signed * 100)}%` : ""}</span>
+    <span>{pq.step}</span>
+  </div>
+{:else if pq.progress?.hidden}
+  {@const p = pq.progress}
+  <div class="callout progress" role="status">
+    <span class="spinner"></span>
+    <span class="grow">{pq.stepLabel(p.steps[p.at], p)}</span>
+    <button class="btn sm" onclick={reopen}>Show</button>
   </div>
 {/if}
-{#if pq.lastTx}
-  <div class="callout ok" role="status">
-    <Icon name="check-circle" />
-    <span>
-      Sent.
-      {#if explorer(pq.lastTx.chainId, "tx", pq.lastTx.hash)}
-        <a class="link" href={explorer(pq.lastTx.chainId, "tx", pq.lastTx.hash)} target="_blank" rel="noopener">See the transaction</a>
-      {:else}
-        <code class="addr">{pq.lastTx.hash}</code>
-      {/if}
-    </span>
+
+{#if pq.account}
+  <div class="apps-head">
+    <h2 class="group-title">Tokens</h2>
+    <button class="btn sm quiet" onclick={() => (importing = true)}><Icon name="plus" size={14} /> Import</button>
   </div>
+  {#if pq.tokens.length}
+    <div class="group">
+      {#each pq.tokens as h (h.token.address)}
+        <div class="row token">
+          <button class="row-main" onclick={() => sendToken(h.token.address)} aria-label="Send {h.token.symbol}">
+            <span class="row-ico coin" aria-hidden="true">{h.token.symbol.slice(0, 1)}</span>
+            <span class="row-text"><span>{h.token.symbol}</span>{#if h.token.name !== h.token.symbol}<span class="sub">{h.token.name}</span>{/if}</span>
+            <span class="amount">{h.balance === null ? "…" : formatUnits(h.balance, h.token.decimals)}</span>
+          </button>
+          <span class="row-end">
+            {#if explorer(pq.chainId, "address", h.token.address)}
+              <a class="btn sm quiet" href={explorer(pq.chainId, "address", h.token.address)} target="_blank" rel="noopener" aria-label="Open {h.token.symbol} in the explorer"><Icon name="external" size={14} /></a>
+            {/if}
+            <button class="btn sm quiet" onclick={() => pq.removeToken(h.token.address)} aria-label="Remove {h.token.symbol}"><Icon name="x" size={14} /></button>
+          </span>
+        </div>
+      {/each}
+    </div>
+  {:else}
+    <p class="faint small empty">No tokens yet</p>
+  {/if}
 {/if}
 
 {#if pq.sessions.length}
@@ -293,8 +419,15 @@
   </div>
 {/if}
 
-<Dialog bind:open={sending} title="Send" subtitle={pq.chainId ? `From the account on ${chainName(pq.chainId)}` : ""} wide>
+<Dialog bind:open={sending} title="Send" subtitle={pq.chainId ? `From the account on ${chainName(pq.chainId)}` : ""} wide onclose={closeSend}>
+  {#if job}
+    <ul class="summary">
+      {#each sendingWhat as w, i (i)}<li>{w}</li>{/each}
+    </ul>
+    <PqSteps p={job} />
+  {:else}
     {#each calls as x, i (i)}
+      {@const h = x.kind === "token" ? holding(x.token) : null}
       <div class="call" class:many={calls.length > 1}>
         {#if calls.length > 1}
           <div class="call-head">
@@ -302,42 +435,72 @@
             <button class="btn sm quiet" onclick={() => calls.splice(i, 1)} aria-label="Remove call {i + 1}"><Icon name="x" size={14} /></button>
           </div>
         {/if}
+        <label class="field" for="pq-asset-{i}">
+          Asset
+          <select id="pq-asset-{i}" value={assetOf(x)} onchange={(e) => pickAsset(i, e.currentTarget.value)}>
+            <option value="eth">ETH</option>
+            {#each pq.tokens as t (t.token.address)}<option value={t.token.address}>{t.token.symbol}</option>{/each}
+            <option value="call">Contract call</option>
+          </select>
+        </label>
         <label class="field" for="pq-to-{i}">
-          To
+          {x.kind === "call" ? "Contract" : "To"}
           <input id="pq-to-{i}" type="text" autocomplete="off" spellcheck="false" class="mono" bind:value={x.to} placeholder="0x…" oninput={() => void inspect(i)} />
           <span class="hint">
             {#if x.what === "looking"}Looking it up…
             {:else if x.what === "account"}An account
-            {:else if x.what === "verified"}{x.name}, verified on Sourcify
+            {:else if x.kind !== "call" && (x.what === "verified" || x.what === "unverified")}A contract
+            {:else if x.what === "verified"}{x.erc20 ? `${x.erc20.symbol} token` : x.name}, verified on Sourcify
+            {:else if x.what === "unverified" && x.erc20}{x.erc20.symbol} token
             {:else if x.what === "unverified"}A contract{x.name ? ` (${x.name})` : ""} not verified on Sourcify: enter call data
             {:else if x.what === "error"}Couldn’t look it up{/if}
           </span>
         </label>
-        {#if x.what === "verified"}
-          <label class="field" for="pq-fn-{i}">
-            Function
-            <select id="pq-fn-{i}" bind:value={x.fn} onchange={() => (x.args = [])}>
-              <option value="">Call data, typed in</option>
-              {#each x.functions as f (signature(f))}<option value={signature(f)}>{signature(f)}</option>{/each}
-            </select>
-          </label>
-        {/if}
-        {#if fnOf(x)}
-          {#each fnOf(x)?.inputs ?? [] as p, j (j)}
-            <label class="field" for="pq-arg-{i}-{j}">
-              <span>{p.name || `Argument ${j + 1}`} <span class="faint mono small">{canonical(p)}</span></span>
-              <input id="pq-arg-{i}-{j}" type="text" autocomplete="off" spellcheck="false" class:mono={canonical(p) !== "string"} bind:value={x.args[j]} placeholder={canonical(p).endsWith("]") || canonical(p).startsWith("(") ? "[…] in JSON" : ""} />
-            </label>
-          {/each}
-        {:else if x.what === "verified" || x.what === "unverified"}
-          <label class="field" for="pq-data-{i}">
-            Call data
-            <textarea id="pq-data-{i}" rows="2" class="mono" spellcheck="false" bind:value={x.data} placeholder="0x…"></textarea>
-          </label>
-        {/if}
-        {#if x.what !== "verified" || !fnOf(x) || fnOf(x)?.stateMutability === "payable"}
-          <label class="field" for="pq-eth-{i}">
+        {#if x.kind === "token" && h}
+          <label class="field" for="pq-amount-{i}">
             Amount
+            <span class="inline">
+              <input id="pq-amount-{i}" type="text" inputmode="decimal" autocomplete="off" bind:value={x.amount} placeholder="0" />
+              <span class="unit">{h.token.symbol}</span>
+              {#if h.balance}<button class="btn sm quiet" type="button" onclick={() => (x.amount = plainUnits(h.balance!, h.token.decimals))}>Max</button>{/if}
+            </span>
+            {#if h.balance !== null}<span class="hint">Balance {formatUnits(h.balance, h.token.decimals)} {h.token.symbol}</span>{/if}
+          </label>
+        {:else if x.kind === "call"}
+          {#if x.functions.length}
+            <label class="field" for="pq-fn-{i}">
+              Function
+              <select id="pq-fn-{i}" bind:value={x.fn} onchange={() => (x.args = [])}>
+                <option value="">Call data, typed in</option>
+                {#each x.functions as f (signature(f))}<option value={signature(f)}>{signature(f)}</option>{/each}
+              </select>
+            </label>
+          {/if}
+          {#if fnOf(x)}
+            {#each fnOf(x)?.inputs ?? [] as p, j (j)}
+              <label class="field" for="pq-arg-{i}-{j}">
+                {#if isAmount(x, j)}
+                  <span>{p.name || "Amount"}</span>
+                  <span class="inline">
+                    <input id="pq-arg-{i}-{j}" type="text" inputmode="decimal" autocomplete="off" bind:value={x.args[j]} placeholder="0" />
+                    <span class="unit">{x.erc20?.symbol}</span>
+                  </span>
+                {:else}
+                  <span>{p.name || `Argument ${j + 1}`} <span class="faint mono small">{canonical(p)}</span></span>
+                  <input id="pq-arg-{i}-{j}" type="text" autocomplete="off" spellcheck="false" class:mono={canonical(p) !== "string"} bind:value={x.args[j]} placeholder={canonical(p).endsWith("]") || canonical(p).startsWith("(") ? "[…] in JSON" : ""} />
+                {/if}
+              </label>
+            {/each}
+          {:else if x.what === "verified" || x.what === "unverified"}
+            <label class="field" for="pq-data-{i}">
+              Call data
+              <textarea id="pq-data-{i}" rows="2" class="mono" spellcheck="false" bind:value={x.data} placeholder="0x…"></textarea>
+            </label>
+          {/if}
+        {/if}
+        {#if x.kind === "eth" || (x.kind === "call" && (!fnOf(x) || fnOf(x)?.stateMutability === "payable"))}
+          <label class="field" for="pq-eth-{i}">
+            {x.kind === "call" ? "ETH with it" : "Amount"}
             <span class="inline">
               <input id="pq-eth-{i}" type="text" inputmode="decimal" autocomplete="off" bind:value={x.eth} placeholder="0" />
               <span class="unit">ETH</span>
@@ -347,30 +510,75 @@
       </div>
     {/each}
     {#if calls.length > 1}<p class="faint small">The calls go together: if one fails, none happens.</p>{/if}
+  {/if}
   {#snippet actions()}
-    <button class="btn quiet" onclick={() => calls.push(newCall())}><Icon name="plus" size={14} /> Add a call</button>
-    <span class="grow"></span>
-    <button class="btn primary" onclick={send} disabled={!!pq.busy || !pq.key}>Send</button>
+    {#if job?.error}
+      <button class="btn" onclick={() => (sending = false)}>Close</button>
+      <button class="btn primary" onclick={back}>Back</button>
+    {:else if job?.done}
+      <button class="btn primary" onclick={() => (sending = false)}>Done</button>
+    {:else if job}
+      <button class="btn" disabled>Sending…</button>
+    {:else}
+      <button class="btn quiet" onclick={() => calls.push(newCall())}><Icon name="plus" size={14} /> Add a call</button>
+      <span class="grow"></span>
+      <button class="btn primary" onclick={send} disabled={!!pq.busy || !pq.key}>Send</button>
+    {/if}
   {/snippet}
 </Dialog>
 
-<Dialog bind:open={adding} title="Add funds" subtitle={pq.wallet ? `From ${pq.wallet.name}` : ""}>
+<Dialog bind:open={adding} title="Add funds" subtitle={pq.wallet ? `From ${pq.wallet.name}` : ""} onclose={() => pq.dismiss("fund")}>
+  {#if fundJob}
+    <PqSteps p={fundJob} />
+  {:else}
+    <form
+      id="pq-fund-form"
+      class="field"
+      onsubmit={(e) => {
+        e.preventDefault();
+        fund();
+      }}
+    >
+      <label for="pq-fund">Amount</label>
+      <span class="inline">
+        <input id="pq-fund" type="text" inputmode="decimal" autocomplete="off" bind:value={fundAmount} />
+        <span class="unit">ETH</span>
+      </span>
+    </form>
+  {/if}
+  {#snippet actions()}
+    {#if fundJob?.error}
+      <button class="btn" onclick={() => (adding = false)}>Close</button>
+      <button class="btn primary" onclick={() => pq.dismiss("fund")}>Back</button>
+    {:else if fundJob?.done}
+      <button class="btn primary" onclick={() => (adding = false)}>Done</button>
+    {:else if fundJob}
+      <button class="btn" disabled>Adding…</button>
+    {:else}
+      <button class="btn primary" type="submit" form="pq-fund-form" disabled={!!pq.busy}>Add</button>
+    {/if}
+  {/snippet}
+</Dialog>
+
+<Dialog bind:open={importing} title="Import token" subtitle={pq.chainId ? chainName(pq.chainId) : ""}>
   <form
-    id="pq-fund-form"
+    id="pq-token-form"
     class="field"
     onsubmit={(e) => {
       e.preventDefault();
-      fund();
+      void importToken();
     }}
   >
-    <label for="pq-fund">Amount</label>
-    <span class="inline">
-      <input id="pq-fund" type="text" inputmode="decimal" autocomplete="off" bind:value={fundAmount} />
-      <span class="unit">ETH</span>
+    <label for="pq-token">Token address</label>
+    <input id="pq-token" type="text" autocomplete="off" spellcheck="false" class="mono" bind:value={tokenText} placeholder="0x…" oninput={lookToken} />
+    <span class="hint">
+      {#if tokenSeen === "looking"}Looking it up…
+      {:else if tokenSeen === "none"}Not a token
+      {:else if tokenSeen}{tokenSeen.symbol} · {tokenSeen.name} · {tokenSeen.decimals} decimals{/if}
     </span>
   </form>
   {#snippet actions()}
-    <button class="btn primary" type="submit" form="pq-fund-form" disabled={!!pq.busy}>Add</button>
+    <button class="btn primary" type="submit" form="pq-token-form" disabled={!tokenSeen || typeof tokenSeen === "string"}>Import</button>
   {/snippet}
 </Dialog>
 
@@ -517,6 +725,53 @@
   }
   .apps-head .btn {
     color: var(--ink-3);
+  }
+  .summary {
+    margin: 0;
+    padding: 12px 14px;
+    list-style: none;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-weight: 550;
+  }
+  .empty {
+    margin: 0 4px;
+  }
+  .row.token {
+    padding-top: 0;
+    padding-bottom: 0;
+  }
+  .row-main {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+  .coin {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    background: var(--surface-2);
+    font-weight: 650;
+    font-size: 0.85rem;
+  }
+  .amount {
+    margin-left: auto;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
   }
   .addr {
     font-size: 0.85rem;

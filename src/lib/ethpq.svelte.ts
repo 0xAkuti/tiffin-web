@@ -16,13 +16,16 @@ import {
   chainName,
   findWallets,
   formatEth,
+  explorer,
   isAddress,
   parseEth,
   toHex,
   type Call,
   type Funds,
+  type Receipt,
   type Wallet,
 } from "./tiffin/ethpq";
+import { KNOWN, balanceOf, formatUnits, moved, readToken, tokenCall, type Token } from "./tiffin/erc20";
 import { ERRORS, WalletConnect, type Proposal, type Request, type Session } from "./tiffin/walletconnect";
 import { toasts } from "./ui/toast.svelte";
 
@@ -30,6 +33,8 @@ const ACCOUNTS = "tiffin.ethpq.accounts"; // public key -> the account's address
 const WALLET = "tiffin.ethpq.wallet"; // the wallet last connected
 const PROJECT = "tiffin.walletconnect.project";
 const WC_STORE = "tiffin.walletconnect";
+const TOKENS = "tiffin.ethpq.tokens"; // chain id -> tokens imported or seen in a transaction
+const HIDDEN = "tiffin.ethpq.hidden-tokens"; // chain id -> tokens removed (lowercase addresses)
 
 const METHODS = ["eth_sendTransaction", "personal_sign", "eth_signTypedData_v4", "wallet_sendCalls", "wallet_getCallsStatus", "wallet_getCapabilities", "wallet_switchEthereumChain", "eth_accounts", "eth_requestAccounts", "eth_chainId"];
 const ASKS = new Set(["eth_sendTransaction", "personal_sign", "eth_signTypedData_v4", "wallet_sendCalls"]);
@@ -60,6 +65,32 @@ export function said(e: unknown): string {
 
 export const short = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
 const hexChain = (n: number) => "0x" + n.toString(16);
+
+/** A step of sending or signing, as its dialog shows it. */
+export type StepId = "switch" | "check" | "touch" | "sign" | "wallet" | "chain";
+
+/** How sending or signing goes, shown in the dialog it started from. */
+export interface Progress {
+  kind: "page" | "app" | "fund";
+  steps: StepId[];
+  /** the step under way; steps.length once done */
+  at: number;
+  error: string;
+  /** what was done, once it is */
+  done: string;
+  hash: string;
+  chainId: number;
+  /** the dialog was closed: the result is a toast */
+  hidden: boolean;
+  /** what apps asked (kind "app") */
+  requests: Request[];
+}
+
+/** A token and the account's balance of it. */
+export interface Holding {
+  token: Token;
+  balance: bigint | null;
+}
 
 /** A transaction an app asks for, as a call from `account`. */
 export function txCall(t: { to?: string; value?: string; data?: string; from?: string } | undefined, account: string): Call {
@@ -132,10 +163,15 @@ class EthPq {
   funds = $state<Funds | null>(null);
 
   busy = $state<"" | "connect" | "setup" | "fund" | "send">("");
+  /** setting up's step */
   step = $state("");
   /** how far the Dabao is with a signature */
   signed = $state<number | null>(null);
-  lastTx = $state<{ hash: string; chainId: number } | null>(null);
+  progress = $state<Progress | null>(null);
+
+  /** tokens on this chain: imported, seen in a transaction, or known ones the account holds */
+  tokens = $state<Holding[]>([]);
+  private tokenCache = new Map<string, Promise<Token | null>>();
 
   projectId = $state("");
   wc = $state<WalletConnect | null>(null);
@@ -256,6 +292,7 @@ class EthPq {
     this.wallet = this.chain = this.account = null;
     this.from = "";
     this.missing = this.funds = null;
+    this.tokens = [];
     try {
       localStorage.removeItem(WALLET);
     } catch {
@@ -272,6 +309,7 @@ class EthPq {
       if (id !== this.chainId) {
         this.account = null;
         this.funds = this.missing = null;
+        this.tokens = [];
       }
       this.chainId = id;
       this.chainError = "";
@@ -281,6 +319,7 @@ class EthPq {
         this.account = await PqAccount.of(c, key);
         this.setAddress(this.account.address);
         this.funds = await this.account.funds();
+        void this.loadTokens();
       }
     } catch (e) {
       this.chainError = `${this.chainId ? `Your wallet can’t reach ${chainName(this.chainId)}` : "Your wallet’s network isn’t answering"}: ${said(e)}`;
@@ -321,23 +360,174 @@ class EthPq {
     const c = this.chain;
     const acc = this.account;
     if (!c || !acc) return false;
-    this.busy = "fund";
+    let value: bigint;
     try {
-      const value = parseEth(amount);
-      this.step = "Confirm in your wallet";
+      value = parseEth(amount);
+    } catch (e) {
+      toasts.show(message(e), "error");
+      return false;
+    }
+    this.busy = "fund";
+    this.begin("fund", ["wallet", "chain"]);
+    try {
       const hash = await c.send({ from: this.from, to: acc.address, value });
-      this.step = "Waiting for the chain";
+      this.go("chain");
       await c.receipt(hash);
       this.funds = await acc.funds();
-      toasts.show(`Added ${formatEth(value)} ETH`);
+      this.end(`Added ${formatEth(value)} ETH`, hash);
       return true;
     } catch (e) {
-      toasts.show(said(e), "error");
+      this.fail(said(e));
       return false;
     } finally {
       this.busy = "";
-      this.step = "";
     }
+  }
+
+  // --- progress ---
+
+  private begin(kind: Progress["kind"], steps: StepId[], requests: Request[] = []): void {
+    this.progress = { kind, steps, at: 0, error: "", done: "", hash: "", chainId: this.chainId, hidden: false, requests };
+  }
+
+  private go(id: StepId): void {
+    const p = this.progress;
+    if (p && p.steps.includes(id)) p.at = p.steps.indexOf(id);
+  }
+
+  private end(done: string, hash = ""): void {
+    const p = this.progress;
+    if (!p) return toasts.show(done);
+    Object.assign(p, { at: p.steps.length, done, hash, chainId: this.chainId });
+    if (p.hidden) {
+      const link = hash ? explorer(this.chainId, "tx", hash) : null;
+      toasts.show(done, "ok", 6000, link ? { label: "View", href: link } : undefined);
+      this.progress = null;
+    }
+  }
+
+  private fail(m: string): void {
+    const p = this.progress;
+    if (p && !p.hidden) p.error = m;
+    else {
+      toasts.show(m, "error");
+      this.progress = null;
+    }
+  }
+
+  /** A step in words. */
+  stepLabel(id: StepId, p: Progress): string {
+    if (id === "switch") return `Switch to ${chainName(p.requests[0]?.chainId || p.chainId)}`;
+    if (id === "check") return "Check on the chain";
+    if (id === "touch") return "Touch the Dabao";
+    if (id === "sign") return this.signed !== null && p.steps[p.at] === "sign" ? `Sign … ${Math.round(this.signed * 100)}%` : "Sign";
+    if (id === "wallet") return `Confirm in ${this.wallet?.name ?? "your wallet"}`;
+    return "Wait for the chain";
+  }
+
+  /** Its dialog closed: while it runs, the result becomes a toast; once over, it is forgotten. */
+  dismiss(kind: Progress["kind"]): void {
+    const p = this.progress;
+    if (!p || p.kind !== kind) return;
+    if (p.at < p.steps.length && !p.error) p.hidden = true;
+    else this.progress = null;
+  }
+
+  // --- tokens ---
+
+  private stored(): Token[] {
+    return read<Record<string, Token[]>>(TOKENS, {})[this.chainId] ?? [];
+  }
+
+  private store(list: Token[]): void {
+    write(TOKENS, { ...read<Record<string, Token[]>>(TOKENS, {}), [this.chainId]: list });
+  }
+
+  private hidden(): string[] {
+    return read<Record<string, string[]>>(HIDDEN, {})[this.chainId] ?? [];
+  }
+
+  private setHidden(list: string[]): void {
+    write(HIDDEN, { ...read<Record<string, string[]>>(HIDDEN, {}), [this.chainId]: list });
+  }
+
+  /** What the token at `address` on this chain is, or null if it isn't one (asked once). */
+  tokenAt(address: string): Promise<Token | null> {
+    const c = this.chain;
+    if (!c || !isAddress(address)) return Promise.resolve(null);
+    const own = this.tokens.find((h) => h.token.address.toLowerCase() === address.toLowerCase());
+    if (own) return Promise.resolve(own.token);
+    const k = `${this.chainId}:${address.toLowerCase()}`;
+    let t = this.tokenCache.get(k);
+    if (!t) {
+      t = readToken(c, address).catch(() => null);
+      this.tokenCache.set(k, t);
+    }
+    return t;
+  }
+
+  /** The account's tokens on this chain, with their balances. */
+  async loadTokens(): Promise<void> {
+    const c = this.chain;
+    const acc = this.account;
+    const id = this.chainId;
+    if (!c || !acc) return;
+    const mine = this.stored();
+    const skip = new Set([...mine.map((t) => t.address.toLowerCase()), ...this.hidden()]);
+    const known = (KNOWN[id] ?? []).filter((a) => !skip.has(a.toLowerCase()));
+    const [own, extra] = await Promise.all([
+      Promise.all(mine.map(async (token): Promise<Holding> => ({ token, balance: await balanceOf(c, token.address, acc.address).catch(() => null) }))),
+      Promise.all(
+        known.map(async (a): Promise<Holding | null> => {
+          const balance = await balanceOf(c, a, acc.address).catch(() => 0n);
+          const token = balance ? await this.tokenAt(a) : null;
+          return token ? { token, balance } : null;
+        }),
+      ),
+    ]);
+    if (this.chainId !== id || this.account !== acc) return;
+    this.tokens = [...own, ...extra.filter((h): h is Holding => !!h)];
+  }
+
+  /** Adds the token at `address` to the list; throws if it isn't one. */
+  async importToken(address: string): Promise<Token> {
+    const c = this.chain;
+    if (!c) throw new Error("Connect your wallet first");
+    if (!isAddress(address)) throw new Error("Enter the token’s address");
+    const token = await readToken(c, address.trim());
+    const a = token.address.toLowerCase();
+    this.store([...this.stored().filter((t) => t.address.toLowerCase() !== a), token]);
+    this.setHidden(this.hidden().filter((x) => x !== a));
+    await this.loadTokens();
+    return token;
+  }
+
+  removeToken(address: string): void {
+    const a = address.toLowerCase();
+    this.store(this.stored().filter((t) => t.address.toLowerCase() !== a));
+    this.setHidden([...this.hidden().filter((x) => x !== a), a]);
+    this.tokens = this.tokens.filter((h) => h.token.address.toLowerCase() !== a);
+  }
+
+  /** Tokens a transaction moved to or from the account join the list. */
+  private async saw(r: Receipt): Promise<void> {
+    const acc = this.account;
+    if (!acc) return;
+    const have = new Set([...this.stored().map((t) => t.address.toLowerCase()), ...this.hidden()]);
+    const found = (await Promise.all(moved(r.logs, acc.address).filter((a) => !have.has(a.toLowerCase())).map((a) => this.tokenAt(a)))).filter((t): t is Token => !!t);
+    if (found.length) this.store([...this.stored(), ...found]);
+    await this.loadTokens();
+  }
+
+  /** A call in words, with what a token call moves: "Send 5 USDC to 0x12…". */
+  async describe(c: Call): Promise<string> {
+    const t = c.data.length ? tokenCall(c.data) : null;
+    const token = t ? await this.tokenAt(c.to) : null;
+    if (!t || !token) return describeCall(c);
+    const amt = (n: bigint) => (n >= 1n << 255n ? `unlimited ${token.symbol}` : `${formatUnits(n, token.decimals)} ${token.symbol}`);
+    if (t.kind === "transfer") return `Send ${amt(t.amount)} to ${short(t.to)}`;
+    if (t.kind === "approve") return t.amount ? `Let ${short(t.spender)} spend ${amt(t.amount)}` : `Stop ${short(t.spender)} spending ${token.symbol}`;
+    return `Move ${amt(t.amount)} from ${short(t.from)} to ${short(t.to)}`;
   }
 
   // --- signing and sending ---
@@ -346,12 +536,12 @@ class EthPq {
   private signer = (what: string) => async (h: Bytes) => {
     const d = this.device();
     if (!d) throw new Error("The Ethereum PQ app isn’t running");
-    this.step = "";
+    this.go("touch");
     session.touch = { what, hold: false };
     try {
       return await d.sign(
         h,
-        () => ((session.touch = null), (this.signed = 0), (this.step = "Signing")),
+        () => ((session.touch = null), (this.signed = 0), this.go("sign")),
         (x) => (this.signed = x),
       );
     } finally {
@@ -364,33 +554,32 @@ class EthPq {
   private async run(list: Call[], what: string): Promise<string> {
     const acc = this.account;
     if (!acc) throw new Error(`Not set up on ${chainName(this.chainId)} yet`);
-    this.step = "Trying it on the chain";
+    this.go("check");
     const plan = await acc.plan(this.from, list).catch((e) => {
       throw new Error(`It would fail: ${said(e)}`);
     });
     const have = await acc.funds();
     if (have.balance + have.deposit < plan.need) throw new Error(`The account needs up to ${formatEth(plan.need)} ETH for this, with gas. Add funds first.`);
-    const hash = await acc.send(this.from, plan, this.signer(what), () => (this.step = "Confirm in your wallet, then wait for the chain"));
-    this.lastTx = { hash, chainId: this.chainId };
+    let receipt: Receipt | undefined;
+    const hash = await acc.send(this.from, plan, this.signer(what), (s, r) => (s === "mined" ? (receipt = r) : this.go(s)));
     this.funds = await acc.funds();
+    if (receipt) void this.saw(receipt);
     return hash;
   }
 
   /** The page's own Send. */
-  async send(list: Call[], what: string): Promise<boolean> {
+  async send(list: Call[], what: string, done = list.length > 1 ? `Sent ${list.length} calls` : list[0].data.length ? "Sent" : `Sent ${formatEth(list[0].value)} ETH`): Promise<boolean> {
     this.busy = "send";
-    this.lastTx = null;
+    this.begin("page", ["check", "touch", "sign", "wallet", "chain"]);
     try {
-      await this.run(list, what);
-      toasts.show(list.length > 1 ? `Sent ${list.length} calls` : list[0].data.length ? "Sent" : `Sent ${formatEth(list[0].value)} ETH`);
+      this.end(done, await this.run(list, what));
       return true;
     } catch (e) {
-      toasts.show(said(e), "error");
+      this.fail(said(e));
       if (this.account) this.funds = await this.account.funds().catch(() => this.funds);
       return false;
     } finally {
       this.busy = "";
-      this.step = "";
     }
   }
 
@@ -535,7 +724,7 @@ class EthPq {
     if (!this.chain) await this.reconnect();
     if (!this.chain) throw new Error("Connect your wallet first");
     if (id && id !== this.chainId) {
-      this.step = `Switch your wallet to ${chainName(id)}`;
+      this.go("switch");
       await this.chain.switchTo(id);
       await this.refresh();
       if (this.chainId !== id) throw new Error(`Your wallet isn’t on ${chainName(id)}`);
@@ -550,10 +739,14 @@ class EthPq {
     if (!w || !list.length) return;
     const [r] = list;
     this.busy = "send";
-    this.lastTx = null;
     this.requests = this.requests.filter((x) => !list.includes(x));
     for (const x of list) this.untell(`r${x.id}`);
     const what = list.length > 1 ? `${r.peer.name}: ${list.length} requests in one` : `${r.peer.name}: ${asks(r, this.address).title}`;
+    const sending = SENDS.has(r.method);
+    const away = !!r.chainId && r.chainId !== this.chainId;
+    const steps: StepId[] = sending ? ["check", "touch", "sign", "wallet", "chain"] : ["touch", "sign"];
+    this.begin("app", away ? ["switch", ...steps] : steps, list);
+    let hash = "";
     try {
       await this.ready(r.chainId);
       const acc = this.account!;
@@ -561,7 +754,7 @@ class EthPq {
       if (r.method === "personal_sign") await w.respond(r, toHex(await acc.signHash(messageHash(messageBytes(String(p[0]))), this.signer(what))));
       else if (r.method === "eth_signTypedData_v4") await w.respond(r, toHex(await acc.signHash(typedDataHash(typedOf(r)), this.signer(what))));
       else {
-        const hash = await this.run(
+        hash = await this.run(
           list.flatMap((x) => callsOf(x, this.address)),
           what,
         );
@@ -570,15 +763,14 @@ class EthPq {
           await w.respond(x, x.method === "wallet_sendCalls" ? { id: hash } : hash);
         }
       }
-      toasts.show(SENDS.has(r.method) ? `Sent for ${r.peer.name}` : `Signed for ${r.peer.name}`);
+      this.end(sending ? `Sent for ${r.peer.name}` : `Signed for ${r.peer.name}`, hash);
     } catch (e) {
       const m = said(e);
       for (const x of list) await w.fail(x, m === "Cancelled in the wallet" ? ERRORS.rejected : { code: -32000, message: m }).catch(() => undefined);
-      toasts.show(m, "error");
+      this.fail(m);
       if (this.account) this.funds = await this.account.funds().catch(() => this.funds);
     } finally {
       this.busy = "";
-      this.step = "";
     }
   }
 

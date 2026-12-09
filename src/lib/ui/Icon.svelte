@@ -17,6 +17,7 @@
   import Eye from "@lucide/svelte/icons/eye";
   import File from "@lucide/svelte/icons/file";
   import Fingerprint from "@lucide/svelte/icons/fingerprint-pattern";
+  import Coins from "@lucide/svelte/icons/coins";
   import Gem from "@lucide/svelte/icons/gem";
   import Globe from "@lucide/svelte/icons/globe";
   import Grid from "@lucide/svelte/icons/layout-grid";
@@ -84,6 +85,7 @@
     camera: Camera,
     check: Check,
     "check-circle": CheckCircle,
+    coins: Coins,
     "chevron-down": ChevronDown,
     clock: Clock,
     copy: Copy,

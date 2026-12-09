@@ -468,8 +468,9 @@ export class PqAccount {
     return bytes(encodeList(["address", "bytes", "bytes"].map(parseType), [c.factory, make, sig]), fromHex(ERC6492.repeat(4)));
   }
 
-  /** Sends what `plan` planned: the Dabao signs, then the wallet's `from` submits. Returns the transaction's hash. */
-  async send(from: string, p: Plan, sign: (hash: Bytes) => Promise<Bytes>, submitting: () => void): Promise<string> {
+  /** Sends what `plan` planned: the Dabao signs, then the wallet's `from` submits. `stage` hears when the
+   * wallet is asked, when the chain is waited for, and the receipt. Returns the transaction's hash. */
+  async send(from: string, p: Plan, sign: (hash: Bytes) => Promise<Bytes>, stage: (s: "wallet" | "chain" | "mined", r?: Receipt) => void): Promise<string> {
     const { chain, c } = this;
     if (await chain.code(from)) {
       // the EntryPoint takes operations only from an account without code (no EIP-7702 delegation)
@@ -478,11 +479,13 @@ export class PqAccount {
     const unsigned = await this.op(new Uint8Array(), p.calls, p.callGas, p.preGas, p.tip, p.maxFee);
     const hash = await chain.call(c.entryPoint, calldata(`getUserOpHash(${OP})`, [unsigned]));
     const sig = await sign(hash);
-    submitting();
+    stage("wallet");
     const op = [...unsigned.slice(0, 8), bytes([0], sig)];
     // at the operation's price, which the account pays back (the wallet may change it)
     const tx = await chain.send({ from, to: c.entryPoint, data: this.handleOps(op, from), fees: [p.tip, p.maxFee] });
+    stage("chain");
     const r = await chain.receipt(tx);
+    stage("mined", r);
     const event = r.logs.find((l) => l.topics[0] === OP_EVENT && l.address.toLowerCase() === c.entryPoint.toLowerCase());
     if (!event) throw new Error("The EntryPoint didn’t take it");
     if (BigInt("0x" + strip(event.data).slice(64, 128)) !== 1n) throw new Error("A call failed on chain; the account paid the gas");
