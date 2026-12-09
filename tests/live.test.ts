@@ -19,6 +19,7 @@ import { conversationKey, nip44Decrypt, NOSTR_APP_ID, NostrDevice, npub, verifyE
 import { BLACKJACK_APP_ID, BlackjackClient, cardName, checkHand, DICE_APP_ID, DiceClient, Outcome, random, total } from "../src/lib/tiffin/games";
 import { Passwords, PASSWORDS_APP_ID } from "../src/lib/tiffin/passwords";
 import { Chain, EthPqDevice, ETHPQ_APP_ID, PqAccount, type Eip1193 } from "../src/lib/tiffin/ethpq";
+import { calldata } from "../src/lib/tiffin/abi";
 
 class BoardLink implements Link {
   readonly label = "board bridge";
@@ -225,18 +226,46 @@ describe.skipIf(!process.env.TIFFIN_LIVE || !process.env.ETHPQ_RPC)("a real Daba
     await chain.receipt(await chain.send({ from: me, to: acc.address, value: 10n ** 16n }));
     const to = "0x000000000000000000000000000000000000bEEF";
     const before = await chain.balance(to);
-    for (const first of [true, false]) {
+    const sign = async (h: Uint8Array) => {
+      press();
       let touched = false;
-      const tx = await acc.send({ from: me, to, value: 10n ** 14n }, async (h) => {
-        press();
-        return dev.sign(h, () => (touched = true), () => undefined);
-      }, () => undefined);
-      console.log(`account ${acc.address}${first ? " (made now)" : ""}: sent in ${tx}`);
+      const sig = await dev.sign(h, () => (touched = true), () => undefined);
       expect(touched).toBe(true);
+      return sig;
+    };
+    const paid = async (tx: string) => {
+      const r = await chain.receipt(tx);
+      const t = await rpc("eth_getTransactionByHash", tx);
+      return BigInt(r.gasUsed) * BigInt(t.gasPrice);
+    };
+    // one send that makes the account, then two calls in one batch: a send, and an ERC-20 approve whose
+    // call data is checked by trying it
+    const token = await someone();
+    await rpc("anvil_setCode", token, "0x600160005260206000f3"); // returns 1 to anything
+    for (const calls of [
+      [{ to, value: 10n ** 14n, data: new Uint8Array() }],
+      [
+        { to, value: 10n ** 14n, data: new Uint8Array() },
+        { to: token, value: 0n, data: calldata("approve(address,uint256)", [to, 5n]) },
+      ],
+    ]) {
+      const p = await acc.plan(me, calls);
+      const { balance: b0 } = await acc.funds();
+      const w0 = await chain.balance(me);
+      const tx = await acc.send(me, p, sign, () => undefined);
+      const f = await acc.funds();
+      const back = (await chain.balance(me)) - w0 + (await paid(tx));
+      console.log(`${calls.length} call(s) in ${tx}: gas ${p.callGas} + ${p.preGas}; the wallet paid ${await paid(tx)}, got back ${back}; deposit ${f.deposit}; tried first: ${p.tried}`);
+      expect(f.balance).toBeLessThan(b0);
     }
     expect(await chain.balance(to)).toBe(before + 2n * 10n ** 14n);
+    // a call that would fail is caught before signing
+    const nothing = await someone();
+    await rpc("anvil_setCode", nothing, "0x60006000fd"); // reverts
+    await expect(acc.plan(me, [{ to: nothing, value: 0n, data: calldata("approve(address,uint256)", [to, 5n]) }])).rejects.toThrow();
     // the EntryPoint takes no operation from an account with code
     const smart = await someone("0xef0100" + "11".repeat(20));
-    await expect(acc.send({ from: smart, to, value: 1n }, async () => new Uint8Array(), () => undefined)).rejects.toThrow(/smart account/);
+    const p = await acc.plan(me, [{ to, value: 1n, data: new Uint8Array() }]);
+    await expect(acc.send(smart, p, async () => new Uint8Array(), () => undefined)).rejects.toThrow(/smart account/);
   }, 600_000);
 });

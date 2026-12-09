@@ -64,17 +64,29 @@ test("sends from the post-quantum account with a touch", async ({ page }, info) 
   await expect(page.getByText("Added 0.01 ETH")).toBeVisible({ timeout: 120_000 });
   await shot("2-funded");
 
-  await page.getByLabel("To").fill("0x000000000000000000000000000000000000bEEF");
+  // two calls in one: ETH to someone, and an approve on Sepolia's USDC (a proxy, verified on Sourcify)
+  const BEEF = "0x000000000000000000000000000000000000bEEF";
+  const USDC = "0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238";
+  await page.getByLabel("To").fill(BEEF);
+  await expect(page.getByText("An account")).toBeVisible({ timeout: 60_000 });
   await page.getByLabel("Amount").fill("0.0001");
-  const before = BigInt(await rpc("eth_getBalance", "0x000000000000000000000000000000000000bEEF", "latest"));
+  await page.getByRole("button", { name: "Add a call" }).click();
+  await page.locator("#pq-to-1").fill(USDC);
+  await expect(page.getByText("FiatTokenV2_2, verified on Sourcify")).toBeVisible({ timeout: 60_000 });
+  await page.locator("#pq-fn-1").selectOption("approve(address,uint256)");
+  await page.getByLabel("spender").fill(BEEF);
+  await page.getByLabel(/^value/).fill("5");
+  await shot("3-calls");
+  const before = BigInt(await rpc("eth_getBalance", BEEF, "latest"));
   // the dev console's stand-in for a touch of PB1: it counts for the next request within 30 s (the board
   // bridge does one thing at a time, so not while the request waits)
   execFileSync(join(TIFFIN, "tools/board"), ["console", "press"]);
   await page.getByRole("button", { name: "Send with the Dabao" }).click();
-  await expect(page.getByText(/Signing|Sent 0.0001 ETH/).first()).toBeVisible({ timeout: 60_000 });
-  await shot("3-signing");
-  await expect(page.getByText("Sent 0.0001 ETH")).toBeVisible({ timeout: 300_000 });
+  await expect(page.getByText("Sent 2 calls")).toBeVisible({ timeout: 300_000 });
   await expect(page.getByText("Sent.")).toBeVisible();
   await shot("4-sent");
-  expect(BigInt(await rpc("eth_getBalance", "0x000000000000000000000000000000000000bEEF", "latest"))).toBe(before + 10n ** 14n);
+  expect(BigInt(await rpc("eth_getBalance", BEEF, "latest"))).toBe(before + 10n ** 14n);
+  const account = (await page.locator("code").filter({ hasText: /^0x[0-9a-fA-F]{40}$/ }).nth(1).textContent())!;
+  const allowance = await rpc("eth_call", { to: USDC, data: "0xdd62ed3e" + account.slice(2).toLowerCase().padStart(64, "0") + BEEF.slice(2).toLowerCase().padStart(64, "0") }, "latest");
+  expect(BigInt(allowance)).toBe(5n);
 });
