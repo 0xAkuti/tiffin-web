@@ -5,7 +5,7 @@
 // project ID in VITE_WC_PROJECT_ID (.env.local).
 import { expect, test, type Page } from "@playwright/test";
 import { WalletConnect, type Proposal, type Request } from "../src/lib/tiffin/walletconnect";
-import { addFunds, openEthPq, press, RPC, rpc, testWallet } from "./ethpq-wallet";
+import { addFunds, openEthPq, press, REAL, RPC, rpc, testWallet } from "./ethpq-wallet";
 
 const PROJECT = process.env.WC_PROJECT_ID;
 const DAPP = "https://react-app.walletconnect.com";
@@ -83,8 +83,8 @@ test("the Ethereum PQ page signs and sends for the sample dapp with the Dabao", 
   const account = (await page.locator("code").filter({ hasText: /^0x[0-9a-fA-F]{40}$/ }).nth(1).textContent())!;
 
   const dapp = await context.newPage();
-  // the dapp reads the chain from the fork too
-  await dapp.route(/rpc\.walletconnect\.(org|com)/, async (route) => {
+  // on a fork the dapp reads the chain from it too
+  if (!REAL) await dapp.route(/rpc\.walletconnect\.(org|com)/, async (route) => {
     const r = await fetch(RPC!, { method: "POST", headers: { "content-type": "application/json" }, body: route.request().postData() ?? "" });
     await route.fulfill({ status: r.status, headers: { "content-type": "application/json", "access-control-allow-origin": "*" }, body: await r.text() });
   });

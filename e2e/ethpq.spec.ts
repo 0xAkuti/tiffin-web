@@ -21,7 +21,7 @@ test("sends from the post-quantum account with a touch", async ({ page }, info) 
   // two calls in one: ETH to someone, and an approve on Sepolia's USDC (a proxy, verified on Sourcify)
   const BEEF = "0x000000000000000000000000000000000000bEEF";
   const USDC = "0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238";
-  await page.getByLabel("To").fill(BEEF);
+  await page.locator("#pq-to-0").fill(BEEF);
   await expect(page.getByText("An account")).toBeVisible({ timeout: 60_000 });
   await page.getByLabel("Amount").fill("0.0001");
   await page.getByRole("button", { name: "Add a call" }).click();
