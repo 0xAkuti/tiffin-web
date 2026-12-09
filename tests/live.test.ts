@@ -6,7 +6,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { bytes, fromHex } from "../src/lib/tiffin/bytes";
+import { bytes, fromHex, hex, utf8 } from "../src/lib/tiffin/bytes";
 import { frameFind, type Frame } from "../src/lib/tiffin/frames";
 import { Transport, type Link, type OutFrame } from "../src/lib/tiffin/transport";
 import { Tiffin } from "../src/lib/tiffin/core";
@@ -18,7 +18,8 @@ import { schnorr } from "@noble/curves/secp256k1.js";
 import { conversationKey, nip44Decrypt, NOSTR_APP_ID, NostrDevice, npub, verifyEvent } from "../src/lib/tiffin/nostr";
 import { BLACKJACK_APP_ID, BlackjackClient, cardName, checkHand, DICE_APP_ID, DiceClient, Outcome, random, total } from "../src/lib/tiffin/games";
 import { Passwords, PASSWORDS_APP_ID } from "../src/lib/tiffin/passwords";
-import { Chain, EthPqDevice, ETHPQ_APP_ID, PqAccount, type Eip1193 } from "../src/lib/tiffin/ethpq";
+import { Chain, EthPqDevice, ETHPQ_APP_ID, PqAccount, toHex, type Eip1193 } from "../src/lib/tiffin/ethpq";
+import { messageHash } from "../src/lib/tiffin/eip712";
 import { calldata } from "../src/lib/tiffin/abi";
 
 class BoardLink implements Link {
@@ -191,6 +192,13 @@ describe.skipIf(!process.env.TIFFIN_LIVE)("a real Dabao: dice, blackjack and pas
 
 // A test chain stands in for the browser wallet's: ETHPQ_RPC is anvil (a fork of Sepolia, say), whose
 // impersonated account plays the wallet.
+/** The signature an ERC-6492 one wraps: abi.decode(sig[:-32], (address, bytes, bytes))[2]. */
+function decodeInner(sig: Uint8Array): Uint8Array {
+  const word = (at: number) => Number(BigInt(toHex(sig.subarray(at, at + 32))));
+  const at = word(64);
+  return sig.subarray(at + 32, at + 32 + word(at));
+}
+
 describe.skipIf(!process.env.TIFFIN_LIVE || !process.env.ETHPQ_RPC)("a real Dabao: a post-quantum account on a test chain", () => {
   const t = new Transport(new BoardLink());
   const tf = new Tiffin(() => t, async () => false, memoryKeys());
@@ -238,6 +246,12 @@ describe.skipIf(!process.env.TIFFIN_LIVE || !process.env.ETHPQ_RPC)("a real Daba
       const t = await rpc("eth_getTransactionByHash", tx);
       return BigInt(r.gasUsed) * BigInt(t.gasPrice);
     };
+    // a message signed before the account exists comes with how to make it (ERC-6492); what it wraps is the
+    // signature the account takes once it does (EIP-1271)
+    const hash = messageHash(utf8("hello from a test"));
+    const early = await acc.signHash(hash, sign);
+    expect(hex(early.subarray(-32))).toBe("64926492".repeat(8));
+    const inner = decodeInner(early);
     // one send that makes the account, then two calls in one batch: a send, and an ERC-20 approve whose
     // call data is checked by trying it
     const token = await someone();
@@ -259,6 +273,12 @@ describe.skipIf(!process.env.TIFFIN_LIVE || !process.env.ETHPQ_RPC)("a real Daba
       expect(f.balance).toBeLessThan(b0);
     }
     expect(await chain.balance(to)).toBe(before + 2n * 10n ** 14n);
+    const valid = async (sig: Uint8Array) => toHex((await chain.call(acc.address, calldata("isValidSignature(bytes32,bytes)", [hash, sig]))).subarray(0, 4));
+    expect(await valid(inner)).toBe("0x1626ba7e");
+    expect(await valid(await acc.signHash(hash, sign))).toBe("0x1626ba7e");
+    const bad = inner.slice();
+    bad[50] ^= 1;
+    expect(await valid(bad)).toBe("0xffffffff");
     // a call that would fail is caught before signing
     const nothing = await someone();
     await rpc("anvil_setCode", nothing, "0x60006000fd"); // reverts

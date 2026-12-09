@@ -1,0 +1,128 @@
+// SPDX-License-Identifier: Apache-2.0
+// WalletConnect with a real app: WalletConnect's own sample dapp (react-app.walletconnect.com, their SDK)
+// pairs with this page's wallet side through the real relay. Needs WC_PROJECT_ID; the Ethereum PQ page's
+// test also a real Dabao and a test chain (TIFFIN_RELAY=board, ETHPQ_RPC; e2e/ethpq-wallet.ts) and the
+// project ID in VITE_WC_PROJECT_ID (.env.local).
+import { expect, test, type Page } from "@playwright/test";
+import { WalletConnect, type Proposal, type Request } from "../src/lib/tiffin/walletconnect";
+import { addFunds, openEthPq, press, RPC, rpc, testWallet } from "./ethpq-wallet";
+
+const PROJECT = process.env.WC_PROJECT_ID;
+const DAPP = "https://react-app.walletconnect.com";
+
+test.skip(!PROJECT, "needs WC_PROJECT_ID");
+
+/** The dapp's wc: link for Sepolia, from its "Copy link". */
+async function dappLink(page: Page): Promise<string> {
+  // what the page copies
+  await page.addInitScript(() => {
+    const w = window as unknown as { copied: string };
+    w.copied = "";
+    Object.defineProperty(navigator, "clipboard", { value: { writeText: async (t: string) => void (w.copied = t), readText: async () => w.copied } });
+  });
+  await page.goto(DAPP);
+  await page.getByText("Ethereum Sepolia").click();
+  await page.getByRole("button", { name: "Connect" }).click();
+  let link = "";
+  await expect
+    .poll(async () => {
+      await page.getByText("Copy link").click();
+      return (link = await page.evaluate(() => (window as unknown as { copied: string }).copied));
+    }, { timeout: 20_000 })
+    .toMatch(/^wc:[0-9a-f]{64}@2\?/);
+  return link;
+}
+
+test("pairs with WalletConnect's sample dapp and answers it", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop");
+  const account = "0x37E4217190B8D6Bf0F6294cE2bd1cC2dE0bBb08A";
+  const m = new Map<string, string>();
+  const wc = new WalletConnect({
+    projectId: PROJECT!,
+    account,
+    metadata: { name: "Tiffin test", description: "", url: "https://example.com", icons: [] },
+    methods: ["eth_sendTransaction", "personal_sign", "eth_signTypedData_v4"],
+    events: ["chainChanged", "accountsChanged"],
+    storage: { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => void m.set(k, v) },
+  });
+  const proposal = new Promise<Proposal>((r) => (wc.onProposal = r));
+  const requests: Request[] = [];
+  wc.onRequest = (r) => requests.push(r);
+  try {
+    await wc.pair(await dappLink(page));
+    const p = await proposal;
+    expect(p.chains).toContain(11155111);
+    await wc.approve(p, [11155111]);
+    // the dapp shows the account
+    await expect(page.getByText(/0x37E4/i).first()).toBeVisible({ timeout: 30_000 });
+    await page.screenshot({ path: test.info().outputPath("connected.png"), fullPage: true });
+
+    // its personal_sign test asks us to sign
+    await page.getByRole("button", { name: "personal_sign" }).first().click();
+    await expect.poll(() => requests.length, { timeout: 30_000 }).toBeGreaterThan(0);
+    const r = requests[0];
+    expect(r).toMatchObject({ method: "personal_sign", chainId: 11155111 });
+    await wc.respond(r, "0x00" + "ab".repeat(7740));
+    await expect(page.getByText(/personal_sign/).last()).toBeVisible();
+    await page.waitForTimeout(3000);
+    await page.screenshot({ path: test.info().outputPath("signed.png"), fullPage: true });
+    console.log((await page.locator("body").innerText()).slice(0, 1500));
+  } finally {
+    wc.close();
+  }
+});
+
+test("the Ethereum PQ page signs and sends for the sample dapp with the Dabao", async ({ page, context }, info) => {
+  test.skip(info.project.name !== "desktop" || !RPC || process.env.TIFFIN_RELAY !== "board", "needs TIFFIN_RELAY=board and ETHPQ_RPC");
+  test.setTimeout(600_000);
+  page.on("console", (m) => m.type() === "error" && console.log("page:", m.text()));
+  const shot = async (p: Page, name: string) => process.env.SHOTS && (await p.screenshot({ path: `${process.env.SHOTS}/wc-${name}.png`, fullPage: true }));
+  await testWallet(page);
+  await openEthPq(page);
+  await addFunds(page, "0.01");
+  const account = (await page.locator("code").filter({ hasText: /^0x[0-9a-fA-F]{40}$/ }).nth(1).textContent())!;
+
+  const dapp = await context.newPage();
+  // the dapp reads the chain from the fork too
+  await dapp.route(/rpc\.walletconnect\.(org|com)/, async (route) => {
+    const r = await fetch(RPC!, { method: "POST", headers: { "content-type": "application/json" }, body: route.request().postData() ?? "" });
+    await route.fulfill({ status: r.status, headers: { "content-type": "application/json", "access-control-allow-origin": "*" }, body: await r.text() });
+  });
+  dapp.on("request", (r) => r.method() === "POST" && !/walletconnect\.(org|com)/.test(r.url()) && console.log("dapp POST", r.url()));
+  await page.getByLabel("Connect to an app").fill(await dappLink(dapp));
+  await page.getByRole("button", { name: "Connect", exact: true }).click();
+  const proposal = page.getByRole("group", { name: /wants to connect/ });
+  await expect(proposal).toBeVisible({ timeout: 30_000 });
+  await shot(page, "1-proposal");
+  await proposal.getByRole("button", { name: "Connect" }).click();
+  await expect(page.getByText(/^Connected to /)).toBeVisible({ timeout: 30_000 });
+  await expect(dapp.getByText(account.slice(0, 10)).first()).toBeVisible({ timeout: 30_000 });
+  await shot(dapp, "2-dapp-connected");
+
+  // a message: the request shows on the page, the Dabao signs it
+  await dapp.getByRole("button", { name: "personal_sign" }).click();
+  const request = page.getByRole("group", { name: /^Request from / });
+  await expect(request).toBeVisible({ timeout: 30_000 });
+  await expect(request.getByText("Sign a message")).toBeVisible();
+  await shot(page, "3-request");
+  press();
+  await request.getByRole("button", { name: "Approve with the Dabao" }).click();
+  await expect(page.getByText(/^Signed for /)).toBeVisible({ timeout: 120_000 });
+  await expect(dapp.getByText(account).first()).toBeVisible({ timeout: 30_000 });
+  await shot(dapp, "4-dapp-signed");
+  await dapp.mouse.click(5, 5);
+
+  // a transaction: sent from the account by the page's wallet
+  const before = BigInt(await rpc("eth_getTransactionCount", account, "latest"));
+  await dapp.getByRole("button", { name: "eth_sendTransaction" }).click();
+  await dapp.waitForTimeout(3000);
+  await shot(dapp, "5-dapp-tx");
+  await expect(request).toBeVisible({ timeout: 30_000 });
+  await shot(page, "5-request-tx");
+  press();
+  await request.getByRole("button", { name: "Approve with the Dabao" }).click();
+  await expect(page.getByText(/^Sent for /)).toBeVisible({ timeout: 300_000 });
+  await shot(dapp, "6-dapp-sent");
+  expect(await rpc("eth_getCode", account, "latest")).not.toBe("0x");
+  void before;
+});
