@@ -5,7 +5,7 @@
 // project ID in VITE_WC_PROJECT_ID (.env.local).
 import { expect, test, type Page } from "@playwright/test";
 import { WalletConnect, type Proposal, type Request } from "../src/lib/tiffin/walletconnect";
-import { addFunds, openEthPq, press, REAL, RPC, rpc, testWallet } from "./ethpq-wallet";
+import { accountOf, addFunds, openEthPq, press, REAL, RPC, rpc, testWallet } from "./ethpq-wallet";
 
 const PROJECT = process.env.WC_PROJECT_ID;
 const DAPP = "https://react-app.walletconnect.com";
@@ -80,7 +80,7 @@ test("the Ethereum PQ page signs and sends for the sample dapp with the Dabao", 
   await testWallet(page);
   await openEthPq(page);
   await addFunds(page, REAL ? "0.002" : "0.01");
-  const account = (await page.locator("code").filter({ hasText: /^0x[0-9a-fA-F]{40}$/ }).nth(1).textContent())!;
+  const account = await accountOf(page);
 
   const dapp = await context.newPage();
   // on a fork the dapp reads the chain from it too
@@ -89,7 +89,9 @@ test("the Ethereum PQ page signs and sends for the sample dapp with the Dabao", 
     await route.fulfill({ status: r.status, headers: { "content-type": "application/json", "access-control-allow-origin": "*" }, body: await r.text() });
   });
   dapp.on("request", (r) => r.method() === "POST" && !/walletconnect\.(org|com)/.test(r.url()) && console.log("dapp POST", r.url()));
-  await page.getByLabel("Connect to an app").fill(await dappLink(dapp));
+  const link = await dappLink(dapp);
+  await page.getByRole("tab", { name: "Apps" }).click();
+  await page.getByLabel("Connect to an app").fill(link);
   await page.getByRole("button", { name: "Connect", exact: true }).click();
   const proposal = page.getByRole("group", { name: /wants to connect/ });
   await expect(proposal).toBeVisible({ timeout: 30_000 });
@@ -110,6 +112,8 @@ test("the Ethereum PQ page signs and sends for the sample dapp with the Dabao", 
   await expect(page.getByText(/^Signed for /)).toBeVisible({ timeout: 120_000 });
   await expect(dapp.getByText(account).first()).toBeVisible({ timeout: 30_000 });
   await shot(dapp, "4-dapp-signed");
+  // the dapp checks it with the account's isValidSignature (EIP-1271), once the account exists
+  if (await rpc("eth_getCode", account, "latest") !== "0x") expect(await dapp.locator("body").innerText()).toMatch(/valid\s+true/);
   await dapp.mouse.click(5, 5);
 
   // a transaction: sent from the account by the page's wallet
@@ -124,5 +128,19 @@ test("the Ethereum PQ page signs and sends for the sample dapp with the Dabao", 
   await expect(page.getByText(/^Sent for /)).toBeVisible({ timeout: 300_000 });
   await shot(dapp, "6-dapp-sent");
   await expect.poll(() => rpc("eth_getCode", account, "latest"), { timeout: 30_000 }).not.toBe("0x");
-  void before;
+  await expect.poll(async () => BigInt(await rpc("eth_getTransactionCount", account, "latest")), { timeout: 30_000 }).toBeGreaterThanOrEqual(before);
+  await dapp.mouse.click(5, 5);
+
+  // two transactions from the app go in one operation, with one touch
+  for (let i = 0; i < 2; i++) {
+    await dapp.getByRole("button", { name: "eth_sendTransaction" }).click();
+    await expect(request).toHaveCount(i + 1, { timeout: 30_000 });
+    await dapp.mouse.click(5, 5);
+  }
+  await shot(page, "7-two-requests");
+  press();
+  await page.getByRole("button", { name: "All 2 in one" }).click();
+  await expect(page.getByText(/^Sent for /)).toBeVisible({ timeout: 300_000 });
+  await expect(request).toHaveCount(0);
+  await shot(page, "8-sent-together");
 });

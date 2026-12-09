@@ -3,7 +3,7 @@
 // Sepolia say), whose impersonated account plays a browser wallet: set the chain up, add funds, send with a
 // touch. Screenshots go to $SHOTS if set.
 import { expect, test } from "@playwright/test";
-import { addFunds, openEthPq, press, REAL, RPC, rpc, testWallet } from "./ethpq-wallet";
+import { accountOf, addFunds, openEthPq, press, REAL, RPC, rpc, testWallet } from "./ethpq-wallet";
 
 test.skip(!RPC || process.env.TIFFIN_RELAY !== "board", "needs TIFFIN_RELAY=board and ETHPQ_RPC");
 
@@ -39,7 +39,7 @@ test("sends from the post-quantum account with a touch", async ({ page }, info) 
   await shot("4-sent");
   // a public RPC's nodes may be a block behind
   await expect.poll(async () => BigInt(await rpc("eth_getBalance", BEEF, "latest")), { timeout: 30_000 }).toBe(before + 10n ** 14n);
-  const account = (await page.locator("code").filter({ hasText: /^0x[0-9a-fA-F]{40}$/ }).nth(1).textContent())!;
+  const account = await accountOf(page);
   const allowance = () => rpc("eth_call", { to: USDC, data: "0xdd62ed3e" + account.slice(2).toLowerCase().padStart(64, "0") + BEEF.slice(2).toLowerCase().padStart(64, "0") }, "latest");
   await expect.poll(async () => BigInt(await allowance()), { timeout: 30_000 }).toBe(5n);
 });

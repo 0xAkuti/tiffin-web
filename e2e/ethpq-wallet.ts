@@ -69,9 +69,10 @@ export async function testWallet(page: Page): Promise<string> {
 export async function openEthPq(page: Page, shot: (name: string) => Promise<unknown> = async () => undefined) {
   await page.goto("/?relay#/");
   await page.getByRole("navigation", { name: "Your apps" }).getByRole("link", { name: "Ethereum PQ" }).click();
-  await expect(page.getByText(/^0x[0-9a-f]{64}$/)).toBeVisible({ timeout: 120_000 });
-  await page.getByRole("button", { name: "Connect" }).click();
-  await expect(page.getByText(`Test wallet · Sepolia`)).toBeVisible({ timeout: 60_000 });
+  // the key first (it may still be made), then the wallet
+  await page.getByRole("button", { name: "Connect" }).click({ timeout: 120_000 });
+  await expect(page.getByText("Paid by Test wallet")).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByText("Sepolia").first()).toBeVisible();
   await shot("1-connected");
   const setup = page.getByRole("button", { name: "Set up on Sepolia" });
   if (await setup.isVisible({ timeout: 15_000 }).catch(() => false)) {
@@ -82,7 +83,11 @@ export async function openEthPq(page: Page, shot: (name: string) => Promise<unkn
 }
 
 export async function addFunds(page: Page, eth: string) {
+  await page.getByRole("button", { name: "Add funds" }).click();
   await page.getByLabel("Add funds from your wallet").fill(eth);
   await page.getByRole("button", { name: "Add", exact: true }).click();
   await expect(page.getByText(`Added ${eth} ETH`)).toBeVisible({ timeout: 120_000 });
 }
+
+/** The post-quantum account's address, as the page shows it. */
+export const accountOf = async (page: Page) => (await page.locator("[data-address]").getAttribute("data-address"))!;
