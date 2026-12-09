@@ -87,7 +87,8 @@ export async function addFunds(page: Page, eth: string) {
   const form = page.getByRole("dialog", { name: "Add funds" });
   await form.getByLabel("Amount").fill(eth);
   await form.getByRole("button", { name: "Add", exact: true }).click();
-  await expect(page.getByText(`Added ${eth} ETH`)).toBeVisible({ timeout: 120_000 });
+  await expect(form.getByText(`Added ${eth} ETH`)).toBeVisible({ timeout: 120_000 });
+  await form.getByRole("button", { name: "Done" }).click();
 }
 
 /** The post-quantum account's address, as the page shows it. */

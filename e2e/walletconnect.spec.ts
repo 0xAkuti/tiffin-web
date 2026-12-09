@@ -79,7 +79,7 @@ test("the Ethereum PQ page signs and sends for the sample dapp with the Dabao", 
   const shot = async (p: Page, name: string) => process.env.SHOTS && (await p.screenshot({ path: `${process.env.SHOTS}/wc-${name}.png`, fullPage: true }));
   await testWallet(page);
   await openEthPq(page);
-  await addFunds(page, REAL ? "0.002" : "0.01");
+  await addFunds(page, REAL ? "0.0003" : "0.01");
   const account = await accountOf(page);
 
   const dapp = await context.newPage();
@@ -112,6 +112,7 @@ test("the Ethereum PQ page signs and sends for the sample dapp with the Dabao", 
   press();
   await request.getByRole("button", { name: "Approve", exact: true }).click();
   await expect(page.getByText(/^Signed for /)).toBeVisible({ timeout: 120_000 });
+  await page.getByRole("button", { name: "Done" }).click();
   await expect(dapp.getByText(account).first()).toBeVisible({ timeout: 30_000 });
   await shot(dapp, "4-dapp-signed");
   // the dapp checks it with the account's isValidSignature (EIP-1271), once the account exists
@@ -127,7 +128,12 @@ test("the Ethereum PQ page signs and sends for the sample dapp with the Dabao", 
   await shot(page, "5-request-tx");
   press();
   await request.getByRole("button", { name: "Approve", exact: true }).click();
+  // the sheet shows how it goes, then what was sent
+  await expect(page.getByRole("dialog").getByText("Check on the chain")).toBeVisible();
   await expect(page.getByText(/^Sent for /)).toBeVisible({ timeout: 300_000 });
+  await expect(page.getByRole("link", { name: "View transaction" })).toBeVisible();
+  await shot(page, "6-sent");
+  await page.getByRole("button", { name: "Done" }).click();
   await shot(dapp, "6-dapp-sent");
   await expect.poll(() => rpc("eth_getCode", account, "latest"), { timeout: 30_000 }).not.toBe("0x");
   await expect.poll(async () => BigInt(await rpc("eth_getTransactionCount", account, "latest")), { timeout: 30_000 }).toBeGreaterThanOrEqual(before);
@@ -143,6 +149,7 @@ test("the Ethereum PQ page signs and sends for the sample dapp with the Dabao", 
   press();
   await request.getByRole("button", { name: "Approve 2" }).click();
   await expect(page.getByText(/^Sent for /)).toBeVisible({ timeout: 300_000 });
-  await expect(request).toHaveCount(0);
+  await page.getByRole("button", { name: "Done" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   await shot(page, "8-sent-together");
 });
