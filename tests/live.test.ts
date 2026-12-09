@@ -6,6 +6,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { sshKeys } from "../src/lib/tiffin/ssh";
 import { bytes, fromHex, hex, utf8 } from "../src/lib/tiffin/bytes";
 import { frameFind, type Frame } from "../src/lib/tiffin/frames";
 import { Transport, type Link, type OutFrame } from "../src/lib/tiffin/transport";
@@ -83,8 +84,9 @@ describe.skipIf(!process.env.TIFFIN_LIVE)("a real Dabao (read only)", () => {
   }, 120_000);
 
   it("gives the SSH key and the Authenticator's accounts without a touch", async () => {
-    const k = await t.request("io.github.0xakuti.tiffin.ssh", Uint8Array.of(1));
-    expect([k.length, k[0]]).toEqual([65, 0]);
+    const k = await sshKeys((p) => t.request("io.github.0xakuti.tiffin.ssh", p));
+    expect(k.ed25519).toMatch(/^ssh-ed25519 \S+ dabao$/);
+    expect(k.pq).toMatch(/^ssh-mldsa44-ed25519 \S{1828} dabao$/); // the SSH app 1.3 and later
     const s = await tf.snapshot();
     const totp = s.apps.find((a) => a.appId === "io.github.0xakuti.tiffin.totp" && a.host);
     if (totp) {

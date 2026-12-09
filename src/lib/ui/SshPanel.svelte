@@ -1,35 +1,45 @@
 <script lang="ts">
-  // The SSH app: its public key, for authorized_keys and for git signing.
-  import { base64 } from "@scure/base";
+  // The SSH app: its public keys, for authorized_keys and for git signing.
   import { session, message } from "../session.svelte";
-  import { bytes, utf8, u32 } from "../tiffin/bytes";
   import type { AppView } from "../tiffin/core";
+  import { sshKeys, type SshKeys } from "../tiffin/ssh";
   import CopyField from "./CopyField.svelte";
   import Icon from "./Icon.svelte";
+  import InfoTip from "./InfoTip.svelte";
 
   let { app }: { app: AppView } = $props();
 
-  let key = $state("");
+  let keys = $state<SshKeys | null>(null);
+  let pq = $state(true);
   let error = $state("");
-
-  const sshString = (b: Uint8Array) => bytes(u32(b.length).reverse(), b);
 
   $effect(() => {
     void app.key;
-    session.tiffin.t
-      .request(`${app.appId}@${app.key}`, Uint8Array.of(1))
-      .then((r) => {
-        if (r.length !== 65 || r[0] !== 0) throw new Error("Set up your Dabao first.");
-        key = `ssh-ed25519 ${base64.encode(bytes(sshString(utf8("ssh-ed25519")), sshString(r.slice(1, 33))))} dabao`;
-      })
+    sshKeys((p) => session.tiffin.t.request(`${app.appId}@${app.key}`, p))
+      .then((k) => (keys = k))
       .catch((e) => (error = message(e)));
   });
+
+  const key = $derived(keys && (pq && keys.pq ? keys.pq : keys.ed25519));
 </script>
 
 <h2 class="group-title">Public key</h2>
-{#if key}
+{#if keys && key}
+  {#if keys.pq}
+    <div class="seg" role="tablist" aria-label="Kind of key">
+      <button role="tab" aria-selected={pq} onclick={() => (pq = true)}>Post-quantum</button>
+      <button role="tab" aria-selected={!pq} onclick={() => (pq = false)}>Classic</button>
+    </div>
+  {/if}
   <CopyField value={key} label="Public key" wrap />
-  <p class="faint small hint">Add it to GitHub or a server’s <code>authorized_keys</code>.</p>
+  <p class="faint small hint">
+    {#if pq && keys.pq}
+      Add it to a server’s <code>authorized_keys</code>.
+      <InfoTip>Needs OpenSSH 10.6 or later. Safe against future quantum computers. GitHub doesn’t take it yet.</InfoTip>
+    {:else}
+      Add it to GitHub or a server’s <code>authorized_keys</code>.
+    {/if}
+  </p>
 {:else if error}
   <div class="callout danger"><Icon name="alert" /><span>{error}</span></div>
 {:else}
@@ -50,6 +60,9 @@
 <style>
   .hint {
     margin: 8px 4px 0;
+  }
+  .seg {
+    margin-bottom: 12px;
   }
   .sk {
     height: 64px;
