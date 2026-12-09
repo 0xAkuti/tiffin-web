@@ -186,7 +186,7 @@
 
   {#if !pq.key}
     <p class="muted">
-      {#if pq.keyError}<span class="danger-text">{pq.keyError}</span>
+      {#if pq.keyError}Couldn’t get the key <button class="btn sm" onclick={() => pq.loadKey()}><Icon name="refresh" size={14} /> Try again</button>
       {:else if pq.making}Making the key … {Math.round(pq.making * 100)}%
       {:else}Loading…{/if}
     </p>
@@ -217,9 +217,16 @@
           {/each}
         </div>
       {/if}
-    {:else if pq.chainError}
-      <div class="callout danger"><Icon name="alert" /><span>{pq.chainError}</span></div>
-    {:else if pq.missing}
+    {:else if pq.chainError && !pq.account}
+      <!-- the error itself was a toast -->
+      <div class="actions">
+        <button class="btn" onclick={() => pq.refresh()}><Icon name="refresh" size={14} /> Try again</button>
+        {#if pq.chainId !== SEPOLIA}<button class="btn" onclick={() => pq.switchTo(SEPOLIA)}>Use Sepolia</button>{/if}
+        {#if pq.address}<button class="btn" onclick={() => (connecting = true)}><Icon name="link" size={14} /> Connect app</button>{/if}
+      </div>
+    {/if}
+    <!-- what is known of the chain stays usable while it doesn't answer -->
+    {#if pq.wallet && pq.missing}
       <div class="callout">
         <Icon name="info" />
         <span>Not set up on {chainName(pq.chainId)} yet: {pq.missing} transactions from your wallet, once for everyone on this chain.</span>
@@ -230,7 +237,7 @@
     {:else if pq.account}
       <div class="actions">
         <button class="btn primary" onclick={() => (sending = true)}><Icon name="upload" size={14} /> Send</button>
-        <button class="btn" onclick={() => (adding = true)} disabled={!!pq.busy}><Icon name="plus" size={14} /> Add funds</button>
+        <button class="btn" onclick={() => (adding = true)}><Icon name="plus" size={14} /> Add funds</button>
         <button class="btn" onclick={() => (connecting = true)}><Icon name="link" size={14} /> Connect app</button>
       </div>
     {/if}
@@ -241,7 +248,7 @@
         <span class="small muted">Paid by {pq.wallet.name}</span>
         {#if pq.from}<Addr address={pq.from} chainId={pq.chainId} label="the wallet's address" />{/if}
         <span class="grow"></span>
-        {#if pq.chainId !== SEPOLIA}<button class="btn sm quiet" onclick={() => pq.switchTo(SEPOLIA)}>Use Sepolia</button>{/if}
+        {#if pq.chainId !== SEPOLIA && !pq.chainError}<button class="btn sm quiet" onclick={() => pq.switchTo(SEPOLIA)}>Use Sepolia</button>{/if}
         <button class="btn sm quiet" onclick={() => pq.disconnect()} aria-label="Disconnect the wallet"><Icon name="logout" size={14} /></button>
       </div>
     {/if}
@@ -508,9 +515,6 @@
   .addr {
     font-size: 0.85rem;
     overflow-wrap: anywhere;
-  }
-  .danger-text {
-    color: var(--danger, oklch(0.55 0.2 25));
   }
   .call {
     display: flex;

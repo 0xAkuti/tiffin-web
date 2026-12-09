@@ -50,12 +50,12 @@ const write = (k: string, v: unknown) => {
   }
 };
 
-/** A wallet's error, in words. */
+/** A wallet's error, in words: its first line (wallets built on viem add the request, the details, a version). */
 export function said(e: unknown): string {
-  const x = e as { code?: number; message?: string } | null;
+  const x = e as { code?: number; message?: string; shortMessage?: string } | null;
   if (x?.code === 4001) return "Cancelled in the wallet";
-  if (x && typeof x === "object" && "message" in x && typeof x.message === "string" && !(e instanceof Error)) return x.message;
-  return message(e);
+  const m = typeof x?.shortMessage === "string" ? x.shortMessage : x && typeof x === "object" && "message" in x && typeof x.message === "string" && !(e instanceof Error) ? x.message : message(e);
+  return m.split("\n")[0].trim() || m;
 }
 
 export const short = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
@@ -181,6 +181,7 @@ class EthPq {
       },
       (e) => {
         this.keyError = message(e);
+        toasts.show(`Couldn’t get the Dabao’s key: ${this.keyError}`, "error");
         this.making = null;
         this.loading = null;
         return null;
@@ -265,11 +266,15 @@ class EthPq {
   async refresh(): Promise<void> {
     const c = this.chain;
     if (!c) return;
-    this.chainError = "";
-    this.account = null;
-    this.funds = this.missing = null;
     try {
-      this.chainId = await c.id();
+      const id = await c.id();
+      // the same chain keeps what is shown until it is known again, or the chain doesn't answer
+      if (id !== this.chainId) {
+        this.account = null;
+        this.funds = this.missing = null;
+      }
+      this.chainId = id;
+      this.chainError = "";
       this.missing = (await PqAccount.missing(c)).length;
       const key = this.key ?? (await this.loadKey());
       if (!this.missing && key) {
@@ -278,7 +283,8 @@ class EthPq {
         this.funds = await this.account.funds();
       }
     } catch (e) {
-      this.chainError = said(e);
+      this.chainError = `${this.chainId ? `Your wallet can’t reach ${chainName(this.chainId)}` : "Your wallet’s network isn’t answering"}: ${said(e)}`;
+      toasts.show(this.chainError, "error");
     }
     if (this.wc && this.chainId && this.chainId !== this.toldChain) {
       if (this.toldChain) void this.wc.chainChanged(this.chainId);
