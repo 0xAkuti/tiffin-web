@@ -79,7 +79,7 @@ test("the Ethereum PQ page signs and sends for the sample dapp with the Dabao", 
   const shot = async (p: Page, name: string) => process.env.SHOTS && (await p.screenshot({ path: `${process.env.SHOTS}/wc-${name}.png`, fullPage: true }));
   await testWallet(page);
   await openEthPq(page);
-  await addFunds(page, "0.01");
+  await addFunds(page, REAL ? "0.002" : "0.01");
   const account = (await page.locator("code").filter({ hasText: /^0x[0-9a-fA-F]{40}$/ }).nth(1).textContent())!;
 
   const dapp = await context.newPage();
@@ -123,6 +123,6 @@ test("the Ethereum PQ page signs and sends for the sample dapp with the Dabao", 
   await request.getByRole("button", { name: "Approve with the Dabao" }).click();
   await expect(page.getByText(/^Sent for /)).toBeVisible({ timeout: 300_000 });
   await shot(dapp, "6-dapp-sent");
-  expect(await rpc("eth_getCode", account, "latest")).not.toBe("0x");
+  await expect.poll(() => rpc("eth_getCode", account, "latest"), { timeout: 30_000 }).not.toBe("0x");
   void before;
 });

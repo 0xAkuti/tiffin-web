@@ -3,7 +3,7 @@
 // Sepolia say), whose impersonated account plays a browser wallet: set the chain up, add funds, send with a
 // touch. Screenshots go to $SHOTS if set.
 import { expect, test } from "@playwright/test";
-import { addFunds, openEthPq, press, RPC, rpc, testWallet } from "./ethpq-wallet";
+import { addFunds, openEthPq, press, REAL, RPC, rpc, testWallet } from "./ethpq-wallet";
 
 test.skip(!RPC || process.env.TIFFIN_RELAY !== "board", "needs TIFFIN_RELAY=board and ETHPQ_RPC");
 
@@ -15,7 +15,7 @@ test("sends from the post-quantum account with a touch", async ({ page }, info) 
   const shot = async (name: string) => process.env.SHOTS && (await page.screenshot({ path: `${process.env.SHOTS}/ethpq-${name}.png`, fullPage: true }));
 
   await openEthPq(page, shot);
-  await addFunds(page, "0.01");
+  await addFunds(page, REAL ? "0.002" : "0.01");
   await shot("2-funded");
 
   // two calls in one: ETH to someone, and an approve on Sepolia's USDC (a proxy, verified on Sourcify)
@@ -37,8 +37,9 @@ test("sends from the post-quantum account with a touch", async ({ page }, info) 
   await expect(page.getByText("Sent 2 calls")).toBeVisible({ timeout: 300_000 });
   await expect(page.getByText("Sent.")).toBeVisible();
   await shot("4-sent");
-  expect(BigInt(await rpc("eth_getBalance", BEEF, "latest"))).toBe(before + 10n ** 14n);
+  // a public RPC's nodes may be a block behind
+  await expect.poll(async () => BigInt(await rpc("eth_getBalance", BEEF, "latest")), { timeout: 30_000 }).toBe(before + 10n ** 14n);
   const account = (await page.locator("code").filter({ hasText: /^0x[0-9a-fA-F]{40}$/ }).nth(1).textContent())!;
-  const allowance = await rpc("eth_call", { to: USDC, data: "0xdd62ed3e" + account.slice(2).toLowerCase().padStart(64, "0") + BEEF.slice(2).toLowerCase().padStart(64, "0") }, "latest");
-  expect(BigInt(allowance)).toBe(5n);
+  const allowance = () => rpc("eth_call", { to: USDC, data: "0xdd62ed3e" + account.slice(2).toLowerCase().padStart(64, "0") + BEEF.slice(2).toLowerCase().padStart(64, "0") }, "latest");
+  await expect.poll(async () => BigInt(await allowance()), { timeout: 30_000 }).toBe(5n);
 });
