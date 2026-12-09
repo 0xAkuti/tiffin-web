@@ -14,6 +14,7 @@ export default defineConfig({
     command: "rm -rf .dev-state && npx vite --configLoader bundle --port 5199 --strictPort",
     url: "http://localhost:5199",
     reuseExistingServer: false,
-    env: { TIFFIN_RELAY: "fake" },
+    // board: e2e/ethpq.spec.ts on a real Dabao
+    env: { TIFFIN_RELAY: process.env.TIFFIN_RELAY ?? "fake" },
   },
 });

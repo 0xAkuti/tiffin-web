@@ -18,6 +18,7 @@ import { schnorr } from "@noble/curves/secp256k1.js";
 import { conversationKey, nip44Decrypt, NOSTR_APP_ID, NostrDevice, npub, verifyEvent } from "../src/lib/tiffin/nostr";
 import { BLACKJACK_APP_ID, BlackjackClient, cardName, checkHand, DICE_APP_ID, DiceClient, Outcome, random, total } from "../src/lib/tiffin/games";
 import { Passwords, PASSWORDS_APP_ID } from "../src/lib/tiffin/passwords";
+import { Chain, EthPqDevice, ETHPQ_APP_ID, PqAccount, type Eip1193 } from "../src/lib/tiffin/ethpq";
 
 class BoardLink implements Link {
   readonly label = "board bridge";
@@ -185,4 +186,57 @@ describe.skipIf(!process.env.TIFFIN_LIVE)("a real Dabao: dice, blackjack and pas
     expect(made).toMatch(/[!#$%&*+\-=?@^_]/);
     expect(await pw.generate(8, 4)).toMatch(/^\d{8}$/);
   }, 300_000);
+});
+
+// A test chain stands in for the browser wallet's: ETHPQ_RPC is anvil (a fork of Sepolia, say), whose
+// impersonated account plays the wallet.
+describe.skipIf(!process.env.TIFFIN_LIVE || !process.env.ETHPQ_RPC)("a real Dabao: a post-quantum account on a test chain", () => {
+  const t = new Transport(new BoardLink());
+  const tf = new Tiffin(() => t, async () => false, memoryKeys());
+  const press = () => execFileSync(join(TIFFIN, "tools/board"), ["console", "press"]);
+  const rpc = async (method: string, ...params: unknown[]) => {
+    const r = await (await fetch(process.env.ETHPQ_RPC!, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }) })).json();
+    if (r.error) throw Object.assign(new Error(r.error.message), { code: r.error.code });
+    return r.result;
+  };
+  const wallet = (me: string): Eip1193 => ({
+    request: ({ method, params = [] }) => (method === "eth_requestAccounts" || method === "eth_accounts" ? Promise.resolve([me]) : rpc(method, ...params)),
+  });
+  const someone = async (code = "0x") => {
+    const a = "0x" + [...crypto.getRandomValues(new Uint8Array(20))].map((b) => b.toString(16).padStart(2, "0")).join("");
+    await rpc("anvil_setBalance", a, "0x8AC7230489E80000");
+    await rpc("anvil_impersonateAccount", a);
+    if (code !== "0x") await rpc("anvil_setCode", a, code);
+    return a;
+  };
+
+  it("sets the chain up, funds the account and sends from it with a touch", async () => {
+    const a = (await tf.snapshot()).apps.find((x) => x.appId === ETHPQ_APP_ID && x.state === "running");
+    expect(a, "the Ethereum PQ app running on the board").toBeTruthy();
+    const dev = new EthPqDevice(t, `${a!.appId}@${a!.key}`);
+    const key = await dev.key();
+    const me = await someone();
+    const chain = new Chain(wallet(me));
+    const steps: string[] = [];
+    await PqAccount.deploy(chain, me, (name) => steps.push(name));
+    console.log("deployed:", steps.join(", ") || "nothing, it was there");
+    expect(await PqAccount.missing(chain)).toEqual([]);
+    const acc = await PqAccount.of(chain, key);
+    await chain.receipt(await chain.send({ from: me, to: acc.address, value: 10n ** 16n }));
+    const to = "0x000000000000000000000000000000000000bEEF";
+    const before = await chain.balance(to);
+    for (const first of [true, false]) {
+      let touched = false;
+      const tx = await acc.send({ from: me, to, value: 10n ** 14n }, async (h) => {
+        press();
+        return dev.sign(h, () => (touched = true), () => undefined);
+      }, () => undefined);
+      console.log(`account ${acc.address}${first ? " (made now)" : ""}: sent in ${tx}`);
+      expect(touched).toBe(true);
+    }
+    expect(await chain.balance(to)).toBe(before + 2n * 10n ** 14n);
+    // the EntryPoint takes no operation from an account with code
+    const smart = await someone("0xef0100" + "11".repeat(20));
+    await expect(acc.send({ from: smart, to, value: 1n }, async () => new Uint8Array(), () => undefined)).rejects.toThrow(/smart account/);
+  }, 600_000);
 });
