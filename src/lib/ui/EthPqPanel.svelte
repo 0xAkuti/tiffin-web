@@ -428,6 +428,12 @@
       <div class="row">
         <span class="row-ico"><Icon name="shield" /></span>
         <span class="row-text"><span>Account</span><code class="sub addr">{pq.address}</code></span>
+        <span class="row-end">
+          {@render copyButton(pq.address, "the account's address")}
+          {#if pq.wallet && explorer(pq.chainId, "address", pq.address)}
+            <a class="btn sm quiet" href={explorer(pq.chainId, "address", pq.address)} target="_blank" rel="noopener" aria-label="Open the account in the explorer"><Icon name="external" size={14} /></a>
+          {/if}
+        </span>
       </div>
     {/if}
   </div>
