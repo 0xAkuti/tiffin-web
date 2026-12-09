@@ -1,7 +1,8 @@
 <script lang="ts">
   // The ethpq app: a smart account on the browser wallet's chain that only the Dabao's post-quantum key
-  // can spend from (tiffin docs/ethpq.md): the account, then sending and the connected apps. The state is
-  // app-wide (ethpq.svelte.ts), and what apps ask shows in a sheet on every page (EthPqAsk).
+  // can spend from (tiffin docs/ethpq.md): the account with its actions (send, add funds, connect an app, each
+  // in a dialog), then the connected apps. The state is app-wide (ethpq.svelte.ts), and what apps ask shows in a
+  // sheet on every page (EthPqAsk).
   import { untrack } from "svelte";
   import { message } from "../session.svelte";
   import { attention } from "../attention.svelte";
@@ -20,7 +21,7 @@
 
   let { app }: { app: AppView } = $props();
 
-  let tab = $state<"send" | "apps">("send");
+  let sending = $state(false);
   let adding = $state(false);
   let fundAmount = $state("0.01");
   let wcLink = $state("");
@@ -63,7 +64,6 @@
   });
 
   const balance = $derived(pq.funds ? pq.funds.balance + pq.funds.deposit : null);
-  const tabs = $derived(!!pq.address || !!pq.wallet);
 
   /** Looks at what is at a call's address: an account, or a contract, verified on Sourcify or not. */
   async function inspect(i: number) {
@@ -134,11 +134,14 @@
       toasts.show(message(e), "error");
       return;
     }
-    await pq.send(list, describe(list));
+    // the page shows how it goes; the form stays as it was if it fails
+    sending = false;
+    if (await pq.send(list, describe(list))) calls = [newCall()];
   }
 
-  async function fund() {
-    if (await pq.fund(fundAmount)) adding = false;
+  function fund() {
+    adding = false;
+    void pq.fund(fundAmount);
   }
 
   async function pair(link = wcLink) {
@@ -225,26 +228,11 @@
         <button class="btn primary" onclick={() => pq.setup()} disabled={!!pq.busy}>{pq.busy === "setup" ? "Setting up…" : `Set up on ${chainName(pq.chainId)}`}</button>
       </div>
     {:else if pq.account}
-      {#if adding}
-        <form
-          class="inline"
-          onsubmit={(e) => {
-            e.preventDefault();
-            void fund();
-          }}
-        >
-          <label class="sr-only" for="pq-fund">Add funds from your wallet</label>
-          <input id="pq-fund" type="text" inputmode="decimal" autocomplete="off" bind:value={fundAmount} />
-          <span class="unit">ETH</span>
-          <button class="btn primary" type="submit" disabled={!!pq.busy}>{pq.busy === "fund" ? "Adding…" : "Add"}</button>
-          <button class="btn quiet" type="button" onclick={() => (adding = false)}>Cancel</button>
-        </form>
-      {:else}
-        <div class="actions">
-          <button class="btn" onclick={() => (adding = true)}><Icon name="plus" size={14} /> Add funds</button>
-          <button class="btn" onclick={() => (connecting = true)}><Icon name="link" size={14} /> Connect app</button>
-        </div>
-      {/if}
+      <div class="actions">
+        <button class="btn primary" onclick={() => (sending = true)}><Icon name="upload" size={14} /> Send</button>
+        <button class="btn" onclick={() => (adding = true)} disabled={!!pq.busy}><Icon name="plus" size={14} /> Add funds</button>
+        <button class="btn" onclick={() => (connecting = true)}><Icon name="link" size={14} /> Connect app</button>
+      </div>
     {/if}
 
     {#if pq.wallet}
@@ -280,113 +268,104 @@
   </div>
 {/if}
 
-{#if tabs}
-  <div class="seg tabs" role="tablist" aria-label="Ethereum PQ">
-    <button role="tab" aria-selected={tab === "send"} onclick={() => (tab = "send")}><Icon name="upload" size={15} /> Send</button>
-    <button role="tab" aria-selected={tab === "apps"} onclick={() => (tab = "apps")}>
-      <Icon name="link" size={15} /> Apps
-      {#if pq.sessions.length}<span class="n">{pq.sessions.length}</span>{/if}
-    </button>
+{#if pq.sessions.length}
+  <div class="apps-head">
+    <h2 class="group-title">Connected apps</h2>
+    {#if attention.permission === "default"}<button class="btn sm quiet" onclick={() => attention.allow()}>Turn on notifications</button>{/if}
   </div>
-
-  {#if tab === "send"}
-    {#if !pq.account}
-      <p class="muted small pane">{pq.wallet ? "Set up the account on this chain first." : "Connect a wallet first."}</p>
-    {:else}
-      <div class="pane">
-        {#each calls as x, i (i)}
-          <div class="call" class:many={calls.length > 1}>
-            {#if calls.length > 1}
-              <div class="call-head">
-                <span class="faint small">Call {i + 1}</span>
-                <button class="btn sm quiet" onclick={() => calls.splice(i, 1)} aria-label="Remove call {i + 1}"><Icon name="x" size={14} /></button>
-              </div>
-            {/if}
-            <label class="field" for="pq-to-{i}">
-              To
-              <input id="pq-to-{i}" type="text" autocomplete="off" spellcheck="false" class="mono" bind:value={x.to} placeholder="0x…" oninput={() => void inspect(i)} />
-              <span class="hint">
-                {#if x.what === "looking"}Looking it up…
-                {:else if x.what === "account"}An account
-                {:else if x.what === "verified"}{x.name}, verified on Sourcify
-                {:else if x.what === "unverified"}A contract{x.name ? ` (${x.name})` : ""} not verified on Sourcify: enter call data
-                {:else if x.what === "error"}Couldn’t look it up{/if}
-              </span>
-            </label>
-            {#if x.what === "verified"}
-              <label class="field" for="pq-fn-{i}">
-                Function
-                <select id="pq-fn-{i}" bind:value={x.fn} onchange={() => (x.args = [])}>
-                  <option value="">Call data, typed in</option>
-                  {#each x.functions as f (signature(f))}<option value={signature(f)}>{signature(f)}</option>{/each}
-                </select>
-              </label>
-            {/if}
-            {#if fnOf(x)}
-              {#each fnOf(x)?.inputs ?? [] as p, j (j)}
-                <label class="field" for="pq-arg-{i}-{j}">
-                  <span>{p.name || `Argument ${j + 1}`} <span class="faint mono small">{canonical(p)}</span></span>
-                  <input id="pq-arg-{i}-{j}" type="text" autocomplete="off" spellcheck="false" class:mono={canonical(p) !== "string"} bind:value={x.args[j]} placeholder={canonical(p).endsWith("]") || canonical(p).startsWith("(") ? "[…] in JSON" : ""} />
-                </label>
-              {/each}
-            {:else if x.what === "verified" || x.what === "unverified"}
-              <label class="field" for="pq-data-{i}">
-                Call data
-                <textarea id="pq-data-{i}" rows="2" class="mono" spellcheck="false" bind:value={x.data} placeholder="0x…"></textarea>
-              </label>
-            {/if}
-            {#if x.what !== "verified" || !fnOf(x) || fnOf(x)?.stateMutability === "payable"}
-              <label class="field" for="pq-eth-{i}">
-                Amount
-                <span class="inline">
-                  <input id="pq-eth-{i}" type="text" inputmode="decimal" autocomplete="off" bind:value={x.eth} placeholder="0" />
-                  <span class="unit">ETH</span>
-                </span>
-              </label>
-            {/if}
-          </div>
-        {/each}
-        <div class="actions">
-          <button class="btn quiet" onclick={() => calls.push(newCall())} disabled={!!pq.busy}><Icon name="plus" size={14} /> Add a call</button>
-          <span class="grow"></span>
-          <button class="btn primary" onclick={send} disabled={!!pq.busy || !pq.key}>{pq.busy === "send" ? "Sending…" : "Send"}</button>
-        </div>
-        {#if calls.length > 1}<p class="faint small">The calls go together: if one fails, none happens.</p>{/if}
+  <div class="group">
+    {#each pq.sessions as x (x.topic)}
+      <div class="row">
+        <span class="row-ico"><PeerIcon name={x.peer.name} url={x.peer.url} icons={x.peer.icons} size={24} /></span>
+        <span class="row-text"><span>{x.peer.name}</span><span class="sub">{host(x.peer.url)}{pq.wcUp ? "" : " · connecting…"}</span></span>
+        <span class="row-end">
+          <button class="btn sm quiet" onclick={() => pq.disconnectApp(x.topic)} aria-label="Disconnect {x.peer.name}"><Icon name="logout" size={14} /></button>
+        </span>
       </div>
-    {/if}
-  {:else}
-    <div class="pane">
-      {#if pq.sessions.length}
-        <div class="group">
-          {#each pq.sessions as x (x.topic)}
-            <div class="row">
-              <span class="row-ico"><PeerIcon name={x.peer.name} url={x.peer.url} icons={x.peer.icons} size={24} /></span>
-              <span class="row-text"><span>{x.peer.name}</span><span class="sub">{host(x.peer.url)}{pq.wcUp ? "" : " · connecting…"}</span></span>
-              <span class="row-end">
-                <button class="btn sm quiet" onclick={() => pq.disconnectApp(x.topic)} aria-label="Disconnect {x.peer.name}"><Icon name="logout" size={14} /></button>
-              </span>
-            </div>
-          {/each}
-        </div>
-      {:else}
-        <p class="muted small">No apps yet</p>
-      {/if}
-      {#if pq.address}
-        <div class="actions">
-          <button class="btn" onclick={() => (connecting = true)}><Icon name="link" size={14} /> Connect app</button>
-        </div>
-      {/if}
-      {#if attention.permission === "default"}
-        <div class="callout">
-          <Icon name="info" />
-          <span>Get a notification when an app asks while you’re elsewhere.</span>
-          <button class="btn sm" onclick={() => attention.allow()}>Turn on</button>
-        </div>
-      {/if}
-      <p class="faint small">Apps reach the Dabao while Tiffin is open in this browser, on any page.</p>
-    </div>
-  {/if}
+    {/each}
+  </div>
 {/if}
+
+<Dialog bind:open={sending} title="Send" subtitle={pq.chainId ? `From the account on ${chainName(pq.chainId)}` : ""} wide>
+    {#each calls as x, i (i)}
+      <div class="call" class:many={calls.length > 1}>
+        {#if calls.length > 1}
+          <div class="call-head">
+            <span class="faint small">Call {i + 1}</span>
+            <button class="btn sm quiet" onclick={() => calls.splice(i, 1)} aria-label="Remove call {i + 1}"><Icon name="x" size={14} /></button>
+          </div>
+        {/if}
+        <label class="field" for="pq-to-{i}">
+          To
+          <input id="pq-to-{i}" type="text" autocomplete="off" spellcheck="false" class="mono" bind:value={x.to} placeholder="0x…" oninput={() => void inspect(i)} />
+          <span class="hint">
+            {#if x.what === "looking"}Looking it up…
+            {:else if x.what === "account"}An account
+            {:else if x.what === "verified"}{x.name}, verified on Sourcify
+            {:else if x.what === "unverified"}A contract{x.name ? ` (${x.name})` : ""} not verified on Sourcify: enter call data
+            {:else if x.what === "error"}Couldn’t look it up{/if}
+          </span>
+        </label>
+        {#if x.what === "verified"}
+          <label class="field" for="pq-fn-{i}">
+            Function
+            <select id="pq-fn-{i}" bind:value={x.fn} onchange={() => (x.args = [])}>
+              <option value="">Call data, typed in</option>
+              {#each x.functions as f (signature(f))}<option value={signature(f)}>{signature(f)}</option>{/each}
+            </select>
+          </label>
+        {/if}
+        {#if fnOf(x)}
+          {#each fnOf(x)?.inputs ?? [] as p, j (j)}
+            <label class="field" for="pq-arg-{i}-{j}">
+              <span>{p.name || `Argument ${j + 1}`} <span class="faint mono small">{canonical(p)}</span></span>
+              <input id="pq-arg-{i}-{j}" type="text" autocomplete="off" spellcheck="false" class:mono={canonical(p) !== "string"} bind:value={x.args[j]} placeholder={canonical(p).endsWith("]") || canonical(p).startsWith("(") ? "[…] in JSON" : ""} />
+            </label>
+          {/each}
+        {:else if x.what === "verified" || x.what === "unverified"}
+          <label class="field" for="pq-data-{i}">
+            Call data
+            <textarea id="pq-data-{i}" rows="2" class="mono" spellcheck="false" bind:value={x.data} placeholder="0x…"></textarea>
+          </label>
+        {/if}
+        {#if x.what !== "verified" || !fnOf(x) || fnOf(x)?.stateMutability === "payable"}
+          <label class="field" for="pq-eth-{i}">
+            Amount
+            <span class="inline">
+              <input id="pq-eth-{i}" type="text" inputmode="decimal" autocomplete="off" bind:value={x.eth} placeholder="0" />
+              <span class="unit">ETH</span>
+            </span>
+          </label>
+        {/if}
+      </div>
+    {/each}
+    {#if calls.length > 1}<p class="faint small">The calls go together: if one fails, none happens.</p>{/if}
+  {#snippet actions()}
+    <button class="btn quiet" onclick={() => calls.push(newCall())}><Icon name="plus" size={14} /> Add a call</button>
+    <span class="grow"></span>
+    <button class="btn primary" onclick={send} disabled={!!pq.busy || !pq.key}>Send</button>
+  {/snippet}
+</Dialog>
+
+<Dialog bind:open={adding} title="Add funds" subtitle={pq.wallet ? `From ${pq.wallet.name}` : ""}>
+  <form
+    id="pq-fund-form"
+    class="field"
+    onsubmit={(e) => {
+      e.preventDefault();
+      fund();
+    }}
+  >
+    <label for="pq-fund">Amount</label>
+    <span class="inline">
+      <input id="pq-fund" type="text" inputmode="decimal" autocomplete="off" bind:value={fundAmount} />
+      <span class="unit">ETH</span>
+    </span>
+  </form>
+  {#snippet actions()}
+    <button class="btn primary" type="submit" form="pq-fund-form" disabled={!!pq.busy}>Add</button>
+  {/snippet}
+</Dialog>
 
 <Dialog bind:open={connecting} title="Connect app" subtitle={pq.projectId ? "In the app, choose WalletConnect" : ""} onclose={() => (scanning = false)}>
   {#if !pq.projectId}
@@ -420,6 +399,7 @@
       </span>
     </form>
     {#if scanning}<QrScan onfound={(t) => void pair(t)} />{/if}
+    <p class="faint small">Apps reach the Dabao while Tiffin is open in this browser.</p>
   {/if}
 </Dialog>
 
@@ -510,32 +490,27 @@
   .grow {
     flex: 1;
   }
+  .apps-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .apps-head {
+    margin-top: 28px;
+  }
+  .apps-head .group-title {
+    margin: 0 4px 8px;
+  }
+  .apps-head .btn {
+    color: var(--ink-3);
+  }
   .addr {
     font-size: 0.85rem;
     overflow-wrap: anywhere;
   }
   .danger-text {
     color: var(--danger, oklch(0.55 0.2 25));
-  }
-  .tabs {
-    margin: 22px 0 4px;
-  }
-  .tabs .n {
-    min-width: 18px;
-    padding: 0 5px;
-    border-radius: 9px;
-    background: var(--surface-2);
-    font-size: 0.75rem;
-    line-height: 18px;
-  }
-  .pane {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-    margin-top: 12px;
-  }
-  .pane p {
-    margin: 0;
   }
   .call {
     display: flex;
@@ -582,13 +557,8 @@
   .callout {
     margin-top: 12px;
   }
-  .pane .callout,
   .hero .callout {
     margin-top: 0;
-  }
-  .callout .btn {
-    margin-left: auto;
-    align-self: center;
   }
   .callout.progress {
     align-items: center;

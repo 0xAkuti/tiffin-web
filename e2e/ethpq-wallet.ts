@@ -84,8 +84,9 @@ export async function openEthPq(page: Page, shot: (name: string) => Promise<unkn
 
 export async function addFunds(page: Page, eth: string) {
   await page.getByRole("button", { name: "Add funds" }).click();
-  await page.getByLabel("Add funds from your wallet").fill(eth);
-  await page.getByRole("button", { name: "Add", exact: true }).click();
+  const form = page.getByRole("dialog", { name: "Add funds" });
+  await form.getByLabel("Amount").fill(eth);
+  await form.getByRole("button", { name: "Add", exact: true }).click();
   await expect(page.getByText(`Added ${eth} ETH`)).toBeVisible({ timeout: 120_000 });
 }
 
