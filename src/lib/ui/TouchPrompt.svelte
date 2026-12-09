@@ -3,6 +3,7 @@
   // <dialog> of its own: opened after any other dialog, the browser stacks it on top of them
   // (the top layer goes by the order they open, not by z-index).
   import { session } from "../session.svelte";
+  import { attention } from "../attention.svelte";
 
   let el: HTMLDialogElement | undefined = $state();
 
@@ -10,6 +11,13 @@
     if (!el) return;
     if (session.touch && !el.open) el.showModal();
     if (!session.touch && el.open) el.close();
+  });
+
+  // someone looking at another tab or window hears that the Dabao waits
+  $effect(() => {
+    const t = session.touch;
+    if (t) attention.notify("touch", t.hold ? "Hold PB1 on the Dabao" : "Touch PB1 on the Dabao", t.what);
+    else attention.clear("touch");
   });
 </script>
 

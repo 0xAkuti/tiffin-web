@@ -10,6 +10,7 @@
   import Icon from "./Icon.svelte";
   import InfoTip from "./InfoTip.svelte";
   import { toasts } from "./toast.svelte";
+  import { attention } from "../attention.svelte";
 
   let { app }: { app: AppView } = $props();
 
@@ -29,6 +30,7 @@
   });
 
   async function start() {
+    void attention.allow();
     starting = true;
     try {
       if (!(await ns.open())) throw new Error("The Nostr app isn’t running");

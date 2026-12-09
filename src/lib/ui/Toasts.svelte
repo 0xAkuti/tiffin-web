@@ -8,6 +8,7 @@
     <div class="toast {t.kind}">
       <span class="ic"><Icon name={t.kind === "error" ? "alert" : t.kind === "ok" ? "check-circle" : "info"} size={16} /></span>
       <span class="tx">{t.text}</span>
+      {#if t.action}<a class="act" href={t.action.href} onclick={() => toasts.dismiss(t.id)}>{t.action.label}</a>{/if}
       <button class="close" aria-label="Dismiss" onclick={() => toasts.dismiss(t.id)}><Icon name="x" size={14} /></button>
     </div>
   {/each}
@@ -61,6 +62,18 @@
   }
   .tx {
     flex: 1;
+  }
+  .act {
+    align-self: center;
+    font-weight: 600;
+    font-size: 0.88rem;
+    color: var(--brand);
+    text-decoration: none;
+    padding: 2px 6px;
+    border-radius: 5px;
+  }
+  .act:hover {
+    background: var(--surface-2);
   }
   .close {
     display: flex;

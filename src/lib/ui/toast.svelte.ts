@@ -5,6 +5,8 @@ export interface Toast {
   id: number;
   text: string;
   kind: "ok" | "error" | "info";
+  /** a link to where it can be acted on */
+  action?: { label: string; href: string };
 }
 
 let next = 1;
@@ -12,10 +14,10 @@ let next = 1;
 class Toasts {
   list = $state<Toast[]>([]);
 
-  show(text: string, kind: Toast["kind"] = "ok", ms = kind === "error" ? 7000 : 3500) {
+  show(text: string, kind: Toast["kind"] = "ok", ms = kind === "error" ? 7000 : 3500, action?: Toast["action"]) {
     const id = next++;
     // three at most: the newest
-    this.list = [...this.list, { id, text, kind }].slice(-3);
+    this.list = [...this.list, { id, text, kind, action }].slice(-3);
     setTimeout(() => this.dismiss(id), ms);
   }
 
