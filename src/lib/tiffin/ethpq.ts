@@ -7,6 +7,7 @@
 // tiffin's tools/ethpq-contracts).
 
 import { keccak_256 } from "@noble/hashes/sha3.js";
+import { calldata } from "./abi";
 import { bytes, fromHex, hex, utf8, type Bytes } from "./bytes";
 import type { Transport } from "./transport";
 
@@ -106,62 +107,6 @@ export class EthPqDevice {
 }
 
 const getU32le = (b: Uint8Array, at: number) => (b[at] | (b[at + 1] << 8) | (b[at + 2] << 16) | (b[at + 3] << 24)) >>> 0;
-
-// --- ABI encoding, just what these contracts need ---
-
-export type AbiType = "address" | "uint" | "bytes32" | "bytes" | { tuple: AbiType[] } | { array: AbiType };
-
-const isDynamic = (t: AbiType): boolean =>
-  t === "bytes" || (typeof t === "object" && ("array" in t || t.tuple.some(isDynamic)));
-const headSize = (t: AbiType): number => (typeof t === "object" && "tuple" in t && !isDynamic(t) ? t.tuple.reduce((n, x) => n + headSize(x), 0) : 32);
-
-function word(n: bigint): Bytes {
-  if (n < 0n || n >= 1n << 256n) throw new Error("number out of range");
-  return fromHex(n.toString(16).padStart(64, "0"));
-}
-
-const pad32 = (b: Uint8Array): Bytes => bytes(b, new Uint8Array((32 - (b.length % 32)) % 32));
-
-function encodeOne(t: AbiType, v: unknown): Bytes {
-  if (t === "address") {
-    const a = fromHex(strip(v as string));
-    if (a.length !== 20) throw new Error("not an address");
-    return bytes(new Uint8Array(12), a);
-  }
-  if (t === "uint") return word(v as bigint);
-  if (t === "bytes32") {
-    const b = v as Uint8Array;
-    if (b.length !== 32) throw new Error("not 32 bytes");
-    return bytes(b);
-  }
-  if (t === "bytes") {
-    const b = v as Uint8Array;
-    return bytes(word(BigInt(b.length)), pad32(b));
-  }
-  if ("tuple" in t) return encode(t.tuple, v as unknown[]);
-  const items = v as unknown[];
-  return bytes(word(BigInt(items.length)), encode(items.map(() => t.array), items));
-}
-
-/** The ABI encoding of `values` as `types`, one after the other (a tuple's). */
-export function encode(types: AbiType[], values: unknown[]): Bytes {
-  const heads: Bytes[] = [];
-  const tails: Bytes[] = [];
-  let tail = types.reduce((n, t) => n + headSize(t), 0);
-  types.forEach((t, i) => {
-    const e = encodeOne(t, values[i]);
-    if (isDynamic(t)) {
-      heads.push(word(BigInt(tail)));
-      tails.push(e);
-      tail += e.length;
-    } else heads.push(e);
-  });
-  return bytes(...heads, ...tails);
-}
-
-/** Call data of `signature` (as "name(type,…)", for its selector) with these arguments. */
-export const calldata = (signature: string, types: AbiType[], values: unknown[]): Bytes =>
-  bytes(keccak_256(utf8(signature)).subarray(0, 4), encode(types, values));
 
 const strip = (s: string) => s.replace(/^0x/i, "");
 export const toHex = (b: Uint8Array) => "0x" + hex(b);
@@ -273,6 +218,18 @@ export class Chain {
     return fromHex(strip(await this.rpc<string>("eth_call", { to, data: toHex(data) }, "latest")));
   }
 
+  /** Gas a transaction would take; throws, with the reason, if it would fail. */
+  async estimate(tx: { from: string; to: string; data?: Uint8Array; value?: bigint }): Promise<bigint> {
+    return BigInt(
+      await this.rpc<string>("eth_estimateGas", {
+        from: tx.from,
+        to: tx.to,
+        ...(tx.data ? { data: toHex(tx.data) } : {}),
+        ...(tx.value ? { value: "0x" + tx.value.toString(16) } : {}),
+      }),
+    );
+  }
+
   /** Sends a transaction from the wallet: its hash. */
   send(tx: { from: string; to: string; data?: Uint8Array; value?: bigint }): Promise<string> {
     return this.rpc<string>("eth_sendTransaction", {
@@ -333,22 +290,57 @@ export interface Contracts {
 /** The contracts, with their code (about 80 KB: loaded when needed). */
 export const loadContracts = async (): Promise<Contracts> => (await import("./ethpq-contracts.json")).default as Contracts;
 
+/** One call the account makes. */
+export interface Call {
+  to: string;
+  value: bigint;
+  data: Uint8Array;
+}
+
+/** Where the account's ETH is: its own balance, and its deposit for gas at the EntryPoint (what was left of
+ * what operations set aside, used first by the next). */
+export interface Funds {
+  balance: bigint;
+  deposit: bigint;
+}
+
+/** What sending takes: gas at most, and the price at most (to set aside), and the calls' gas. */
+export interface Plan {
+  calls: Call[];
+  callGas: bigint;
+  preGas: bigint;
+  maxFee: bigint;
+  tip: bigint;
+  /** the most the operation can cost, gas and the calls' ETH */
+  need: bigint;
+  /** whether the calls were tried on the chain first (not when they need the account made first) */
+  tried: boolean;
+}
+
 const NONE = "0x0000000000000000000000000000000000000000";
-const OP: AbiType = { tuple: ["address", "uint", "bytes", "bytes", "bytes32", "uint", "bytes32", "bytes", "bytes"] };
-const OP_SIG = "(address,uint256,bytes,bytes,bytes32,uint256,bytes32,bytes,bytes)";
+const OP = "(address,uint256,bytes,bytes,bytes32,uint256,bytes32,bytes,bytes)";
 // UserOperationEvent(bytes32 indexed userOpHash, address indexed sender, address indexed paymaster,
 // uint256 nonce, bool success, uint256 actualGasCost, uint256 actualGasUsed)
 const OP_EVENT = "0x" + hex(keccak_256(utf8("UserOperationEvent(bytes32,address,address,uint256,bool,uint256,uint256)")));
 const VERIFICATION_GAS = 600_000n;
-const CALL_GAS = 100_000n;
-/** About what an operation's calldata costs the wallet that submits it, for the account to pay back: at
- * most 64 gas a byte (Sepolia's floor price, 40 before). */
-const PRE_GAS = 21_000n + 64n * 7_800n;
-/** Gas an operation may cost the account, at most. */
-export const OP_GAS = VERIFICATION_GAS + CALL_GAS + PRE_GAS;
+/** About what the EntryPoint measures of an operation besides its calls: the signature's check, and making
+ * the account with its first. */
+const CHECK_GAS = 130_000n;
+const MAKE_GAS = 200_000n;
+/** What the EntryPoint does around them that it doesn't measure. */
+const AROUND_GAS = 25_000n;
+/** A call the chain couldn't try first. */
+const UNTRIED_CALL_GAS = 300_000n;
 
-const u128pair = (a: bigint, b: bigint) => bytes(word(a).subarray(16), word(b).subarray(16));
+const u128pair = (a: bigint, b: bigint) => {
+  const w = (n: bigint) => fromHex(n.toString(16).padStart(32, "0"));
+  return bytes(w(a), w(b));
+};
 const lastAddress = (w: Uint8Array) => checksum(hex(w.subarray(12, 32)));
+const uint = (w: Uint8Array) => BigInt(toHex(w.subarray(0, 32)));
+
+/** Gas of `data` as calldata at the prices every chain has had since 2019 (EIP-2028), with a transaction's 21,000. */
+const plainCalldataGas = (data: Uint8Array) => data.reduce((n, b) => n + (b ? 16n : 4n), 21_000n);
 
 export class PqAccount {
   private constructor(
@@ -381,52 +373,81 @@ export class PqAccount {
   /** The account of the Dabao's public `key` (the same on every chain); the contracts must be there. */
   static async of(chain: Chain, key: Bytes): Promise<PqAccount> {
     const c = await loadContracts();
-    const r = await chain.call(c.factory, calldata("getAddress(bytes32,address,uint256)", ["bytes32", "address", "uint"], [key, NONE, 0n]));
+    const r = await chain.call(c.factory, calldata("getAddress(bytes32,address,uint256)", [key, NONE, 0n]));
     return new PqAccount(chain, c, key, lastAddress(r));
   }
 
-  balance(): Promise<bigint> {
-    return this.chain.balance(this.address);
+  async funds(): Promise<Funds> {
+    const [balance, deposit] = await Promise.all([
+      this.chain.balance(this.address),
+      this.chain.call(this.c.entryPoint, calldata("balanceOf(address)", [this.address])).then(uint),
+    ]);
+    return { balance, deposit };
   }
 
-  /** Sends `value` to `to`: the Dabao signs, then the wallet's `from` submits. Returns the transaction's hash. */
-  async send(
-    o: { from: string; to: string; value: bigint },
-    sign: (hash: Bytes) => Promise<Bytes>,
-    submitting: () => void,
-  ): Promise<string> {
+  /** The account's call data for `calls`: one call, or a batch that stops at the first that fails. */
+  private static execute(calls: Call[]): Bytes {
+    if (calls.length === 1) return calldata("execute(address,uint256,bytes)", [calls[0].to, calls[0].value, calls[0].data]);
+    return calldata("executeBatch((address,uint256,bytes)[])", [calls.map((x) => [x.to, x.value, x.data])]);
+  }
+
+  /** Tries the calls on the chain and works out the gas and what the operation can cost. Throws if a call
+   * would fail. */
+  async plan(from: string, calls: Call[]): Promise<Plan> {
     const { chain, c } = this;
-    if (await chain.code(o.from)) {
+    if (!calls.length) throw new Error("Nothing to send");
+    const made = await chain.code(this.address);
+    let callGas: bigint;
+    let tried = false;
+    if (made) {
+      // as the EntryPoint will call it
+      callGas = await chain.estimate({ from: c.entryPoint, to: this.address, data: PqAccount.execute(calls) });
+      tried = true;
+    } else callGas = calls.reduce((n, x) => n + (x.data.length ? UNTRIED_CALL_GAS : 50_000n), 0n);
+    callGas = (callGas * 5n) / 4n + 20_000n;
+    // the wallet pays for the operation's calldata, which the EntryPoint doesn't measure: what this chain
+    // charges for it (with a floor price, as on Sepolia, it also covers some of what is measured)
+    const data = this.handleOps(await this.op(new Uint8Array(1 + SIG_LEN).fill(0xff), calls, callGas, 0n, 0n, 0n), from);
+    const charged = await chain.estimate({ from, to: from, data });
+    const measured = CHECK_GAS + (made ? 0n : MAKE_GAS) + callGas;
+    const plain = plainCalldataGas(data);
+    const preGas = (charged - measured > plain ? charged - measured : plain) + AROUND_GAS;
+    const [tip, maxFee] = await chain.fees();
+    const need = calls.reduce((n, x) => n + x.value, 0n) + (VERIFICATION_GAS + callGas + preGas) * maxFee;
+    return { calls, callGas, preGas, maxFee, tip, need, tried };
+  }
+
+  /** The operation, packed as handleOps takes it. */
+  private async op(sig: Uint8Array, calls: Call[], callGas: bigint, preGas: bigint, tip: bigint, maxFee: bigint): Promise<unknown[]> {
+    const { chain, c } = this;
+    const nonce = uint(await chain.call(c.entryPoint, calldata("getNonce(address,uint192)", [this.address, 0n])));
+    const init = (await chain.code(this.address))
+      ? new Uint8Array()
+      : bytes(fromHex(strip(c.factory)), calldata("createAccount(bytes32,address,uint256)", [this.key, NONE, 0n]));
+    return [this.address, nonce, init, PqAccount.execute(calls), u128pair(VERIFICATION_GAS, callGas), preGas, u128pair(tip, maxFee), new Uint8Array(), sig];
+  }
+
+  private handleOps(op: unknown[], beneficiary: string): Bytes {
+    return calldata(`handleOps(${OP}[],address)`, [[op], beneficiary]);
+  }
+
+  /** Sends what `plan` planned: the Dabao signs, then the wallet's `from` submits. Returns the transaction's hash. */
+  async send(from: string, p: Plan, sign: (hash: Bytes) => Promise<Bytes>, submitting: () => void): Promise<string> {
+    const { chain, c } = this;
+    if (await chain.code(from)) {
       // the EntryPoint takes operations only from an account without code (no EIP-7702 delegation)
       throw new Error("This wallet account is a smart account, which can’t submit it. Choose a plain account in your wallet.");
     }
-    const nonce = BigInt(toHex(await chain.call(c.entryPoint, calldata("getNonce(address,uint192)", ["address", "uint"], [this.address, 0n]))));
-    const init = (await chain.code(this.address))
-      ? new Uint8Array()
-      : bytes(fromHex(strip(c.factory)), calldata("createAccount(bytes32,address,uint256)", ["bytes32", "address", "uint"], [this.key, NONE, 0n]));
-    const [tip, maxFee] = await chain.fees();
-    const op = (sig: Uint8Array) => [
-      this.address,
-      nonce,
-      init,
-      calldata("execute(address,uint256,bytes)", ["address", "uint", "bytes"], [o.to, o.value, new Uint8Array()]),
-      u128pair(VERIFICATION_GAS, CALL_GAS),
-      PRE_GAS,
-      u128pair(tip, maxFee),
-      new Uint8Array(),
-      sig,
-    ];
-    const hash = await chain.call(c.entryPoint, calldata(`getUserOpHash(${OP_SIG})`, [OP], [op(new Uint8Array())]));
+    const unsigned = await this.op(new Uint8Array(), p.calls, p.callGas, p.preGas, p.tip, p.maxFee);
+    const hash = await chain.call(c.entryPoint, calldata(`getUserOpHash(${OP})`, [unsigned]));
     const sig = await sign(hash);
     submitting();
-    const tx = await chain.send({
-      from: o.from,
-      to: c.entryPoint,
-      data: calldata(`handleOps(${OP_SIG}[],address)`, [{ array: OP }, "address"], [[op(bytes([0], sig))], o.from]),
-    });
+    const op = [...unsigned.slice(0, 8), bytes([0], sig)];
+    const tx = await chain.send({ from, to: c.entryPoint, data: this.handleOps(op, from) });
     const r = await chain.receipt(tx);
     const event = r.logs.find((l) => l.topics[0] === OP_EVENT && l.address.toLowerCase() === c.entryPoint.toLowerCase());
-    if (!event || BigInt("0x" + strip(event.data).slice(64, 128)) !== 1n) throw new Error("The account didn’t send it");
+    if (!event) throw new Error("The EntryPoint didn’t take it");
+    if (BigInt("0x" + strip(event.data).slice(64, 128)) !== 1n) throw new Error("A call failed on chain; the account paid the gas");
     return tx;
   }
 }

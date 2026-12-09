@@ -9,7 +9,6 @@
   import {
     Chain,
     EthPqDevice,
-    OP_GAS,
     PqAccount,
     SEPOLIA,
     chainName,
@@ -19,8 +18,12 @@
     isAddress,
     parseEth,
     toHex,
+    type Call,
+    type Funds,
     type Wallet,
   } from "../tiffin/ethpq";
+  import { calldata, canonical, lookUp, parseType, parseValue, signature, type AbiFunction } from "../tiffin/abi";
+  import { fromHex } from "../tiffin/bytes";
   import { toasts } from "./toast.svelte";
   import Icon from "./Icon.svelte";
   import InfoTip from "./InfoTip.svelte";
@@ -41,14 +44,27 @@
   let missing = $state<number | null>(null);
   let chainError = $state("");
   let account = $state<PqAccount | null>(null);
-  let balance = $state<bigint | null>(null);
+  let funds = $state<Funds | null>(null);
 
   let busy = $state<"" | "connect" | "setup" | "fund" | "send">("");
   let step = $state("");
   let signed = $state<number | null>(null);
   let fundAmount = $state("0.01");
-  let to = $state("");
-  let amount = $state("0.001");
+  /** One call of what is sent, as typed in. */
+  interface CallForm {
+    to: string;
+    eth: string;
+    /** what is at `to`, once looked at */
+    what: "" | "looking" | "account" | "verified" | "unverified" | "error";
+    name: string;
+    functions: AbiFunction[];
+    /** the chosen function's signature, or "" for call data typed in */
+    fn: string;
+    args: string[];
+    data: string;
+  }
+  const newCall = (to = ""): CallForm => ({ to, eth: "", what: "", name: "", functions: [], fn: "", args: [], data: "" });
+  let calls = $state<CallForm[]>([newCall()]);
   let lastTx = $state<{ hash: string; chainId: number } | null>(null);
   let copied = $state("");
 
@@ -85,7 +101,7 @@
     wallet?.provider.removeListener?.("chainChanged", onChain);
     wallet = chain = account = null;
     from = "";
-    missing = balance = null;
+    missing = funds = null;
   }
   onDestroy(disconnect);
 
@@ -99,7 +115,7 @@
       chain = c;
       w.provider.on?.("accountsChanged", onAccounts);
       w.provider.on?.("chainChanged", onChain);
-      to ||= from;
+      if (!calls[0].to) calls[0].to = from;
       await refresh();
     } catch (e) {
       toasts.show(said(e), "error");
@@ -113,14 +129,16 @@
     const c = chain;
     chainError = "";
     account = null;
-    balance = missing = null;
+    funds = missing = null;
     try {
       chainId = await c.id();
       missing = (await PqAccount.missing(c)).length;
       if (!missing && key) {
         account = await PqAccount.of(c, key);
-        balance = await account.balance();
+        funds = await account.funds();
       }
+      for (const x of calls) x.what = "";
+      calls.forEach((_, i) => void inspect(i));
     } catch (e) {
       chainError = said(e);
     }
@@ -163,7 +181,7 @@
       const hash = await chain.send({ from, to: account.address, value });
       step = "Waiting for the chain";
       await chain.receipt(hash);
-      balance = await account.balance();
+      funds = await account.funds();
       toasts.show(`Added ${formatEth(value)} ETH`);
     } catch (e) {
       toasts.show(said(e), "error");
@@ -173,22 +191,89 @@
     }
   }
 
+  /** Looks at what is at a call's address: an account, or a contract, verified on Sourcify or not. */
+  async function inspect(i: number) {
+    const x = calls[i];
+    const to = x.to.trim();
+    if (!chain || !isAddress(to)) {
+      x.what = "";
+      return;
+    }
+    x.what = "looking";
+    try {
+      if (!(await chain.code(to))) {
+        Object.assign(x, { what: "account", functions: [], fn: "", name: "" });
+        return;
+      }
+      const v = await lookUp(chainId, to).catch(() => null);
+      if (x.to.trim() !== to) return;
+      if (v && v.functions.length) Object.assign(x, { what: "verified", name: v.name, functions: v.functions, fn: x.fn && v.functions.some((f) => signature(f) === x.fn) ? x.fn : "" });
+      else Object.assign(x, { what: "unverified", name: v?.name ?? "", functions: [], fn: "" });
+    } catch {
+      x.what = "error";
+    }
+  }
+
+  const fnOf = (x: CallForm) => x.functions.find((f) => signature(f) === x.fn);
+
+  /** A call from its form; throws with what is wrong. */
+  function callOf(x: CallForm, n: number): Call {
+    const where = calls.length > 1 ? `Call ${n + 1}: ` : "";
+    try {
+      if (!isAddress(x.to)) throw new Error("Enter the address, 0x and 40 hex digits");
+      const value = x.eth.trim() ? parseEth(x.eth) : 0n;
+      const f = fnOf(x);
+      if (f) {
+        if (value && f.stateMutability !== "payable") throw new Error(`${f.name} takes no ETH`);
+        const inputs = f.inputs ?? [];
+        const values = inputs.map((p, i) => {
+          try {
+            return parseValue(parseType(canonical(p)), x.args[i] ?? "");
+          } catch (e) {
+            throw new Error(`${p.name || `argument ${i + 1}`}: ${message(e)}`);
+          }
+        });
+        return { to: x.to.trim(), value, data: calldata(signature(f), values) };
+      }
+      const d = x.data.trim().replace(/^0x/i, "");
+      if (x.what !== "account" && d === "" && x.what !== "") {
+        if (!value) throw new Error("Choose a function, or enter call data");
+      }
+      return { to: x.to.trim(), value, data: d ? fromHex(d) : new Uint8Array() };
+    } catch (e) {
+      throw new Error(where + message(e));
+    }
+  }
+
+  /** What the touch is for, in a few words. */
+  function describe(list: Call[]): string {
+    if (list.length > 1) return `${list.length} calls`;
+    const [c] = list;
+    const f = fnOf(calls[0]);
+    if (f) return `${f.name} on ${calls[0].name || c.to.slice(0, 10)}`;
+    return c.data.length ? `A call to ${c.to.slice(0, 10)}…` : `Send ${formatEth(c.value)} ETH`;
+  }
+
   async function send() {
     if (!chain || !account) return;
     const acc = account;
     busy = "send";
     lastTx = null;
     try {
-      if (!isAddress(to)) throw new Error("Enter the address to send to, 0x and 40 hex digits");
-      const value = parseEth(amount);
-      const [, maxFee] = await chain.fees();
-      const need = value + OP_GAS * maxFee;
-      if ((await acc.balance()) < need) throw new Error(`The account needs about ${formatEth(need)} ETH for this, with gas. Add funds first.`);
-      step = "Getting it ready";
+      const list = calls.map(callOf);
+      step = "Trying it on the chain";
+      const plan = await acc.plan(from, list).catch((e) => {
+        throw new Error(`It would fail: ${said(e)}`);
+      });
+      const have = await acc.funds();
+      if (have.balance + have.deposit < plan.need) throw new Error(`The account needs up to ${formatEth(plan.need)} ETH for this, with gas. Add funds first.`);
+      const what = describe(list);
       const hash = await acc.send(
-        { from, to: to.trim(), value },
+        from,
+        plan,
         async (h) => {
-          session.touch = { what: `Send ${formatEth(value)} ETH`, hold: false };
+          step = "";
+          session.touch = { what, hold: false };
           try {
             return await device.sign(
               h,
@@ -203,10 +288,11 @@
         () => (step = "Confirm in your wallet, then wait for the chain"),
       );
       lastTx = { hash, chainId };
-      balance = await acc.balance();
-      toasts.show(`Sent ${formatEth(value)} ETH`);
+      funds = await acc.funds();
+      toasts.show(list.length > 1 ? `Sent ${list.length} calls` : list[0].data.length ? "Sent" : `Sent ${formatEth(list[0].value)} ETH`);
     } catch (e) {
       toasts.show(said(e), "error");
+      funds = await acc.funds().catch(() => funds);
     } finally {
       busy = "";
       step = "";
@@ -310,7 +396,9 @@
         <span class="row-ico"><Icon name="shield" /></span>
         <span class="row-text">
           <code class="addr">{account.address}</code>
-          <span class="sub">{balance === null ? "…" : `${formatEth(balance)} ETH`}</span>
+          <span class="sub">
+            {#if !funds}…{:else}{formatEth(funds.balance + funds.deposit)} ETH{#if funds.deposit}<span class="faint">{" · "}{formatEth(funds.deposit)} of it held for gas</span>{/if}{/if}
+          </span>
         </span>
         <span class="row-end">
           {@render copyButton(account.address, "the account's address")}
@@ -332,19 +420,64 @@
       </label>
     </div>
 
-    <h2 class="group-title">Send</h2>
-    <div class="form">
-      <label class="field" for="pq-to">
-        To
-        <input id="pq-to" type="text" autocomplete="off" spellcheck="false" class="mono" bind:value={to} placeholder="0x…" />
-      </label>
-      <label class="field" for="pq-amount">
-        Amount
-        <span class="inline">
-          <input id="pq-amount" type="text" inputmode="decimal" autocomplete="off" bind:value={amount} />
-          <span class="unit">ETH</span>
-        </span>
-      </label>
+    <h2 class="group-title">
+      Send
+      <InfoTip>Contracts verified on Sourcify (sourcify.dev) show their functions; this page asks it about each address. More than one call go together, and none happens if one fails.</InfoTip>
+    </h2>
+    {#each calls as x, i (i)}
+      <div class="call">
+        {#if calls.length > 1}
+          <div class="call-head">
+            <span class="faint small">Call {i + 1}</span>
+            <button class="btn sm" onclick={() => calls.splice(i, 1)} aria-label="Remove call {i + 1}"><Icon name="x" size={14} /></button>
+          </div>
+        {/if}
+        <label class="field" for="pq-to-{i}">
+          To
+          <input id="pq-to-{i}" type="text" autocomplete="off" spellcheck="false" class="mono" bind:value={x.to} placeholder="0x…" oninput={() => void inspect(i)} />
+          <span class="hint">
+            {#if x.what === "looking"}Looking it up…
+            {:else if x.what === "account"}An account
+            {:else if x.what === "verified"}{x.name}, verified on Sourcify
+            {:else if x.what === "unverified"}A contract{x.name ? ` (${x.name})` : ""} not verified on Sourcify: enter call data
+            {:else if x.what === "error"}Couldn’t look it up{/if}
+          </span>
+        </label>
+        {#if x.what === "verified"}
+          <label class="field" for="pq-fn-{i}">
+            Function
+            <select id="pq-fn-{i}" bind:value={x.fn} onchange={() => (x.args = [])}>
+              <option value="">Call data, typed in</option>
+              {#each x.functions as f (signature(f))}<option value={signature(f)}>{signature(f)}</option>{/each}
+            </select>
+          </label>
+        {/if}
+        {#if fnOf(x)}
+          {#each fnOf(x)?.inputs ?? [] as p, j (j)}
+            <label class="field" for="pq-arg-{i}-{j}">
+              <span>{p.name || `Argument ${j + 1}`} <span class="faint mono small">{canonical(p)}</span></span>
+              <input id="pq-arg-{i}-{j}" type="text" autocomplete="off" spellcheck="false" class:mono={canonical(p) !== "string"} bind:value={x.args[j]} placeholder={canonical(p).endsWith("]") || canonical(p).startsWith("(") ? "[…] in JSON" : ""} />
+            </label>
+          {/each}
+        {:else if x.what === "verified" || x.what === "unverified"}
+          <label class="field" for="pq-data-{i}">
+            Call data
+            <textarea id="pq-data-{i}" rows="2" class="mono" spellcheck="false" bind:value={x.data} placeholder="0x…"></textarea>
+          </label>
+        {/if}
+        {#if x.what !== "verified" || !fnOf(x) || fnOf(x)?.stateMutability === "payable"}
+          <label class="field" for="pq-eth-{i}">
+            Amount
+            <span class="inline">
+              <input id="pq-eth-{i}" type="text" inputmode="decimal" autocomplete="off" bind:value={x.eth} placeholder="0" />
+              <span class="unit">ETH</span>
+            </span>
+          </label>
+        {/if}
+      </div>
+    {/each}
+    <div class="actions">
+      <button class="btn" onclick={() => calls.push(newCall())} disabled={!!busy}><Icon name="plus" size={14} /> Add a call</button>
       <button class="btn primary" onclick={send} disabled={!!busy || !key}>{busy === "send" ? "Sending…" : "Send with the Dabao"}</button>
     </div>
   {/if}
@@ -385,8 +518,25 @@
     gap: 12px;
     margin: 14px 0 8px;
   }
-  .form > .btn {
-    align-self: flex-start;
+  .call {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 14px;
+    margin-bottom: 10px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--surface);
+  }
+  .call-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .actions {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
   }
   .inline {
     display: flex;
