@@ -342,6 +342,11 @@ export class WalletConnect {
   private pairings = new Map<string, Bytes>();
   private seen = new Set<string>();
 
+  /** the account it connects apps to */
+  get account(): string {
+    return this.o.account;
+  }
+
   constructor(private readonly o: Options) {
     this.storage = o.storage ?? (typeof localStorage !== "undefined" ? localStorage : undefined);
     let stored: Stored | null = null;

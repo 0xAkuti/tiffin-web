@@ -12,6 +12,7 @@
   import FirmwareDialog from "./lib/ui/FirmwareDialog.svelte";
   import { firmwareFlow } from "./lib/firmware.svelte";
   import { nostrSigner } from "./lib/nostr.svelte";
+  import { ethpq } from "./lib/ethpq.svelte";
   import Landing from "./routes/Landing.svelte";
   import Apps from "./routes/Apps.svelte";
   import AppPage from "./routes/AppPage.svelte";
@@ -54,6 +55,13 @@
   $effect(() => {
     void session.snapshot;
     void nostrSigner.resume();
+    void ethpq.resume();
+  });
+
+  // what waits for the person, in the tab's title: seen from other tabs
+  const waiting = $derived(ethpq.pending + (session.touch ? 1 : 0));
+  $effect(() => {
+    document.title = waiting ? `(${waiting}) Tiffin` : "Tiffin";
   });
 </script>
 
@@ -72,7 +80,8 @@
             <a href={href(`app/${a.key}`)} class:on={r.name === "app" && r.arg === a.key} aria-current={r.name === "app" && r.arg === a.key ? "page" : undefined}>
               <AppIcon appId={a.appId} title={a.title} size={22} />
               <span class="name">{a.title}</span>
-              {#if catalog.updateFor(a)}<span class="pip brand" title="Update available"></span>
+              {#if a.appId === ethpq.app?.appId && ethpq.pending}<span class="count" title="Waiting for you">{ethpq.pending}</span>
+              {:else if catalog.updateFor(a)}<span class="pip brand" title="Update available"></span>
               {:else if a.state === "stopped"}<span class="pip warn" title={a.status}></span>
               {:else if a.touchLeft}<span title="Unlocked"><Icon name="unlock" size={13} /></span>{/if}
             </a>
@@ -341,6 +350,18 @@
   }
   .pip.warn {
     background: var(--accent);
+  }
+  .count {
+    min-width: 18px;
+    height: 18px;
+    padding: 0 5px;
+    border-radius: 9px;
+    background: var(--brand);
+    color: var(--surface);
+    font-size: 0.72rem;
+    font-weight: 650;
+    display: grid;
+    place-items: center;
   }
   .pip.brand {
     background: var(--brand);
