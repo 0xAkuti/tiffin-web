@@ -368,7 +368,12 @@ export class PqAccount {
     for (const [i, x] of missing.entries()) {
       step(x.name, i, missing.length);
       await chain.receipt(await chain.send({ from, to: c.deployer, data: fromHex(strip(c.salt) + strip(x.initCode)) }));
-      if (!(await chain.code(x.address))) throw new Error(`${x.name} isn’t where it should be`);
+      // a node behind the one with the receipt may not have the code yet
+      let t = 0;
+      while (!(await chain.code(x.address))) {
+        if (++t > 10) throw new Error(`${x.name} isn’t where it should be`);
+        await sleep(1500);
+      }
     }
   }
 
