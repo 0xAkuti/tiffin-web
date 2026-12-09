@@ -178,7 +178,7 @@ class App {
     this.relay.subs.delete(this.pairing);
     const params = {
       relays: [{ protocol: "irn" }],
-      proposer: { publicKey: hex(x25519.getPublicKey(this.secret)), metadata: { name: "Test app", description: "", url: "https://app.example", icons: [] } },
+      proposer: { publicKey: hex(x25519.getPublicKey(this.secret)), metadata: { name: "Test app", description: "", url: "https://app.example", icons: ["javascript:alert(1)", "https://app.example/icon.png"] } },
       requiredNamespaces: {},
       optionalNamespaces: { eip155: { chains: ["eip155:11155111", "eip155:1"], methods: ["eth_sendTransaction", "personal_sign"], events: ["chainChanged"] } },
     };
@@ -230,7 +230,7 @@ describe("a session through a relay", () => {
     expect(relay.ids.every((x) => /^\d{19}$/.test(x))).toBe(true);
     expect(relay.urls[0]).toMatch(/^wss:\/\/relay\.walletconnect\.org\?auth=.*&projectId=p1$/);
     expect(proposals).toHaveLength(1);
-    expect(proposals[0]).toMatchObject({ id: 1, peer: { name: "Test app", url: "https://app.example" }, chains: [11155111, 1], unsupported: "" });
+    expect(proposals[0]).toMatchObject({ id: 1, peer: { name: "Test app", url: "https://app.example", icons: ["https://app.example/icon.png"] }, chains: [11155111, 1], unsupported: "" });
 
     const s = await wc.approve(proposals[0], [11155111]);
     await tick();

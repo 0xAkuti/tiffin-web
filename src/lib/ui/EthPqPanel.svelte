@@ -14,6 +14,7 @@
   import { toasts } from "./toast.svelte";
   import Icon from "./Icon.svelte";
   import InfoTip from "./InfoTip.svelte";
+  import PeerIcon from "./PeerIcon.svelte";
   import QrScan from "./QrScan.svelte";
 
   let { app }: { app: AppView } = $props();
@@ -155,7 +156,6 @@
     }
   }
 
-  const initial = (name: string) => (name.trim()[0] ?? "?").toUpperCase();
   const host = (url: string) => url.replace(/^https?:\/\//, "").replace(/\/.*$/, "");
   /** the first of a group of sends from one app, which can go in one operation */
   const firstOf = (r: Request) => pq.together(r)[0] === r;
@@ -167,8 +167,8 @@
   </button>
 {/snippet}
 
-{#snippet peer(name: string, url: string, icon?: string)}
-  <span class="peer-ico" aria-hidden="true">{#if icon}<img src={icon} alt="" width="32" height="32" />{:else}{initial(name)}{/if}</span>
+{#snippet peer(name: string, url: string, icons: string[])}
+  <PeerIcon {name} {url} {icons} />
   <span class="peer-text"><strong>{name}</strong><span class="faint small">{host(url)}</span></span>
 {/snippet}
 
@@ -178,7 +178,7 @@
     {#each pq.proposals as p (p.id)}
       <div class="ask" role="group" aria-label="{p.peer.name} wants to connect">
         <div class="ask-head">
-          {@render peer(p.peer.name, p.peer.url, p.peer.icons?.[0])}
+          {@render peer(p.peer.name, p.peer.url, p.peer.icons)}
           <span class="badge">New app</span>
         </div>
         <p class="ask-title">Wants to connect to your account{p.chains.length ? ` on ${p.chains.map(chainName).join(", ")}` : ""}</p>
@@ -194,7 +194,7 @@
       {@const group = pq.together(r)}
       <div class="ask" role="group" aria-label="Request from {r.peer.name}">
         <div class="ask-head">
-          {@render peer(r.peer.name, r.peer.url)}
+          {@render peer(r.peer.name, r.peer.url, r.peer.icons)}
           <span class="badge">{chainName(r.chainId || pq.chainId)}</span>
         </div>
         <p class="ask-title">{a.title}</p>
@@ -417,7 +417,7 @@
           <div class="group">
             {#each pq.sessions as x (x.topic)}
               <div class="row">
-                <span class="row-ico"><span class="peer-ico sm">{initial(x.peer.name)}</span></span>
+                <span class="row-ico"><PeerIcon name={x.peer.name} url={x.peer.url} icons={x.peer.icons} size={24} /></span>
                 <span class="row-text"><span>{x.peer.name}</span><span class="sub">{host(x.peer.url)}{pq.wcUp ? "" : " · connecting…"}</span></span>
                 <span class="row-end">
                   <button class="btn sm quiet" onclick={() => pq.disconnectApp(x.topic)} aria-label="Disconnect {x.peer.name}"><Icon name="logout" size={14} /></button>
@@ -511,28 +511,6 @@
   .ask-title {
     margin: 0;
     font-weight: 600;
-  }
-  .peer-ico {
-    width: 32px;
-    height: 32px;
-    flex: none;
-    display: grid;
-    place-items: center;
-    border-radius: 9px;
-    background: var(--surface-2);
-    color: var(--ink-2);
-    font-weight: 650;
-    overflow: hidden;
-  }
-  .peer-ico.sm {
-    width: 24px;
-    height: 24px;
-    border-radius: 7px;
-    font-size: 0.8rem;
-  }
-  .peer-ico img {
-    width: 100%;
-    height: 100%;
   }
   .peer-text {
     display: flex;

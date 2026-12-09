@@ -3,9 +3,9 @@ import { defineConfig, type Plugin } from "vite";
 import { relay } from "./scripts/relay";
 
 // what the built site may load: its own files; app indexes and packages from https sites; Nostr
-// relays (wss) for the remote signer
+// relays (wss) for the remote signer; connected Ethereum apps' icons, from their own sites
 const CSP =
-  "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; " +
+  "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; " +
   "connect-src 'self' https: wss:; object-src 'none'; base-uri 'self'; form-action 'none'";
 
 const csp = (): Plugin => ({

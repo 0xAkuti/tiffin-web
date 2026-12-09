@@ -18,6 +18,12 @@ export const RELAY_URL = "wss://relay.walletconnect.org";
 // --- keys and envelopes ---
 
 /** The key two sides share: HKDF-SHA256 (no salt or info) of their x25519 secret. */
+/** The app's icon: the first https one it names, kept with the session. */
+const iconOf = (icons: unknown): string[] => {
+  const i = Array.isArray(icons) ? icons.find((x) => typeof x === "string" && x.length < 512 && /^https:\/\/[^\s"'<>]+$/.test(x)) : undefined;
+  return i ? [i] : [];
+};
+
 export const sharedKey = (secret: Uint8Array, peer: Uint8Array): Bytes =>
   hkdf(sha256, x25519.getSharedSecret(secret, peer), undefined, undefined, 32) as Bytes;
 
@@ -453,7 +459,7 @@ export class WalletConnect {
     this.onProposal({
       id: m.id,
       pairing,
-      peer: { name: String(md.name ?? "An app"), description: String(md.description ?? ""), url: String(md.url ?? ""), icons: [] },
+      peer: { name: String(md.name ?? "An app"), description: String(md.description ?? ""), url: String(md.url ?? ""), icons: iconOf(md.icons) },
       peerKey: p.proposer.publicKey.toLowerCase(),
       chains: [...new Set([...req.chains, ...opt.chains])],
       required: req.chains,
