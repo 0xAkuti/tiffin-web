@@ -7,7 +7,7 @@
 // tiffin's tools/ethpq-contracts).
 
 import { keccak_256 } from "@noble/hashes/sha3.js";
-import { calldata } from "./abi";
+import { calldata, encodeList, parseType } from "./abi";
 import { bytes, fromHex, hex, utf8, type Bytes } from "./bytes";
 import type { Transport } from "./transport";
 
@@ -331,6 +331,8 @@ const MAKE_GAS = 200_000n;
 const AROUND_GAS = 25_000n;
 /** A call the chain couldn't try first. */
 const UNTRIED_CALL_GAS = 300_000n;
+/** ERC-6492's suffix, a quarter of it. */
+const ERC6492 = "6492649264926492";
 
 const u128pair = (a: bigint, b: bigint) => {
   const w = (n: bigint) => fromHex(n.toString(16).padStart(32, "0"));
@@ -429,6 +431,34 @@ export class PqAccount {
 
   private handleOps(op: unknown[], beneficiary: string): Bytes {
     return calldata(`handleOps(${OP}[],address)`, [[op], beneficiary]);
+  }
+
+  /** The digest the account checks a signature of `hash` against (EIP-1271): `hash` bound to this account
+   * and chain, as EIP-712 typed data (SimpleSphincsAccount's replaySafeHash). */
+  static replaySafeHash(chainId: number, address: string, hash: Uint8Array): Bytes {
+    const k = (s: string) => keccak_256(utf8(s));
+    const domain = keccak_256(
+      encodeList(["bytes32", "bytes32", "bytes32", "uint256", "address"].map(parseType), [
+        k("EIP712Domain(string name,string version,uint256 chainId,address verifyingContract)"),
+        k("SimpleSphincsAccount"),
+        k("1"),
+        BigInt(chainId),
+        address,
+      ]),
+    );
+    const message = keccak_256(bytes(k("SimpleSphincsAccountMessage(bytes32 hash)"), hash));
+    return keccak_256(bytes([0x19, 0x01], domain, message)) as Bytes;
+  }
+
+  /** A signature of `hash` that apps check with the account's isValidSignature (EIP-1271). Before the
+   * account is made on this chain, it comes with how to make it (ERC-6492), which apps check with viem or a
+   * universal validator. */
+  async signHash(hash: Uint8Array, sign: (digest: Bytes) => Promise<Bytes>): Promise<Bytes> {
+    const { chain, c } = this;
+    const sig = bytes([0], await sign(PqAccount.replaySafeHash(await chain.id(), this.address, hash)));
+    if (await chain.code(this.address)) return sig;
+    const make = calldata("createAccount(bytes32,address,uint256)", [this.key, NONE, 0n]);
+    return bytes(encodeList(["address", "bytes", "bytes"].map(parseType), [c.factory, make, sig]), fromHex(ERC6492.repeat(4)));
   }
 
   /** Sends what `plan` planned: the Dabao signs, then the wallet's `from` submits. Returns the transaction's hash. */
