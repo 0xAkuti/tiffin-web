@@ -16,8 +16,8 @@ class Toasts {
 
   show(text: string, kind: Toast["kind"] = "ok", ms = kind === "error" ? 7000 : 3500, action?: Toast["action"]) {
     const id = next++;
-    // three at most: the newest
-    this.list = [...this.list, { id, text, kind, action }].slice(-3);
+    // three at most: the newest; the same message again shows once, for longer
+    this.list = [...this.list.filter((t) => t.text !== text || t.kind !== kind), { id, text, kind, action }].slice(-3);
     setTimeout(() => this.dismiss(id), ms);
   }
 
