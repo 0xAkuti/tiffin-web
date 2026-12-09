@@ -23,10 +23,13 @@
     type Wallet,
   } from "../tiffin/ethpq";
   import { calldata, canonical, lookUp, parseType, parseValue, signature, type AbiFunction } from "../tiffin/abi";
-  import { fromHex } from "../tiffin/bytes";
+  import { fromHex, fromUtf8 } from "../tiffin/bytes";
+  import { messageBytes, messageHash, typedDataHash, type TypedData } from "../tiffin/eip712";
+  import { ERRORS, WalletConnect, type Proposal, type Request, type Session } from "../tiffin/walletconnect";
   import { toasts } from "./toast.svelte";
   import Icon from "./Icon.svelte";
   import InfoTip from "./InfoTip.svelte";
+  import QrScan from "./QrScan.svelte";
 
   let { app }: { app: AppView } = $props();
 
@@ -44,6 +47,8 @@
   let missing = $state<number | null>(null);
   let chainError = $state("");
   let account = $state<PqAccount | null>(null);
+  /** the account's address, the same on every chain: kept while the chain changes */
+  let pqAddress = $state("");
   let funds = $state<Funds | null>(null);
 
   let busy = $state<"" | "connect" | "setup" | "fund" | "send">("");
@@ -100,7 +105,7 @@
     wallet?.provider.removeListener?.("accountsChanged", onAccounts);
     wallet?.provider.removeListener?.("chainChanged", onChain);
     wallet = chain = account = null;
-    from = "";
+    from = pqAddress = "";
     missing = funds = null;
   }
   onDestroy(disconnect);
@@ -135,6 +140,7 @@
       missing = (await PqAccount.missing(c)).length;
       if (!missing && key) {
         account = await PqAccount.of(c, key);
+        pqAddress = account.address;
         funds = await account.funds();
       }
       for (const x of calls) x.what = "";
@@ -254,6 +260,36 @@
     return c.data.length ? `A call to ${c.to.slice(0, 10)}…` : `Send ${formatEth(c.value)} ETH`;
   }
 
+  /** Signs a hash with the Dabao, with `what` on the touch prompt. */
+  const signer = (what: string) => async (h: Bytes) => {
+    step = "";
+    session.touch = { what, hold: false };
+    try {
+      return await device.sign(
+        h,
+        () => ((session.touch = null), (signed = 0), (step = "Signing")),
+        (d) => (signed = d),
+      );
+    } finally {
+      session.touch = null;
+      signed = null;
+    }
+  };
+
+  /** Sends calls from the account: tries them, the Dabao signs, the wallet submits. The transaction's hash. */
+  async function run(acc: PqAccount, list: Call[], what: string): Promise<string> {
+    step = "Trying it on the chain";
+    const plan = await acc.plan(from, list).catch((e) => {
+      throw new Error(`It would fail: ${said(e)}`);
+    });
+    const have = await acc.funds();
+    if (have.balance + have.deposit < plan.need) throw new Error(`The account needs up to ${formatEth(plan.need)} ETH for this, with gas. Add funds first.`);
+    const hash = await acc.send(from, plan, signer(what), () => (step = "Confirm in your wallet, then wait for the chain"));
+    lastTx = { hash, chainId };
+    funds = await acc.funds();
+    return hash;
+  }
+
   async function send() {
     if (!chain || !account) return;
     const acc = account;
@@ -261,34 +297,7 @@
     lastTx = null;
     try {
       const list = calls.map(callOf);
-      step = "Trying it on the chain";
-      const plan = await acc.plan(from, list).catch((e) => {
-        throw new Error(`It would fail: ${said(e)}`);
-      });
-      const have = await acc.funds();
-      if (have.balance + have.deposit < plan.need) throw new Error(`The account needs up to ${formatEth(plan.need)} ETH for this, with gas. Add funds first.`);
-      const what = describe(list);
-      const hash = await acc.send(
-        from,
-        plan,
-        async (h) => {
-          step = "";
-          session.touch = { what, hold: false };
-          try {
-            return await device.sign(
-              h,
-              () => ((session.touch = null), (signed = 0), (step = "Signing")),
-              (d) => (signed = d),
-            );
-          } finally {
-            session.touch = null;
-            signed = null;
-          }
-        },
-        () => (step = "Confirm in your wallet, then wait for the chain"),
-      );
-      lastTx = { hash, chainId };
-      funds = await acc.funds();
+      await run(acc, list, describe(list));
       toasts.show(list.length > 1 ? `Sent ${list.length} calls` : list[0].data.length ? "Sent" : `Sent ${formatEth(list[0].value)} ETH`);
     } catch (e) {
       toasts.show(said(e), "error");
@@ -297,6 +306,214 @@
       busy = "";
       step = "";
     }
+  }
+
+  // --- apps, through WalletConnect ---
+
+  const PROJECT_KEY = "tiffin.walletconnect.project";
+  let projectId = $state((import.meta.env.VITE_WC_PROJECT_ID as string | undefined) || (typeof localStorage !== "undefined" ? localStorage.getItem(PROJECT_KEY) : "") || "");
+  let projectText = $state("");
+  let wc = $state<WalletConnect | null>(null);
+  let wcUp = $state(false);
+  let wcLink = $state("");
+  let scanning = $state(false);
+  let proposals = $state<Proposal[]>([]);
+  let requests = $state<Request[]>([]);
+  let apps = $state<Session[]>([]);
+  /** wallet_sendCalls' ids: the transaction and its chain */
+  const batches = new Map<string, number>();
+
+  const METHODS = ["eth_sendTransaction", "personal_sign", "eth_signTypedData_v4", "wallet_sendCalls", "wallet_getCallsStatus", "wallet_getCapabilities", "wallet_switchEthereumChain", "eth_accounts", "eth_requestAccounts", "eth_chainId"];
+  const ASKS = new Set(["eth_sendTransaction", "personal_sign", "eth_signTypedData_v4", "wallet_sendCalls"]);
+
+  // one client for the account (its address is the same on every chain)
+  $effect(() => {
+    const address = pqAddress;
+    if (!address || !projectId) return;
+    const w = new WalletConnect({
+      projectId,
+      account: address,
+      metadata: { name: "Tiffin", description: "A post-quantum account on a Dabao", url: location.origin, icons: [`${location.origin}${import.meta.env.BASE_URL}icon-192.png`] },
+      methods: METHODS,
+      events: ["chainChanged", "accountsChanged"],
+    });
+    w.onSessions = (s) => (apps = s);
+    w.onRelay = (up) => (wcUp = up);
+    w.onProposal = (p) => (proposals = [...proposals.filter((x) => x.id !== p.id), p]);
+    w.onRequest = (r) => void received(w, r);
+    apps = w.sessions;
+    wc = w;
+    w.start().catch((e) => toasts.show(said(e), "error"));
+    return () => {
+      w.close();
+      wc = null;
+      wcUp = false;
+      proposals = [];
+      requests = [];
+    };
+  });
+
+  // apps on the wallet's chain hear when it changes
+  let toldChain = 0;
+  $effect(() => {
+    if (wc && chainId && chainId !== toldChain) {
+      if (toldChain) void wc.chainChanged(chainId);
+      toldChain = chainId;
+    }
+  });
+
+  function saveProject() {
+    const id = projectText.trim();
+    if (!/^[0-9a-f]{32}$/i.test(id)) {
+      toasts.show("A project ID is 32 hex digits", "error");
+      return;
+    }
+    localStorage.setItem(PROJECT_KEY, id);
+    projectId = id;
+  }
+
+  async function pair(link = wcLink) {
+    try {
+      await wc?.pair(link);
+      wcLink = "";
+      scanning = false;
+    } catch (e) {
+      toasts.show(said(e), "error");
+    }
+  }
+
+  async function approveApp(p: Proposal) {
+    proposals = proposals.filter((x) => x !== p);
+    try {
+      await wc?.approve(p, [chainId]);
+      toasts.show(`Connected to ${p.peer.name}`);
+    } catch (e) {
+      toasts.show(said(e), "error");
+    }
+  }
+
+  function rejectApp(p: Proposal) {
+    proposals = proposals.filter((x) => x !== p);
+    void wc?.reject(p);
+  }
+
+  const hexChain = (n: number) => "0x" + n.toString(16);
+
+  /** A request from an app: answered here if it only reads, otherwise listed for the owner. */
+  async function received(w: WalletConnect, r: Request) {
+    const p = (Array.isArray(r.params) ? r.params : []) as unknown[];
+    const session = w.sessions.find((s) => s.topic === r.topic);
+    try {
+      switch (r.method) {
+        case "eth_accounts":
+        case "eth_requestAccounts":
+          return await w.respond(r, [pqAddress]);
+        case "eth_chainId":
+          return await w.respond(r, hexChain(r.chainId || chainId));
+        case "wallet_getCapabilities": {
+          const ids = Array.isArray(p[1]) ? (p[1] as string[]).map(Number) : (session?.chains ?? [chainId]);
+          return await w.respond(r, Object.fromEntries(ids.map((c) => [hexChain(c), { atomic: { status: "supported" } }])));
+        }
+        case "wallet_getCallsStatus": {
+          const id = String(p[0]);
+          const on = batches.get(id);
+          if (!on || !chain) return await w.fail(r, { code: 5730, message: "Unknown bundle id" });
+          const rec = on === chainId ? await chain.receipt(id, 1).catch(() => null) : null;
+          return await w.respond(r, { version: "2.0.0", id, chainId: hexChain(on), atomic: true, status: rec ? 200 : 100, receipts: rec ? [rec] : [] });
+        }
+        case "wallet_switchEthereumChain": {
+          const to = Number((p[0] as { chainId?: string })?.chainId);
+          await chain?.switchTo(to);
+          await refresh();
+          return await w.respond(r, null);
+        }
+      }
+      if (!ASKS.has(r.method)) return await w.fail(r, { code: 10001, message: `Unsupported method: ${r.method}` });
+      requests = [...requests, r];
+    } catch (e) {
+      await w.fail(r, { code: -32000, message: said(e) }).catch(() => undefined);
+    }
+  }
+
+  /** A transaction an app asks for, as a call. */
+  function txCall(t: { to?: string; value?: string; data?: string; from?: string } | undefined): Call {
+    if (!t?.to || !isAddress(t.to)) throw new Error("The app asked to make a contract; the account can’t");
+    if (t.from && t.from.toLowerCase() !== pqAddress.toLowerCase()) throw new Error("The app asked for another account");
+    return { to: t.to, value: t.value ? BigInt(t.value) : 0n, data: t.data && t.data !== "0x" ? fromHex(t.data.slice(2)) : new Uint8Array() };
+  }
+
+  function typedOf(r: Request): TypedData {
+    const t = (r.params as unknown[])[1];
+    return (typeof t === "string" ? JSON.parse(t) : t) as TypedData;
+  }
+
+  /** What a request asks, in a few words, and what it shows. */
+  function asks(r: Request): { title: string; detail: string } {
+    try {
+      const p = r.params as unknown[];
+      if (r.method === "personal_sign") {
+        const b = messageBytes(String(p[0]));
+        const text = fromUtf8(b);
+        return { title: "Sign a message", detail: /^[\P{Cc}\n\r\t]*$/u.test(text) ? text : toHex(b) };
+      }
+      if (r.method === "eth_signTypedData_v4") {
+        const t = typedOf(r);
+        return { title: `Sign ${t.primaryType}${t.domain?.name ? ` for ${t.domain.name}` : ""}`, detail: JSON.stringify(t.message, null, 1) };
+      }
+      const list = r.method === "wallet_sendCalls" ? ((p[0] as { calls?: unknown[] })?.calls ?? []) : [p[0]];
+      if (list.length !== 1) return { title: `${list.length} calls`, detail: "" };
+      const c = txCall({ ...(list[0] as object), from: undefined });
+      const eth = c.value ? `${formatEth(c.value)} ETH` : "";
+      return c.data.length ? { title: `A call to ${short(c.to)}${eth ? ` with ${eth}` : ""}`, detail: toHex(c.data.subarray(0, 4)) } : { title: `Send ${eth || "0 ETH"} to ${short(c.to)}`, detail: "" };
+    } catch (e) {
+      return { title: r.method, detail: message(e) };
+    }
+  }
+
+  /** Does what an app asked, on the chain it asked for. */
+  async function approveRequest(r: Request) {
+    const w = wc;
+    if (!w || !chain) return;
+    busy = "send";
+    lastTx = null;
+    requests = requests.filter((x) => x !== r);
+    const what = `${r.peer.name}: ${asks(r).title}`;
+    try {
+      if (r.chainId && r.chainId !== chainId) {
+        step = `Switch your wallet to ${chainName(r.chainId)}`;
+        await chain.switchTo(r.chainId);
+        await refresh();
+        if (chainId !== r.chainId) throw new Error(`Your wallet isn’t on ${chainName(r.chainId)}`);
+      }
+      const acc = account;
+      if (!acc) throw new Error(`Not set up on ${chainName(chainId)} yet`);
+      const p = r.params as unknown[];
+      let result: unknown;
+      if (r.method === "personal_sign") result = toHex(await acc.signHash(messageHash(messageBytes(String(p[0]))), signer(what)));
+      else if (r.method === "eth_signTypedData_v4") result = toHex(await acc.signHash(typedDataHash(typedOf(r)), signer(what)));
+      else if (r.method === "eth_sendTransaction") result = await run(acc, [txCall(p[0] as object)], what);
+      else {
+        const b = p[0] as { calls?: { to?: string; value?: string; data?: string }[]; from?: string };
+        const hash = await run(acc, (b?.calls ?? []).map((c) => txCall({ ...c, from: b.from })), what);
+        batches.set(hash, chainId);
+        result = { id: hash };
+      }
+      await w.respond(r, result);
+      toasts.show(r.method === "personal_sign" || r.method === "eth_signTypedData_v4" ? `Signed for ${r.peer.name}` : `Sent for ${r.peer.name}`);
+    } catch (e) {
+      const m = said(e);
+      await w.fail(r, m === "Cancelled in the wallet" ? ERRORS.rejected : { code: -32000, message: m }).catch(() => undefined);
+      toasts.show(m, "error");
+      if (account) funds = await account.funds().catch(() => funds);
+    } finally {
+      busy = "";
+      step = "";
+    }
+  }
+
+  function rejectRequest(r: Request) {
+    requests = requests.filter((x) => x !== r);
+    void wc?.fail(r, ERRORS.rejected);
   }
 
   async function copy(text: string) {
@@ -483,6 +700,77 @@
   {/if}
 {/if}
 
+{#if wallet && pqAddress}
+  <h2 class="group-title">
+    Apps
+    <InfoTip>Connect the account to Ethereum apps with WalletConnect. Their requests come here while this page is open, and the Dabao signs them.</InfoTip>
+  </h2>
+  {#if !projectId}
+    <div class="form">
+      <label class="field" for="pq-project">
+        WalletConnect project ID
+        <span class="inline">
+          <input id="pq-project" type="text" autocomplete="off" spellcheck="false" class="mono" bind:value={projectText} placeholder="32 hex digits" />
+          <button class="btn" onclick={saveProject}>Save</button>
+        </span>
+        <span class="hint">Free at <a class="link" href="https://dashboard.walletconnect.com" target="_blank" rel="noopener">walletconnect.com</a></span>
+      </label>
+    </div>
+  {:else}
+    {#each proposals as p (p.id)}
+      <div class="call" role="group" aria-label="{p.peer.name} wants to connect">
+        <span><strong>{p.peer.name}</strong> wants to connect</span>
+        <span class="faint small">{p.peer.url}{p.chains.length ? ` · ${p.chains.map(chainName).join(", ")}` : ""}</span>
+        {#if p.unsupported}<span class="danger-text">{p.unsupported}</span>{/if}
+        <div class="actions">
+          <button class="btn" onclick={() => rejectApp(p)}>Reject</button>
+          <button class="btn primary" onclick={() => approveApp(p)} disabled={!!p.unsupported}>Connect</button>
+        </div>
+      </div>
+    {/each}
+    {#each requests as r (r.topic + r.id)}
+      {@const a = asks(r)}
+      <div class="call" role="group" aria-label="Request from {r.peer.name}">
+        <span><strong>{r.peer.name}</strong>: {a.title}</span>
+        <span class="faint small">{chainName(r.chainId || chainId)}</span>
+        {#if a.detail}<pre class="detail">{a.detail}</pre>{/if}
+        <div class="actions">
+          <button class="btn" onclick={() => rejectRequest(r)} disabled={busy === "send"}>Reject</button>
+          <button class="btn primary" onclick={() => approveRequest(r)} disabled={!!busy || !key}>Approve with the Dabao</button>
+        </div>
+      </div>
+    {/each}
+    {#if apps.length}
+      <div class="group">
+        {#each apps as x (x.topic)}
+          <div class="row">
+            <span class="row-ico"><Icon name="link" /></span>
+            <span class="row-text"><span>{x.peer.name}</span><span class="sub">{x.peer.url}{wcUp ? "" : " · connecting…"}</span></span>
+            <span class="row-end">
+              <button class="btn sm" onclick={() => wc?.disconnect(x.topic)} aria-label="Disconnect {x.peer.name}"><Icon name="logout" size={14} /></button>
+            </span>
+          </div>
+        {/each}
+      </div>
+    {/if}
+    <div class="form">
+      <label class="field" for="pq-wc">
+        Connect to an app
+        <span class="inline">
+          <input id="pq-wc" type="text" autocomplete="off" spellcheck="false" class="mono" bind:value={wcLink} placeholder="wc:…" />
+          <button class="btn" onclick={() => pair()} disabled={!wcLink.trim().startsWith("wc:")}>Connect</button>
+        </span>
+        <span class="hint">The link under the app’s WalletConnect QR code</span>
+      </label>
+      {#if scanning}
+        <QrScan onfound={(t) => void pair(t)} />
+      {:else}
+        <button class="btn sm scan" onclick={() => (scanning = true)}><Icon name="qr" size={14} /> Scan the QR code</button>
+      {/if}
+    </div>
+  {/if}
+{/if}
+
 {#if step}
   <div class="callout progress" role="status">
     <span class="spinner"></span>
@@ -557,6 +845,20 @@
   }
   .callout.progress {
     align-items: center;
+  }
+  .detail {
+    margin: 0;
+    max-height: 12rem;
+    overflow: auto;
+    padding: 8px 10px;
+    border-radius: 8px;
+    background: var(--surface-2, var(--bg));
+    font-size: 0.8rem;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .scan {
+    align-self: flex-start;
   }
   .row-ico img {
     border-radius: 4px;
