@@ -33,7 +33,7 @@ test("sends from the post-quantum account with a touch", async ({ page }, info) 
   await shot("3-calls");
   const before = BigInt(await rpc("eth_getBalance", BEEF, "latest"));
   press();
-  await page.getByRole("button", { name: "Send with the Dabao" }).click();
+  await page.getByRole("button", { name: "Send", exact: true }).click();
   await expect(page.getByText("Sent 2 calls")).toBeVisible({ timeout: 300_000 });
   await expect(page.getByText("Sent.")).toBeVisible();
   await shot("4-sent");

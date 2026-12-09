@@ -9,6 +9,7 @@
   import Toasts from "./lib/ui/Toasts.svelte";
   import { toasts } from "./lib/ui/toast.svelte";
   import TouchPrompt from "./lib/ui/TouchPrompt.svelte";
+  import EthPqAsk from "./lib/ui/EthPqAsk.svelte";
   import FirmwareDialog from "./lib/ui/FirmwareDialog.svelte";
   import { firmwareFlow } from "./lib/firmware.svelte";
   import { nostrSigner } from "./lib/nostr.svelte";
@@ -165,6 +166,7 @@
 {/if}
 
 <FirmwareDialog bind:open={firmwareFlow.open} fresh={firmwareFlow.fresh} />
+<EthPqAsk />
 <TouchPrompt />
 <Toasts />
 

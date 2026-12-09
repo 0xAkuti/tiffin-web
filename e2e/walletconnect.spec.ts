@@ -90,10 +90,12 @@ test("the Ethereum PQ page signs and sends for the sample dapp with the Dabao", 
   });
   dapp.on("request", (r) => r.method() === "POST" && !/walletconnect\.(org|com)/.test(r.url()) && console.log("dapp POST", r.url()));
   const link = await dappLink(dapp);
-  await page.getByRole("tab", { name: "Apps" }).click();
-  await page.getByLabel("Connect to an app").fill(link);
-  await page.getByRole("button", { name: "Connect", exact: true }).click();
-  const proposal = page.getByRole("group", { name: /wants to connect/ });
+  await page.getByRole("button", { name: "Connect app" }).first().click();
+  const connect = page.getByRole("dialog", { name: "Connect app" });
+  await connect.getByLabel("Its link").fill(link);
+  await connect.getByRole("button", { name: "Connect", exact: true }).click();
+  // what apps ask opens in a sheet
+  const proposal = page.getByRole("dialog").filter({ hasText: "Wants to connect" });
   await expect(proposal).toBeVisible({ timeout: 30_000 });
   await shot(page, "1-proposal");
   await proposal.getByRole("button", { name: "Connect" }).click();
@@ -103,12 +105,12 @@ test("the Ethereum PQ page signs and sends for the sample dapp with the Dabao", 
 
   // a message: the request shows on the page, the Dabao signs it
   await dapp.getByRole("button", { name: "personal_sign" }).click();
-  const request = page.getByRole("group", { name: /^Request from / });
+  const request = page.getByRole("dialog").filter({ has: page.getByRole("button", { name: /^Approve/ }) });
   await expect(request).toBeVisible({ timeout: 30_000 });
   await expect(request.getByText("Sign a message")).toBeVisible();
   await shot(page, "3-request");
   press();
-  await request.getByRole("button", { name: "Approve with the Dabao" }).click();
+  await request.getByRole("button", { name: "Approve", exact: true }).click();
   await expect(page.getByText(/^Signed for /)).toBeVisible({ timeout: 120_000 });
   await expect(dapp.getByText(account).first()).toBeVisible({ timeout: 30_000 });
   await shot(dapp, "4-dapp-signed");
@@ -124,7 +126,7 @@ test("the Ethereum PQ page signs and sends for the sample dapp with the Dabao", 
   await expect(request).toBeVisible({ timeout: 30_000 });
   await shot(page, "5-request-tx");
   press();
-  await request.getByRole("button", { name: "Approve with the Dabao" }).click();
+  await request.getByRole("button", { name: "Approve", exact: true }).click();
   await expect(page.getByText(/^Sent for /)).toBeVisible({ timeout: 300_000 });
   await shot(dapp, "6-dapp-sent");
   await expect.poll(() => rpc("eth_getCode", account, "latest"), { timeout: 30_000 }).not.toBe("0x");
@@ -132,14 +134,14 @@ test("the Ethereum PQ page signs and sends for the sample dapp with the Dabao", 
   await dapp.mouse.click(5, 5);
 
   // two transactions from the app go in one operation, with one touch
-  for (let i = 0; i < 2; i++) {
+  for (const n of ["Send a transaction", "2 transactions"]) {
     await dapp.getByRole("button", { name: "eth_sendTransaction" }).click();
-    await expect(request).toHaveCount(i + 1, { timeout: 30_000 });
+    await expect(request.getByText(n)).toBeVisible({ timeout: 30_000 });
     await dapp.mouse.click(5, 5);
   }
   await shot(page, "7-two-requests");
   press();
-  await page.getByRole("button", { name: "All 2 in one" }).click();
+  await request.getByRole("button", { name: "Approve 2" }).click();
   await expect(page.getByText(/^Sent for /)).toBeVisible({ timeout: 300_000 });
   await expect(request).toHaveCount(0);
   await shot(page, "8-sent-together");

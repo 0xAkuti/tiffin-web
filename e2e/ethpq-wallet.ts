@@ -79,7 +79,7 @@ export async function openEthPq(page: Page, shot: (name: string) => Promise<unkn
     await setup.click();
     await expect(page.getByText("Ready on Sepolia")).toBeVisible({ timeout: 300_000 });
   }
-  await expect(page.getByRole("button", { name: "Send with the Dabao" })).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByRole("button", { name: "Send", exact: true })).toBeVisible({ timeout: 60_000 });
 }
 
 export async function addFunds(page: Page, eth: string) {
@@ -90,4 +90,4 @@ export async function addFunds(page: Page, eth: string) {
 }
 
 /** The post-quantum account's address, as the page shows it. */
-export const accountOf = async (page: Page) => (await page.locator("[data-address]").getAttribute("data-address"))!;
+export const accountOf = async (page: Page) => (await page.locator(".hero [data-address]").first().getAttribute("data-address"))!;

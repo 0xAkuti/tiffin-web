@@ -1,17 +1,18 @@
 <script lang="ts">
   // The ethpq app: a smart account on the browser wallet's chain that only the Dabao's post-quantum key
-  // can spend from (tiffin docs/ethpq.md). What apps ask for comes first, then the account, then sending
-  // and the connected apps. The state is app-wide (ethpq.svelte.ts): apps are heard on every page.
+  // can spend from (tiffin docs/ethpq.md): the account, then sending and the connected apps. The state is
+  // app-wide (ethpq.svelte.ts), and what apps ask shows in a sheet on every page (EthPqAsk).
   import { untrack } from "svelte";
   import { message } from "../session.svelte";
   import { attention } from "../attention.svelte";
-  import { asks, ethpq as pq, short } from "../ethpq.svelte";
+  import { ethpq as pq, short } from "../ethpq.svelte";
   import type { AppView } from "../tiffin/core";
   import { SEPOLIA, chainName, explorer, formatEth, isAddress, parseEth, toHex, type Call } from "../tiffin/ethpq";
   import { calldata, canonical, lookUp, parseType, parseValue, signature, type AbiFunction } from "../tiffin/abi";
   import { fromHex } from "../tiffin/bytes";
-  import type { Request } from "../tiffin/walletconnect";
   import { toasts } from "./toast.svelte";
+  import Addr from "./Addr.svelte";
+  import Dialog from "./Dialog.svelte";
   import Icon from "./Icon.svelte";
   import InfoTip from "./InfoTip.svelte";
   import PeerIcon from "./PeerIcon.svelte";
@@ -25,6 +26,7 @@
   let wcLink = $state("");
   let projectText = $state("");
   let scanning = $state(false);
+  let connecting = $state(false);
   let copied = $state("");
 
   /** One call of what is sent, as typed in. */
@@ -143,6 +145,7 @@
     if (await pq.pair(link)) {
       wcLink = "";
       scanning = false;
+      connecting = false;
     }
   }
 
@@ -157,8 +160,6 @@
   }
 
   const host = (url: string) => url.replace(/^https?:\/\//, "").replace(/\/.*$/, "");
-  /** the first of a group of sends from one app, which can go in one operation */
-  const firstOf = (r: Request) => pq.together(r)[0] === r;
 </script>
 
 {#snippet copyButton(text: string, label: string)}
@@ -167,50 +168,6 @@
   </button>
 {/snippet}
 
-{#snippet peer(name: string, url: string, icons: string[])}
-  <PeerIcon {name} {url} {icons} />
-  <span class="peer-text"><strong>{name}</strong><span class="faint small">{host(url)}</span></span>
-{/snippet}
-
-<!-- what apps wait for comes first -->
-{#if pq.proposals.length || pq.requests.length}
-  <section class="inbox" aria-label="Waiting for you">
-    {#each pq.proposals as p (p.id)}
-      <div class="ask" role="group" aria-label="{p.peer.name} wants to connect">
-        <div class="ask-head">
-          {@render peer(p.peer.name, p.peer.url, p.peer.icons)}
-          <span class="badge">New app</span>
-        </div>
-        <p class="ask-title">Wants to connect to your account{p.chains.length ? ` on ${p.chains.map(chainName).join(", ")}` : ""}</p>
-        {#if p.unsupported}<p class="danger-text small">{p.unsupported}</p>{/if}
-        <div class="actions">
-          <button class="btn" onclick={() => pq.rejectApp(p)}>Reject</button>
-          <button class="btn primary" onclick={() => pq.approveApp(p)} disabled={!!p.unsupported}>Connect</button>
-        </div>
-      </div>
-    {/each}
-    {#each pq.requests as r (r.topic + r.id)}
-      {@const a = asks(r, pq.address)}
-      {@const group = pq.together(r)}
-      <div class="ask" role="group" aria-label="Request from {r.peer.name}">
-        <div class="ask-head">
-          {@render peer(r.peer.name, r.peer.url, r.peer.icons)}
-          <span class="badge">{chainName(r.chainId || pq.chainId)}</span>
-        </div>
-        <p class="ask-title">{a.title}</p>
-        {#if a.detail}<pre class="detail">{a.detail}</pre>{/if}
-        <div class="actions">
-          <button class="btn" onclick={() => pq.reject(r)} disabled={pq.busy === "send"}>Reject</button>
-          {#if group.length > 1 && firstOf(r)}
-            <button class="btn" onclick={() => pq.approve(group)} disabled={!!pq.busy || !pq.key}>All {group.length} in one</button>
-          {/if}
-          <button class="btn primary" onclick={() => pq.approve([r])} disabled={!!pq.busy || !pq.key}>Approve with the Dabao</button>
-        </div>
-      </div>
-    {/each}
-  </section>
-{/if}
-
 <!-- the account -->
 <section class="hero">
   <div class="hero-top">
@@ -218,7 +175,10 @@
       Post-quantum account
       <InfoTip>Only the Dabao can spend from it: a smart account (ERC-4337) with no elliptic-curve key, the same address on every chain. Your wallet sends its transactions and pays the gas; the account pays it back.</InfoTip>
     </span>
-    {#if pq.wallet && pq.chainId}<span class="badge">{chainName(pq.chainId)}</span>{/if}
+    <span class="top-end">
+      {#if pq.pending && pq.later}<button class="btn sm primary" onclick={() => (pq.later = false)}>{pq.pending} waiting</button>{/if}
+      {#if pq.wallet && pq.chainId}<span class="badge">{chainName(pq.chainId)}</span>{/if}
+    </span>
   </div>
 
   {#if !pq.key}
@@ -235,13 +195,7 @@
       {#if pq.funds && formatEth(pq.funds.deposit) !== "0"}<p class="faint small">{formatEth(pq.funds.deposit)} of it held for gas</p>{/if}
     {/if}
     {#if pq.address}
-      <div class="addr-line">
-        <code class="addr" title={pq.address} data-address={pq.address}>{short(pq.address)}</code>
-        {@render copyButton(pq.address, "the account's address")}
-        {#if pq.wallet && explorer(pq.chainId, "address", pq.address)}
-          <a class="btn sm quiet" href={explorer(pq.chainId, "address", pq.address)} target="_blank" rel="noopener" aria-label="Open in the explorer"><Icon name="external" size={14} /></a>
-        {/if}
-      </div>
+      <div><Addr address={pq.address} chainId={pq.wallet ? pq.chainId : 0} label="the account's address" /></div>
     {/if}
 
     {#if !pq.wallet}
@@ -288,6 +242,7 @@
       {:else}
         <div class="actions">
           <button class="btn" onclick={() => (adding = true)}><Icon name="plus" size={14} /> Add funds</button>
+          <button class="btn" onclick={() => (connecting = true)}><Icon name="link" size={14} /> Connect app</button>
         </div>
       {/if}
     {/if}
@@ -296,7 +251,7 @@
       <div class="wallet-line">
         <Icon name="wallet" size={14} />
         <span class="small muted">Paid by {pq.wallet.name}</span>
-        <code class="small faint">{short(pq.from)}</code>
+        {#if pq.from}<Addr address={pq.from} chainId={pq.chainId} label="the wallet's address" />{/if}
         <span class="grow"></span>
         {#if pq.chainId !== SEPOLIA}<button class="btn sm quiet" onclick={() => pq.switchTo(SEPOLIA)}>Use Sepolia</button>{/if}
         <button class="btn sm quiet" onclick={() => pq.disconnect()} aria-label="Disconnect the wallet"><Icon name="logout" size={14} /></button>
@@ -394,69 +349,79 @@
         <div class="actions">
           <button class="btn quiet" onclick={() => calls.push(newCall())} disabled={!!pq.busy}><Icon name="plus" size={14} /> Add a call</button>
           <span class="grow"></span>
-          <button class="btn primary" onclick={send} disabled={!!pq.busy || !pq.key}>{pq.busy === "send" ? "Sending…" : "Send with the Dabao"}</button>
+          <button class="btn primary" onclick={send} disabled={!!pq.busy || !pq.key}>{pq.busy === "send" ? "Sending…" : "Send"}</button>
         </div>
         {#if calls.length > 1}<p class="faint small">The calls go together: if one fails, none happens.</p>{/if}
       </div>
     {/if}
   {:else}
     <div class="pane">
-      {#if !pq.projectId}
-        <label class="field" for="pq-project">
-          WalletConnect project ID
-          <span class="inline">
-            <input id="pq-project" type="text" autocomplete="off" spellcheck="false" class="mono" bind:value={projectText} placeholder="32 hex digits" />
-            <button class="btn" onclick={() => pq.saveProject(projectText)}>Save</button>
-          </span>
-          <span class="hint">Free at <a class="link" href="https://dashboard.walletconnect.com" target="_blank" rel="noopener">walletconnect.com</a></span>
-        </label>
-      {:else if !pq.address}
-        <p class="muted small">Connect a wallet once to find the account.</p>
+      {#if pq.sessions.length}
+        <div class="group">
+          {#each pq.sessions as x (x.topic)}
+            <div class="row">
+              <span class="row-ico"><PeerIcon name={x.peer.name} url={x.peer.url} icons={x.peer.icons} size={24} /></span>
+              <span class="row-text"><span>{x.peer.name}</span><span class="sub">{host(x.peer.url)}{pq.wcUp ? "" : " · connecting…"}</span></span>
+              <span class="row-end">
+                <button class="btn sm quiet" onclick={() => pq.disconnectApp(x.topic)} aria-label="Disconnect {x.peer.name}"><Icon name="logout" size={14} /></button>
+              </span>
+            </div>
+          {/each}
+        </div>
       {:else}
-        {#if pq.sessions.length}
-          <div class="group">
-            {#each pq.sessions as x (x.topic)}
-              <div class="row">
-                <span class="row-ico"><PeerIcon name={x.peer.name} url={x.peer.url} icons={x.peer.icons} size={24} /></span>
-                <span class="row-text"><span>{x.peer.name}</span><span class="sub">{host(x.peer.url)}{pq.wcUp ? "" : " · connecting…"}</span></span>
-                <span class="row-end">
-                  <button class="btn sm quiet" onclick={() => pq.disconnectApp(x.topic)} aria-label="Disconnect {x.peer.name}"><Icon name="logout" size={14} /></button>
-                </span>
-              </div>
-            {/each}
-          </div>
-        {:else}
-          <p class="muted small">No apps yet. In an Ethereum app, choose WalletConnect, then paste its link here or scan its code.</p>
-        {/if}
-
-        <form
-          class="field"
-          onsubmit={(e) => {
-            e.preventDefault();
-            void pair();
-          }}
-        >
-          <label for="pq-wc">Connect to an app</label>
-          <span class="inline wide">
-            <input id="pq-wc" type="text" autocomplete="off" spellcheck="false" class="mono" bind:value={wcLink} placeholder="wc:…" />
-            <button class="btn" type="submit" disabled={!wcLink.trim().startsWith("wc:")}>Connect</button>
-            <button class="btn" type="button" onclick={() => (scanning = !scanning)} aria-label="Scan the QR code" aria-pressed={scanning}><Icon name="qr" size={16} /></button>
-          </span>
-        </form>
-        {#if scanning}<QrScan onfound={(t) => void pair(t)} />{/if}
-
-        {#if attention.permission === "default"}
-          <div class="callout">
-            <Icon name="info" />
-            <span>Get a notification when an app asks while you’re elsewhere.</span>
-            <button class="btn sm" onclick={() => attention.allow()}>Turn on</button>
-          </div>
-        {/if}
-        <p class="faint small">Apps reach the Dabao while Tiffin is open in this browser, on any page.</p>
+        <p class="muted small">No apps yet</p>
       {/if}
+      {#if pq.address}
+        <div class="actions">
+          <button class="btn" onclick={() => (connecting = true)}><Icon name="link" size={14} /> Connect app</button>
+        </div>
+      {/if}
+      {#if attention.permission === "default"}
+        <div class="callout">
+          <Icon name="info" />
+          <span>Get a notification when an app asks while you’re elsewhere.</span>
+          <button class="btn sm" onclick={() => attention.allow()}>Turn on</button>
+        </div>
+      {/if}
+      <p class="faint small">Apps reach the Dabao while Tiffin is open in this browser, on any page.</p>
     </div>
   {/if}
 {/if}
+
+<Dialog bind:open={connecting} title="Connect app" subtitle={pq.projectId ? "In the app, choose WalletConnect" : ""} onclose={() => (scanning = false)}>
+  {#if !pq.projectId}
+    <form
+      class="field"
+      onsubmit={(e) => {
+        e.preventDefault();
+        pq.saveProject(projectText);
+      }}
+    >
+      <label for="pq-project">WalletConnect project ID</label>
+      <span class="inline wide">
+        <input id="pq-project" type="text" autocomplete="off" spellcheck="false" class="mono" bind:value={projectText} placeholder="32 hex digits" />
+        <button class="btn" type="submit">Save</button>
+      </span>
+      <span class="hint">Free at <a class="link" href="https://dashboard.walletconnect.com" target="_blank" rel="noopener">walletconnect.com</a></span>
+    </form>
+  {:else}
+    <form
+      class="field"
+      onsubmit={(e) => {
+        e.preventDefault();
+        void pair();
+      }}
+    >
+      <label for="pq-wc">Its link</label>
+      <span class="inline wide">
+        <input id="pq-wc" type="text" autocomplete="off" spellcheck="false" class="mono" bind:value={wcLink} placeholder="wc:…" />
+        <button class="btn primary" type="submit" disabled={!wcLink.trim().startsWith("wc:")}>Connect</button>
+        <button class="btn" type="button" onclick={() => (scanning = !scanning)} aria-label="Scan the QR code" aria-pressed={scanning}><Icon name="qr" size={16} /></button>
+      </span>
+    </form>
+    {#if scanning}<QrScan onfound={(t) => void pair(t)} />{/if}
+  {/if}
+</Dialog>
 
 <details class="more">
   <summary>Details</summary>
@@ -483,41 +448,6 @@
 </details>
 
 <style>
-  .inbox {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    margin-bottom: 16px;
-  }
-  .ask {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    padding: 14px;
-    border: 1px solid color-mix(in oklch, var(--brand) 45%, var(--line));
-    border-radius: var(--r-lg, 14px);
-    background: color-mix(in oklch, var(--brand) 6%, var(--surface));
-    box-shadow: var(--shadow-sm);
-    animation: up 0.24s var(--ease);
-  }
-  .ask-head {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-  }
-  .ask-head .badge {
-    margin-left: auto;
-  }
-  .ask-title {
-    margin: 0;
-    font-weight: 600;
-  }
-  .peer-text {
-    display: flex;
-    flex-direction: column;
-    min-width: 0;
-    line-height: 1.25;
-  }
   .hero {
     display: flex;
     flex-direction: column;
@@ -535,6 +465,11 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
+    gap: 8px;
+  }
+  .top-end {
+    display: flex;
+    align-items: center;
     gap: 8px;
   }
   .label {
@@ -561,14 +496,6 @@
     height: 1.6rem;
     border-radius: 6px;
     background: var(--surface-2);
-  }
-  .addr-line {
-    display: flex;
-    align-items: center;
-    gap: 2px;
-  }
-  .addr-line .addr {
-    margin-right: 4px;
   }
   .wallet-line {
     display: flex;
@@ -666,18 +593,6 @@
   .callout.progress {
     align-items: center;
   }
-  .detail {
-    margin: 0;
-    max-height: 12rem;
-    overflow: auto;
-    padding: 8px 10px;
-    border-radius: 8px;
-    background: var(--surface);
-    border: 1px solid var(--line);
-    font-size: 0.8rem;
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
-  }
   .more {
     margin-top: 28px;
   }
@@ -703,12 +618,6 @@
   @keyframes spin {
     to {
       transform: rotate(360deg);
-    }
-  }
-  @keyframes up {
-    from {
-      transform: translateY(6px);
-      opacity: 0;
     }
   }
 </style>

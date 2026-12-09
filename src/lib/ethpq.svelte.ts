@@ -4,7 +4,6 @@
 // hearing from apps on every page while this tab is open. The page (EthPqPanel) shows it and sends.
 
 import { session, message } from "./session.svelte";
-import { router, href } from "./router.svelte";
 import { attention } from "./attention.svelte";
 import type { AppView } from "./tiffin/core";
 import { fromHex, fromUtf8, type Bytes } from "./tiffin/bytes";
@@ -70,14 +69,14 @@ export function txCall(t: { to?: string; value?: string; data?: string; from?: s
 }
 
 /** The calls a request sends. */
-function callsOf(r: Request, account: string): Call[] {
+export function callsOf(r: Request, account: string): Call[] {
   const p = r.params as unknown[];
   if (r.method === "eth_sendTransaction") return [txCall(p[0] as object, account)];
   const b = p[0] as { calls?: { to?: string; value?: string; data?: string }[]; from?: string };
   return (b?.calls ?? []).map((c) => txCall({ ...c, from: b.from }, account));
 }
 
-function typedOf(r: Request): TypedData {
+export function typedOf(r: Request): TypedData {
   const t = (r.params as unknown[])[1];
   return (typeof t === "string" ? JSON.parse(t) : t) as TypedData;
 }
@@ -146,6 +145,8 @@ class EthPq {
   sessions = $state<Session[]>([]);
   /** what waits for the person */
   pending = $derived(this.proposals.length + this.requests.length);
+  /** put off: the sheet closed until something new comes */
+  later = $state(false);
 
   /** wallet_sendCalls' ids: the transaction and its chain */
   private batches = new Map<string, number>();
@@ -436,13 +437,10 @@ class EthPq {
     this.sessions = [];
   }
 
-  /** Tells the person an app waits: a notification if they look elsewhere, a toast if on another page. */
+  /** Tells the person an app waits: the sheet opens on any page, and a notification if they look elsewhere. */
   private tell(tag: string, title: string, body: string): void {
-    const a = this.app;
-    const to = a ? `#/app/${a.key}` : undefined;
-    attention.notify(`wc-${tag}`, title, body, to);
-    const here = router.route.name === "app" && router.route.arg === a?.key;
-    if (!here && a) toasts.show(title, "info", 8000, { label: "Review", href: href(`app/${a.key}`) });
+    this.later = false;
+    attention.notify(`wc-${tag}`, title, body);
   }
 
   private untell(tag: string): void {
