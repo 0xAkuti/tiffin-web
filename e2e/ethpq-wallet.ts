@@ -28,8 +28,11 @@ export async function testWallet(page: Page): Promise<string> {
   let me: string;
   if (KEY) {
     me = execFileSync("cast", ["wallet", "address", "--private-key", KEY], { encoding: "utf8" }).trim();
-    await page.exposeFunction("signAndSend", async (tx: { to: string; value?: string; data?: string }) => {
-      const args = ["send", "--async", "--rpc-url", RPC!, "--private-key", KEY, tx.to, ...(tx.data && tx.data !== "0x" ? [tx.data] : []), ...(tx.value ? ["--value", BigInt(tx.value).toString()] : [])];
+    await page.exposeFunction("signAndSend", async (tx: { to: string; value?: string; data?: string; maxFeePerGas?: string; maxPriorityFeePerGas?: string }) => {
+      const n = (x: string) => BigInt(x).toString();
+      // the fees the page asks for, as wallets take them
+      const fees = tx.maxFeePerGas && tx.maxPriorityFeePerGas ? ["--gas-price", n(tx.maxFeePerGas), "--priority-gas-price", n(tx.maxPriorityFeePerGas)] : [];
+      const args = ["send", "--async", "--rpc-url", RPC!, "--private-key", KEY, ...fees, tx.to, ...(tx.data && tx.data !== "0x" ? [tx.data] : []), ...(tx.value ? ["--value", n(tx.value)] : [])];
       return (await promisify(execFile)("cast", args, { maxBuffer: 1 << 24 })).stdout.trim();
     });
   } else {

@@ -231,12 +231,14 @@ export class Chain {
   }
 
   /** Sends a transaction from the wallet: its hash. */
-  send(tx: { from: string; to: string; data?: Uint8Array; value?: bigint }): Promise<string> {
+  send(tx: { from: string; to: string; data?: Uint8Array; value?: bigint; fees?: [bigint, bigint] }): Promise<string> {
+    const hex = (n: bigint) => "0x" + n.toString(16);
     return this.rpc<string>("eth_sendTransaction", {
       from: tx.from,
       to: tx.to,
       ...(tx.data ? { data: toHex(tx.data) } : {}),
-      ...(tx.value ? { value: "0x" + tx.value.toString(16) } : {}),
+      ...(tx.value ? { value: hex(tx.value) } : {}),
+      ...(tx.fees ? { maxPriorityFeePerGas: hex(tx.fees[0]), maxFeePerGas: hex(tx.fees[1]) } : {}),
     });
   }
 
@@ -478,7 +480,8 @@ export class PqAccount {
     const sig = await sign(hash);
     submitting();
     const op = [...unsigned.slice(0, 8), bytes([0], sig)];
-    const tx = await chain.send({ from, to: c.entryPoint, data: this.handleOps(op, from) });
+    // at the operation's price, which the account pays back (the wallet may change it)
+    const tx = await chain.send({ from, to: c.entryPoint, data: this.handleOps(op, from), fees: [p.tip, p.maxFee] });
     const r = await chain.receipt(tx);
     const event = r.logs.find((l) => l.topics[0] === OP_EVENT && l.address.toLowerCase() === c.entryPoint.toLowerCase());
     if (!event) throw new Error("The EntryPoint didn’t take it");
