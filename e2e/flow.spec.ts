@@ -42,8 +42,8 @@ const firmwareList = (page: Page) =>
 
 const shots = process.env.SHOTS;
 async function shot(page: Page, name: string) {
-  // after page transitions and dialog animations end
-  await page.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect?.getTiming().iterations !== Infinity).map((a) => a.finished)));
+  // after page transitions and dialog animations end (or are cancelled)
+  await page.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect?.getTiming().iterations !== Infinity).map((a) => a.finished.catch(() => undefined))));
   if (shots) await page.screenshot({ path: `${shots}/${test.info().project.name}-${name}.png`, fullPage: true });
 }
 
