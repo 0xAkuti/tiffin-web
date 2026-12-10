@@ -1,14 +1,15 @@
 <script lang="ts">
   // The ethpq app: a smart account on the browser wallet's chain that only the Dabao's post-quantum key
   // can spend from (tiffin docs/ethpq.md): the account with its actions (send, add funds, connect an app, each
-  // in a dialog), then the connected apps. The state is app-wide (ethpq.svelte.ts), and what apps ask shows in a
+  // in a dialog), then the connected apps. Without a wallet it is all there, read through a public node, and
+  // what sends asks for a wallet to pay the gas. The state is app-wide (ethpq.svelte.ts), and what apps ask shows in a
   // sheet on every page (EthPqAsk).
   import { untrack } from "svelte";
   import { message } from "../session.svelte";
   import { attention } from "../attention.svelte";
   import { ethpq as pq, short } from "../ethpq.svelte";
   import type { AppView } from "../tiffin/core";
-  import { SEPOLIA, chainName, explorer, formatEth, isAddress, parseEth, toHex, type Call } from "../tiffin/ethpq";
+  import { READ_CHAINS, SEPOLIA, chainName, explorer, formatEth, isAddress, parseEth, toHex, type Call } from "../tiffin/ethpq";
   import { calldata, canonical, lookUp, parseType, parseValue, signature, type AbiFunction } from "../tiffin/abi";
   import { fromHex } from "../tiffin/bytes";
   import { formatUnits, parseUnits, plainUnits, transfer, type Token } from "../tiffin/erc20";
@@ -79,7 +80,10 @@
     void pq.loadKey();
   });
   $effect(() => {
-    void pq.findWallets().then(() => pq.reconnect());
+    void pq
+      .findWallets()
+      .then(() => pq.reconnect())
+      .then(() => pq.look());
   });
   // a new chain: what is at each address may differ
   $effect(() => {
@@ -269,6 +273,21 @@
   const host = (url: string) => url.replace(/^https?:\/\//, "").replace(/\/.*$/, "");
 </script>
 
+{#snippet connectWallet(primary: boolean)}
+  {#if pq.wallets === null}
+    <span class="faint small">Looking for wallets…</span>
+  {:else if !pq.wallets.length}
+    <span class="faint small">No wallet in this browser. Install one such as MetaMask or Rabby, then reload.</span>
+  {:else}
+    {#each pq.wallets as w (w.name)}
+      <button class={primary ? "btn primary" : "btn sm"} onclick={() => pq.connect(w)} disabled={pq.busy === "connect"} aria-label={pq.wallets.length > 1 ? `Connect ${w.name}` : "Connect"}>
+        {#if w.icon}<img class="wicon" src={w.icon} alt="" width="16" height="16" />{:else}<Icon name="wallet" size={14} />{/if}
+        {pq.wallets.length > 1 ? w.name : "Connect"}
+      </button>
+    {/each}
+  {/if}
+{/snippet}
+
 {#snippet copyButton(text: string, label: string)}
   <button class="btn sm quiet" class:done={copied === text} onclick={() => copy(text)} aria-label="Copy {label}">
     <Icon name={copied === text ? "check" : "copy"} size={14} />
@@ -284,7 +303,13 @@
     </span>
     <span class="top-end">
       {#if pq.pending && pq.later}<button class="btn sm primary" onclick={() => (pq.later = false)}>{pq.pending} waiting</button>{/if}
-      {#if pq.wallet && pq.chainId}<span class="badge">{chainName(pq.chainId)}</span>{/if}
+      {#if pq.wallet}
+        {#if pq.chainId}<span class="badge">{chainName(pq.chainId)}</span>{/if}
+      {:else if pq.chainId}
+        <select class="chain" value={pq.chainId} onchange={(e) => pq.switchTo(Number(e.currentTarget.value))} aria-label="Network">
+          {#each READ_CHAINS.includes(pq.chainId) ? READ_CHAINS : [pq.chainId, ...READ_CHAINS] as id (id)}<option value={id}>{chainName(id)}</option>{/each}
+        </select>
+      {/if}
     </span>
   </div>
 
@@ -302,26 +327,10 @@
       {#if pq.funds && formatEth(pq.funds.deposit) !== "0"}<p class="faint small">{formatEth(pq.funds.deposit)} of it held for gas</p>{/if}
     {/if}
     {#if pq.address}
-      <div><Addr address={pq.address} chainId={pq.wallet ? pq.chainId : 0} label="the account's address" /></div>
+      <div><Addr address={pq.address} chainId={pq.chainId} label="the account's address" /></div>
     {/if}
 
-    {#if !pq.wallet}
-      <p class="muted small">Connect a wallet to pay for gas</p>
-      {#if pq.wallets === null}
-        <p class="faint small">Looking for wallets…</p>
-      {:else if !pq.wallets.length}
-        <p class="faint small">No wallet in this browser. Install one such as MetaMask or Rabby, then reload.</p>
-      {:else}
-        <div class="actions">
-          {#each pq.wallets as w (w.name)}
-            <button class="btn primary" onclick={() => pq.connect(w)} disabled={pq.busy === "connect"} aria-label={pq.wallets.length > 1 ? `Connect ${w.name}` : "Connect"}>
-              {#if w.icon}<img src={w.icon} alt="" width="18" height="18" />{:else}<Icon name="wallet" size={16} />{/if}
-              {pq.wallets.length > 1 ? w.name : "Connect"}
-            </button>
-          {/each}
-        </div>
-      {/if}
-    {:else if pq.chainError && !pq.account}
+    {#if pq.chainError && !pq.account}
       <!-- the error itself was a toast -->
       <div class="actions">
         <button class="btn" onclick={() => pq.refresh()}><Icon name="refresh" size={14} /> Try again</button>
@@ -330,13 +339,13 @@
       </div>
     {/if}
     <!-- what is known of the chain stays usable while it doesn't answer -->
-    {#if pq.wallet && pq.missing}
+    {#if pq.missing}
       <div class="callout">
         <Icon name="info" />
         <span>Not set up on {chainName(pq.chainId)} yet: {pq.missing} transactions from your wallet, once for everyone on this chain.</span>
       </div>
       <div class="actions">
-        <button class="btn primary" onclick={() => pq.setup()} disabled={!!pq.busy}>{pq.busy === "setup" ? "Setting up…" : `Set up on ${chainName(pq.chainId)}`}</button>
+        <button class="btn primary" onclick={() => pq.setup()} disabled={!!pq.busy || !pq.wallet}>{pq.busy === "setup" ? "Setting up…" : `Set up on ${chainName(pq.chainId)}`}</button>
       </div>
     {:else if pq.account}
       <div class="actions">
@@ -354,6 +363,13 @@
         <span class="grow"></span>
         {#if pq.chainId !== SEPOLIA && !pq.chainError}<button class="btn sm quiet" onclick={() => pq.switchTo(SEPOLIA)}>Use Sepolia</button>{/if}
         <button class="btn sm quiet" onclick={() => pq.disconnect()} aria-label="Disconnect the wallet"><Icon name="logout" size={14} /></button>
+      </div>
+    {:else}
+      <div class="wallet-line">
+        <Icon name="wallet" size={14} />
+        <span class="small muted">Connect a wallet to pay for gas</span>
+        <span class="grow"></span>
+        {@render connectWallet(false)}
       </div>
     {/if}
   {/if}
@@ -510,6 +526,7 @@
       </div>
     {/each}
     {#if calls.length > 1}<p class="faint small">The calls go together: if one fails, none happens.</p>{/if}
+    {#if !pq.wallet}<p class="faint small">Connect a wallet to pay for gas</p>{/if}
   {/if}
   {#snippet actions()}
     {#if job?.error}
@@ -522,7 +539,7 @@
     {:else}
       <button class="btn quiet" onclick={() => calls.push(newCall())}><Icon name="plus" size={14} /> Add a call</button>
       <span class="grow"></span>
-      <button class="btn primary" onclick={send} disabled={!!pq.busy || !pq.key}>Send</button>
+      {#if pq.wallet}<button class="btn primary" onclick={send} disabled={!!pq.busy || !pq.key}>Send</button>{:else}{@render connectWallet(true)}{/if}
     {/if}
   {/snippet}
 </Dialog>
@@ -530,6 +547,12 @@
 <Dialog bind:open={adding} title="Add funds" subtitle={pq.wallet ? `From ${pq.wallet.name}` : ""} onclose={() => pq.dismiss("fund")}>
   {#if fundJob}
     <PqSteps p={fundJob} />
+  {:else if !pq.wallet}
+    {#if pq.address}
+      <p class="muted">Send ETH on {chainName(pq.chainId)} to</p>
+      <div><Addr address={pq.address} chainId={pq.chainId} label="the account's address" /></div>
+    {/if}
+    <p class="faint small">Or connect a wallet to add from it</p>
   {:else}
     <form
       id="pq-fund-form"
@@ -554,8 +577,10 @@
       <button class="btn primary" onclick={() => (adding = false)}>Done</button>
     {:else if fundJob}
       <button class="btn" disabled>Adding…</button>
-    {:else}
+    {:else if pq.wallet}
       <button class="btn primary" type="submit" form="pq-fund-form" disabled={!!pq.busy}>Add</button>
+    {:else}
+      {@render connectWallet(true)}
     {/if}
   {/snippet}
 </Dialog>
@@ -638,7 +663,7 @@
         <span class="row-text"><span>Account</span><code class="sub addr">{pq.address}</code></span>
         <span class="row-end">
           {@render copyButton(pq.address, "the account's address")}
-          {#if pq.wallet && explorer(pq.chainId, "address", pq.address)}
+          {#if explorer(pq.chainId, "address", pq.address)}
             <a class="btn sm quiet" href={explorer(pq.chainId, "address", pq.address)} target="_blank" rel="noopener" aria-label="Open the account in the explorer"><Icon name="external" size={14} /></a>
           {/if}
         </span>
@@ -799,8 +824,14 @@
     gap: 8px;
     flex-wrap: wrap;
   }
-  .actions img {
+  .wicon {
     border-radius: 4px;
+  }
+  .chain {
+    width: auto;
+    height: 24px;
+    padding: 0 6px;
+    font-size: 0.8rem;
   }
   .inline {
     display: flex;

@@ -70,7 +70,7 @@ export async function openEthPq(page: Page, shot: (name: string) => Promise<unkn
   await page.goto("/?relay#/");
   await page.getByRole("navigation", { name: "Your apps" }).getByRole("link", { name: "Ethereum PQ" }).click();
   // the key first (it may still be made), then the wallet
-  await page.getByRole("button", { name: "Connect" }).click({ timeout: 120_000 });
+  await page.getByRole("button", { name: "Connect", exact: true }).click({ timeout: 120_000 });
   await expect(page.getByText("Paid by Test wallet")).toBeVisible({ timeout: 60_000 });
   await expect(page.getByText("Sepolia").first()).toBeVisible();
   await shot("1-connected");
@@ -89,6 +89,14 @@ export async function addFunds(page: Page, eth: string) {
   await form.getByRole("button", { name: "Add", exact: true }).click();
   await expect(form.getByText(`Added ${eth} ETH`)).toBeVisible({ timeout: 120_000 });
   await form.getByRole("button", { name: "Done" }).click();
+}
+
+/** The chain's public node (what the page reads without a wallet) answered by the test chain. */
+export async function publicNodeIsTestChain(page: Page) {
+  await page.route(/publicnode\.com/, async (route) => {
+    const r = await fetch(RPC!, { method: "POST", headers: { "content-type": "application/json" }, body: route.request().postData() });
+    await route.fulfill({ status: r.status, body: await r.text(), headers: { "content-type": "application/json", "access-control-allow-origin": "*" } });
+  });
 }
 
 /** The post-quantum account's address, as the page shows it. */

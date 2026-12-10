@@ -170,20 +170,40 @@ export function findWallets(wait = 300): Promise<Wallet[]> {
 }
 
 export const SEPOLIA = 11155111;
-const CHAINS: Record<number, { name: string; explorer?: string }> = {
-  1: { name: "Ethereum", explorer: "https://etherscan.io" },
-  [SEPOLIA]: { name: "Sepolia", explorer: "https://sepolia.etherscan.io" },
-  560048: { name: "Hoodi", explorer: "https://hoodi.etherscan.io" },
+/** `rpc`: a public node, to read the chain without a wallet */
+const CHAINS: Record<number, { name: string; explorer?: string; rpc?: string }> = {
+  1: { name: "Ethereum", explorer: "https://etherscan.io", rpc: "https://ethereum-rpc.publicnode.com" },
+  [SEPOLIA]: { name: "Sepolia", explorer: "https://sepolia.etherscan.io", rpc: "https://ethereum-sepolia-rpc.publicnode.com" },
+  560048: { name: "Hoodi", explorer: "https://hoodi.etherscan.io", rpc: "https://ethereum-hoodi-rpc.publicnode.com" },
   17000: { name: "Holesky", explorer: "https://holesky.etherscan.io" },
-  10: { name: "OP Mainnet", explorer: "https://optimistic.etherscan.io" },
-  8453: { name: "Base", explorer: "https://basescan.org" },
-  84532: { name: "Base Sepolia", explorer: "https://sepolia.basescan.org" },
-  42161: { name: "Arbitrum One", explorer: "https://arbiscan.io" },
+  10: { name: "OP Mainnet", explorer: "https://optimistic.etherscan.io", rpc: "https://optimism-rpc.publicnode.com" },
+  8453: { name: "Base", explorer: "https://basescan.org", rpc: "https://base-rpc.publicnode.com" },
+  84532: { name: "Base Sepolia", explorer: "https://sepolia.basescan.org", rpc: "https://base-sepolia-rpc.publicnode.com" },
+  42161: { name: "Arbitrum One", explorer: "https://arbiscan.io", rpc: "https://arbitrum-one-rpc.publicnode.com" },
   31337: { name: "Local test chain" },
 };
 export const chainName = (id: number) => CHAINS[id]?.name ?? `Chain ${id}`;
 export const explorer = (id: number, kind: "tx" | "address", what: string): string | null =>
   CHAINS[id]?.explorer ? `${CHAINS[id].explorer}/${kind}/${what}` : null;
+/** Chains read without a wallet, test networks first. */
+export const READ_CHAINS = [SEPOLIA, 560048, 84532, 1, 10, 8453, 42161];
+
+/** A JSON-RPC endpoint as a provider: reads only, it has no accounts. */
+export function rpcProvider(url: string): Eip1193 {
+  let id = 0;
+  return {
+    async request({ method, params = [] }) {
+      const r = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: ++id, method, params }) });
+      if (!r.ok) throw new Error(`${new URL(url).host} answered ${r.status}`);
+      const j = (await r.json()) as { result?: unknown; error?: { code?: number; message?: string; data?: unknown } };
+      if (j.error) throw Object.assign(new Error(j.error.message ?? "The node refused it"), { code: j.error.code, data: j.error.data });
+      return j.result;
+    },
+  };
+}
+
+/** Chain `id` through its public node, if it has one. */
+export const readChain = (id: number): Chain | null => (CHAINS[id]?.rpc ? new Chain(rpcProvider(CHAINS[id].rpc)) : null);
 
 export class Chain {
   constructor(readonly p: Eip1193) {}

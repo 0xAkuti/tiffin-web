@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // The Ethereum PQ app, app-wide (tiffin docs/ethpq.md): the Dabao's post-quantum key, the browser wallet
-// that submits and pays the gas, the smart account on the wallet's chain, and WalletConnect, which keeps
-// hearing from apps on every page while this tab is open. The page (EthPqPanel) shows it and sends.
+// that submits and pays the gas, the smart account on the wallet's chain (without a wallet, on a chain
+// read through a public node: everything but sending), and WalletConnect, which keeps hearing from apps on
+// every page while this tab is open. The page (EthPqPanel) shows it and sends.
 
 import { session, message } from "./session.svelte";
 import { attention } from "./attention.svelte";
@@ -14,12 +15,14 @@ import {
   ETHPQ_APP_ID,
   EthPqDevice,
   PqAccount,
+  SEPOLIA,
   chainName,
   findWallets,
   formatEth,
   explorer,
   isAddress,
   parseEth,
+  readChain,
   toHex,
   type Call,
   type Funds,
@@ -32,6 +35,7 @@ import { toasts } from "./ui/toast.svelte";
 
 const ACCOUNTS = "tiffin.ethpq.accounts"; // public key -> the account's address (the same on every chain)
 const WALLET = "tiffin.ethpq.wallet"; // the wallet last connected
+const CHAIN = "tiffin.ethpq.chain"; // the chain last shown
 const PROJECT = "tiffin.walletconnect.project";
 const WC_STORE = "tiffin.walletconnect";
 const TOKENS = "tiffin.ethpq.tokens"; // chain id -> tokens imported or seen in a transaction
@@ -152,6 +156,7 @@ class EthPq {
 
   wallets = $state<Wallet[] | null>(null);
   wallet = $state<Wallet | null>(null);
+  /** the wallet's chain, or without one a chain read through a public node */
   chain = $state<Chain | null>(null);
   chainId = $state(0);
   from = $state("");
@@ -240,7 +245,9 @@ class EthPq {
     if (!this.app || this.wc) return;
     const s = read<{ sessions?: unknown[] }>(WC_STORE, {});
     if (!s.sessions?.length) return;
-    if (await this.loadKey()) void this.reconnect();
+    if (!(await this.loadKey())) return;
+    await this.reconnect();
+    await this.look();
   }
 
   // --- the wallet ---
@@ -262,6 +269,16 @@ class EthPq {
     await this.findWallets();
     const w = this.wallets?.find((x) => x.name === name);
     if (w) await this.connect(w, false).catch(() => undefined);
+  }
+
+  /** Without a wallet: chain `id` read through its public node; with none given, the chain last shown (else
+   * Sepolia), unless one is read already. */
+  async look(id?: number): Promise<void> {
+    if (this.wallet || (id === undefined && this.chain)) return;
+    const c = id !== undefined ? readChain(id) : (readChain(read<number>(CHAIN, SEPOLIA)) ?? readChain(SEPOLIA));
+    if (!c) return;
+    this.chain = c;
+    await this.refresh();
   }
 
   async connect(w: Wallet, ask = true): Promise<void> {
@@ -290,22 +307,25 @@ class EthPq {
   disconnect(): void {
     this.wallet?.provider.removeListener?.("accountsChanged", this.onAccounts);
     this.wallet?.provider.removeListener?.("chainChanged", this.onChain);
-    this.wallet = this.chain = this.account = null;
+    this.wallet = this.chain = null;
     this.from = "";
-    this.missing = this.funds = null;
-    this.tokens = [];
     try {
       localStorage.removeItem(WALLET);
     } catch {
       /* no storage */
     }
+    // what is shown stays, read from the same chain if it can be
+    void this.look(readChain(this.chainId) ? this.chainId : undefined);
   }
 
   async refresh(): Promise<void> {
     const c = this.chain;
     if (!c) return;
+    // a wallet connected or gone meanwhile: what this chain says is no longer shown
+    const stale = () => this.chain !== c;
     try {
       const id = await c.id();
+      if (stale()) return;
       // the same chain keeps what is shown until it is known again, or the chain doesn't answer
       if (id !== this.chainId) {
         this.account = null;
@@ -313,17 +333,26 @@ class EthPq {
         this.tokens = [];
       }
       this.chainId = id;
+      write(CHAIN, id);
       this.chainError = "";
-      this.missing = (await PqAccount.missing(c)).length;
+      const missing = (await PqAccount.missing(c)).length;
+      if (stale()) return;
+      this.missing = missing;
       const key = this.key ?? (await this.loadKey());
-      if (!this.missing && key) {
-        this.account = await PqAccount.of(c, key);
-        this.setAddress(this.account.address);
-        this.funds = await this.account.funds();
+      if (!missing && key) {
+        const acc = await PqAccount.of(c, key);
+        if (stale()) return;
+        this.account = acc;
+        this.setAddress(acc.address);
+        const funds = await acc.funds();
+        if (stale()) return;
+        this.funds = funds;
         void this.loadTokens();
       }
     } catch (e) {
-      this.chainError = `${this.chainId ? `Your wallet can’t reach ${chainName(this.chainId)}` : "Your wallet’s network isn’t answering"}: ${said(e)}`;
+      if (stale()) return;
+      const reach = this.wallet ? "Your wallet can’t reach" : "Can’t reach";
+      this.chainError = `${this.chainId ? `${reach} ${chainName(this.chainId)}` : this.wallet ? "Your wallet’s network isn’t answering" : "The network isn’t answering"}: ${said(e)}`;
       toasts.show(this.chainError, "error");
     }
     if (this.wc && this.chainId && this.chainId !== this.toldChain) {
@@ -334,16 +363,24 @@ class EthPq {
 
   async switchTo(id: number): Promise<void> {
     try {
-      await this.chain?.switchTo(id);
-      await this.refresh();
+      await this.onto(id);
     } catch (e) {
       toasts.show(said(e), "error");
     }
   }
 
+  /** On chain `id`: the wallet switched to it, or without one read through its public node; throws if not. */
+  private async onto(id: number): Promise<void> {
+    if (this.wallet && this.chain) {
+      await this.chain.switchTo(id);
+      await this.refresh();
+    } else await this.look(id);
+    if (this.chainId !== id) throw new Error(this.wallet ? `Your wallet isn’t on ${chainName(id)}` : `Can’t reach ${chainName(id)}`);
+  }
+
   async setup(): Promise<void> {
     const c = this.chain;
-    if (!c) return;
+    if (!c || !this.wallet) return;
     this.busy = "setup";
     try {
       await PqAccount.deploy(c, this.from, (name, i, n) => (this.step = `Confirm ${i + 1} of ${n} in your wallet: ${name}`));
@@ -360,7 +397,7 @@ class EthPq {
   async fund(amount: string): Promise<boolean> {
     const c = this.chain;
     const acc = this.account;
-    if (!c || !acc) return false;
+    if (!c || !acc || !this.wallet) return false;
     let value: bigint;
     try {
       value = parseEth(amount);
@@ -493,7 +530,7 @@ class EthPq {
   /** Adds the token at `address` to the list; throws if it isn't one. */
   async importToken(address: string): Promise<Token> {
     const c = this.chain;
-    if (!c) throw new Error("Connect your wallet first");
+    if (!c) throw new Error("Not on a chain yet");
     if (!isAddress(address)) throw new Error("Enter the token’s address");
     const token = await readToken(c, address.trim());
     const a = token.address.toLowerCase();
@@ -554,6 +591,7 @@ class EthPq {
   /** Sends calls from the account: tries them, the Dabao signs, the wallet submits. The transaction's hash. */
   private async run(list: Call[], what: string): Promise<string> {
     const acc = this.account;
+    if (!this.wallet) throw new Error("Connect a wallet to pay for gas");
     if (!acc) throw new Error(`Not set up on ${chainName(this.chainId)} yet`);
     this.go("check");
     const plan = await acc.plan(this.from, list).catch((e) => {
@@ -699,10 +737,7 @@ class EthPq {
           return await w.respond(r, { version: "2.0.0", id, chainId: hexChain(on), atomic: true, status: rec ? 200 : 100, receipts: rec ? [rec] : [] });
         }
         case "wallet_switchEthereumChain": {
-          const to = Number((p[0] as { chainId?: string })?.chainId);
-          if (!this.chain) throw new Error("No wallet connected");
-          await this.chain.switchTo(to);
-          await this.refresh();
+          await this.onto(Number((p[0] as { chainId?: string })?.chainId));
           return await w.respond(r, null);
         }
       }
@@ -720,15 +755,15 @@ class EthPq {
     return this.requests.filter((x) => SENDS.has(x.method) && x.topic === r.topic && (x.chainId || this.chainId) === (r.chainId || this.chainId));
   }
 
-  /** The wallet on `id`, connected and set up; throws if it can't be. */
-  private async ready(id: number): Promise<void> {
-    if (!this.chain) await this.reconnect();
-    if (!this.chain) throw new Error("Connect your wallet first");
+  /** On chain `id` and set up there, with the wallet if `sending`; throws if it can't be. */
+  private async ready(id: number, sending: boolean): Promise<void> {
+    if (!this.wallet) await this.reconnect();
+    if (sending && !this.wallet) throw new Error("Connect a wallet to pay for gas");
+    await this.look();
+    if (!this.chain) throw new Error("Not on a chain yet");
     if (id && id !== this.chainId) {
       this.go("switch");
-      await this.chain.switchTo(id);
-      await this.refresh();
-      if (this.chainId !== id) throw new Error(`Your wallet isn’t on ${chainName(id)}`);
+      await this.onto(id);
     }
     if (!this.account) await this.refresh();
     if (!this.account) throw new Error(`Not set up on ${chainName(this.chainId)} yet`);
@@ -749,7 +784,7 @@ class EthPq {
     this.begin("app", away ? ["switch", ...steps] : steps, list);
     let hash = "";
     try {
-      await this.ready(r.chainId);
+      await this.ready(r.chainId, sending);
       const acc = this.account!;
       const p = r.params as unknown[];
       if (r.method === "personal_sign") await w.respond(r, toHex(await acc.signHash(messageHash(messageBytes(String(p[0]))), this.signer(what))));
