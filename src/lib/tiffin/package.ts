@@ -32,6 +32,20 @@ export interface HostTool {
   url?: string;
 }
 
+/** host.json `page`: page.html by its SHA-512 (hex) and length; `url`: https or ipfs. */
+export interface PageRef {
+  sha512: string;
+  bytes: number;
+  url?: string;
+}
+
+/** Whether `u` can be a page's link: https://… or ipfs://CID[/path], up to 300 characters. */
+export function pageUrlOk(u: unknown): u is string {
+  if (typeof u !== "string" || u.length > 300 || /[\s\x00-\x1f\x7f]/.test(u)) return false;
+  const rest = u.startsWith("https://") ? u.slice(8) : u.startsWith("ipfs://") ? u.slice(7) : null;
+  return !!rest && !rest.startsWith("/");
+}
+
 /** host.json: the computer side of an app. */
 export interface Host {
   title: string;
@@ -42,8 +56,8 @@ export interface Host {
   host_tool?: HostTool;
   cli?: Cli;
   screen?: Screen;
-  /** the app's page here: page.html's SHA-512 (hex) and length */
-  page?: { sha512: string; bytes: number };
+  /** the app's page here: page.html's SHA-512 (hex) and length, and where to download it */
+  page?: PageRef;
 }
 
 /** RAM an image's code and data take when loaded into RAM (tiffin-sdk `image_span`). */
@@ -167,7 +181,8 @@ export function checkHost(host: unknown): asserts host is Host {
     pg != null &&
     !(
       typeof pg === "object" &&
-      Object.keys(pg).length === 2 &&
+      Object.keys(pg).every((k) => ["sha512", "bytes", "url"].includes(k)) &&
+      (pg.url === undefined || pageUrlOk(pg.url)) &&
       typeof pg.sha512 === "string" &&
       /^[0-9a-f]{128}$/.test(pg.sha512) &&
       Number.isInteger(pg.bytes) &&

@@ -1,12 +1,13 @@
 <script lang="ts">
-  // An app's own page: from this browser, else from an app index that has the package, else
-  // from a .tfn the person opens. Only the page host.json names (by SHA-512) is shown.
+  // An app's own page: from this browser, else from the link host.json gives (https or ipfs),
+  // else from an app index that has the package, else from a .tfn the person opens. Only the
+  // page host.json names (by SHA-512) is shown.
   import { catalog } from "../catalog.svelte";
   import { message } from "../session.svelte";
-  import { downloadEntry } from "../tiffin/catalog";
+  import { downloadEntry, fetchBytes } from "../tiffin/catalog";
   import type { AppView } from "../tiffin/core";
-  import { Package, pageMatches, type Host } from "../tiffin/package";
-  import { getPage, keepPage } from "../tiffin/pages";
+  import { MAX_PAGE, Package, pageMatches, type Host, type PageRef } from "../tiffin/package";
+  import { getPage, keepPage, keepPageBytes, pageSources } from "../tiffin/pages";
   import { readFile } from "../format";
   import AppFrame from "./AppFrame.svelte";
   import Icon from "./Icon.svelte";
@@ -18,9 +19,20 @@
   let error = $state("");
   let fileInput: HTMLInputElement | undefined = $state();
 
-  async function find(named: { sha512: string; bytes: number }): Promise<Uint8Array | null> {
+  async function find(named: PageRef): Promise<Uint8Array | null> {
     const have = await getPage(named);
     if (have) return have;
+    for (const url of pageSources(named.url)) {
+      try {
+        const page = await fetchBytes(url, MAX_PAGE);
+        if (pageMatches(page, named)) {
+          await keepPageBytes(named, page);
+          return page;
+        }
+      } catch {
+        /* offline, gone, or not for browsers: try the next */
+      }
+    }
     await catalog.load();
     for (const entry of catalog.apps.filter((c) => c.app_id === app.appId)) {
       try {
@@ -38,11 +50,11 @@
   }
 
   // only a new page (by hash) looks again: the app's state refreshes all the time
-  const pageId = $derived(`${host.page.sha512}:${host.page.bytes}`);
+  const pageId = $derived(JSON.stringify([host.page.sha512, host.page.bytes, host.page.url ?? null]));
 
   $effect(() => {
-    const [sha512, bytes] = pageId.split(":");
-    const named = { sha512, bytes: Number(bytes) };
+    const [sha512, bytes, url] = JSON.parse(pageId) as [string, number, string | null];
+    const named: PageRef = { sha512, bytes, ...(url ? { url } : {}) };
     html = null;
     looking = true;
     error = "";

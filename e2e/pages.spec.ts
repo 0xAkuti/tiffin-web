@@ -80,6 +80,57 @@ test("an app's page stays in its frame", async ({ page }) => {
   }
 });
 
+test("a page for an app another browser installed: from its link, else an index, else its package", async ({ page, browser }) => {
+  test.skip(test.info().project.name !== "desktop" || process.env.TIFFIN_RELAY === "board");
+  test.setTimeout(120_000);
+  const stateFile = join(process.cwd(), ".dev-state", "state.json");
+  const before = existsSync(stateFile) ? readFileSync(stateFile) : null;
+  rmSync(stateFile, { force: true });
+  const html = readFileSync(join(process.cwd(), "..", "tiffin-apps", "apps", "dice", "page.html"));
+  try {
+    // one browser pairs and installs Dice, to stay on the Dabao
+    await page.goto("/?relay");
+    await page.getByRole("button", { name: "Pair", exact: true }).click();
+    await expect(page.getByText("Browser paired")).toBeVisible();
+    await page.goto("/?relay#/get/dice");
+    await page.getByRole("button", { name: "Install", exact: true }).click();
+    await page.getByRole("button", { name: "Open", exact: true }).click();
+    await expect(page.frameLocator("iframe.app-frame").getByRole("button", { name: "Roll 2d6" })).toBeEnabled();
+
+    /** Another browser opens Dice with the link and the index answering or not. */
+    const other = async (link: boolean, index: boolean) => {
+      const ctx = await browser.newContext();
+      const p = await ctx.newPage();
+      let fetched = 0;
+      await p.route("https://raw.githubusercontent.com/**", (r) => {
+        if (!link || !r.request().url().endsWith("/apps/dice/page.html")) return r.abort();
+        fetched++;
+        return r.fulfill({ body: html, contentType: "text/plain", headers: { "access-control-allow-origin": "*" } });
+      });
+      if (!index) await p.route("**/catalog/packages/**", (r) => r.abort());
+      await p.goto("/?relay");
+      await p.getByRole("navigation", { name: "Your apps" }).getByRole("link", { name: "Dice" }).click();
+      return { p, ctx, fetched: () => fetched };
+    };
+
+    const byLink = await other(true, false);
+    await expect(byLink.p.frameLocator("iframe.app-frame").getByRole("button", { name: "Roll 2d6" })).toBeEnabled();
+    expect(byLink.fetched()).toBe(1);
+    await byLink.ctx.close();
+
+    const byIndex = await other(false, true);
+    await expect(byIndex.p.frameLocator("iframe.app-frame").getByRole("button", { name: "Roll 2d6" })).toBeEnabled();
+    await byIndex.ctx.close();
+
+    const neither = await other(false, false);
+    await expect(neither.p.getByText("Open its package to use it here")).toBeVisible();
+    await neither.ctx.close();
+  } finally {
+    if (before) writeFileSync(stateFile, before);
+    else rmSync(stateFile, { force: true });
+  }
+});
+
 test("the dice app's page rolls on a real Dabao (TIFFIN_RELAY=board, the dice app running)", async ({ page }) => {
   test.skip(test.info().project.name !== "desktop" || process.env.TIFFIN_RELAY !== "board", "needs TIFFIN_RELAY=board");
   test.setTimeout(900_000);
