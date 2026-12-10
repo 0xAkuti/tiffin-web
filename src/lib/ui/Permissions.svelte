@@ -1,10 +1,17 @@
 <script lang="ts">
   // What an app may do, as a phone shows it before an install: an icon, a short title and a line.
-  import { permInfo, permNames } from "../tiffin/manifest";
+  // Wallet access is shown as the coins and accounts it reaches, with the path.
+  import { legacyWallets, permInfo, permNames, walletInfo, walletPathString, type WalletPath } from "../tiffin/manifest";
   import Icon from "./Icon.svelte";
 
-  let { bits }: { bits: number } = $props();
-  const perms = $derived(permNames(bits).map((n) => ({ n, ...permInfo(n) })));
+  // `wallets`: the manifest's wallet paths; without them, those format 2's wallet bits give
+  let { bits, wallets }: { bits: number; wallets?: WalletPath[] } = $props();
+  const perms = $derived([
+    ...permNames(bits)
+      .filter((n) => !n.startsWith("wallet-"))
+      .map((n) => ({ n, path: "", ...permInfo(n) })),
+    ...(wallets ?? legacyWallets(bits)).map((w) => ({ n: walletPathString(w), ...walletInfo(w) })),
+  ]);
 </script>
 
 {#if perms.length}
@@ -15,6 +22,7 @@
         <span class="text">
           <span class="title">{p.title}{#if p.sensitive}<span class="flag">Sensitive</span>{/if}</span>
           <span class="line">{p.line}</span>
+          {#if p.path}<code class="path">{p.path}</code>{/if}
         </span>
       </li>
     {/each}
@@ -81,5 +89,9 @@
   .line {
     color: var(--ink-3);
     font-size: 0.88rem;
+  }
+  .path {
+    color: var(--ink-3);
+    font-size: 0.8rem;
   }
 </style>

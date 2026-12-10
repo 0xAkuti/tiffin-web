@@ -143,7 +143,7 @@
       {#each plan.warnings as w (w)}
         <div class="callout warn"><Icon name="alert" /><span>{w}</span></div>
       {/each}
-      <Permissions bits={p.permissions} />
+      <Permissions bits={p.permissions} wallets={p.wallets} />
       <dl class="facts">
         {#if fp}
           <div><dt><Icon name="memory" size={15} /> Memory</dt><dd>{kib(fp.keptRam)}</dd></div>

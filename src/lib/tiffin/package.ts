@@ -9,7 +9,7 @@ import { unzipSync } from "fflate";
 import { validate, validateScreen, SchemaError, type Cli, type Screen } from "./appcli";
 import { bytes, equal, fromAscii, fromUtf8, getU32, hex, u32, utf8, type Bytes } from "./bytes";
 import { MAX_HOST_PART } from "./device";
-import { parseManifest, SYSTEM_PERMS, verifySig, type Manifest } from "./manifest";
+import { parseManifest, SYSTEM_PERMS, verifySig, type Manifest, type WalletPath } from "./manifest";
 
 export const MAX_PACKAGE = 8 * 1024 * 1024;
 const FORMAT = 3;
@@ -263,6 +263,9 @@ export class Package {
   }
   get permissions(): number {
     return this.m.permissions;
+  }
+  get wallets(): WalletPath[] {
+    return this.m.wallets;
   }
   get ram(): number {
     return this.m.ram;
