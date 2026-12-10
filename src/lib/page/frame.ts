@@ -2,8 +2,9 @@
 // An app's own page (tiffin docs/app-pages.md), made ready for a sandboxed frame: a content
 // policy that lets it load nothing from the network, Tiffin's styles, and `window.tiffin`, the
 // page's only way to the Dabao. The frame (AppFrame.svelte) has an opaque origin: no cookies,
-// storage, WebHID or this site's keys. Everything the page asks for goes through a MessagePort to
-// AppFrame, which sends requests to the page's own app only.
+// storage, WebHID or this site's keys. The page says hello to its parent and is given a
+// MessagePort: everything it asks for goes through it to AppFrame, which sends requests to the
+// page's own app only.
 
 import siteCss from "../../app.css?raw";
 import interUrl from "@fontsource-variable/inter/files/inter-latin-wght-normal.woff2?url";
@@ -74,6 +75,8 @@ function bridge(): void {
         pending.delete(d.id);
         if (d.ok) p.ok(d.value);
         else p.fail(new Error(String(d.error)));
+      } else if (d && d.op === "ping") {
+        port!.postMessage({ op: "pong" });
       } else if (d && d.op === "app") {
         Object.assign(app, d.app);
         listeners.forEach((f) => f({ ...app }));
@@ -83,6 +86,7 @@ function bridge(): void {
     size();
   };
   addEventListener("message", first);
+  parent.postMessage({ tiffin: "hello" }, "*");
 
   const call = async (op: string, args: Record<string, unknown>) => {
     await ready;

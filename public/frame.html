@@ -1,0 +1,22 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- Where an app's page is written (src/lib/ui/AppFrame.svelte, src/lib/page/frame.ts). A frame's
+     srcdoc or data: document takes the site's content policy, which runs no inline script; a
+     document fetched from the site has only its own. The page brings a stricter one of its own. -->
+<html>
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src 'self'; form-action 'none'; base-uri 'none'">
+<script>
+  addEventListener("message", function page(e) {
+    var d = e.data;
+    if (e.source !== parent || !d || d.tiffin !== "page" || typeof d.html !== "string") return;
+    removeEventListener("message", page);
+    document.open();
+    document.write(d.html);
+    document.close();
+  });
+</script>
+</head>
+<body></body>
+</html>

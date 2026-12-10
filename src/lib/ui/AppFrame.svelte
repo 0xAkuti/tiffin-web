@@ -1,8 +1,10 @@
 <script lang="ts">
-  // An app's own page in a sandboxed frame (tiffin docs/app-pages.md). The page reaches the Dabao
-  // only through this component: requests go to its own app (the target is built here, never
-  // from the page), a touch prompt is Tiffin's own, and copying shows Tiffin's toast. A page
-  // that navigates its frame away is taken down.
+  // An app's own page in a sandboxed frame (tiffin docs/app-pages.md). The frame loads the site's
+  // frame.html, which has its own content policy (a srcdoc frame would take the site's, which
+  // runs no inline script), and the page is written into it. The page reaches the Dabao only
+  // through this component: requests go to its own app (the target is built here, never from the
+  // page), a touch prompt is Tiffin's own, and copying shows Tiffin's toast. A page that
+  // navigates its frame away is taken down.
   import { untrack } from "svelte";
   import { session, message } from "../session.svelte";
   import type { AppView } from "../tiffin/core";
@@ -17,6 +19,9 @@
   const MAX_TOUCH_TEXT = 60;
   const MAX_COPY = 4096;
   const MAX_IN_FLIGHT = 8;
+  /** how long the page's bridge has to answer after its frame loads */
+  const PONG_TIMEOUT = 3000;
+  const FRAME_SRC = `${import.meta.env.BASE_URL}frame.html`;
 
   const info = (a: AppView): PageApp => ({
     id: a.appId,
@@ -37,23 +42,57 @@
   let height = $state(160);
   let gone = $state(false);
   let port: MessagePort | null = null;
+  // one port per frame, to the first hello from its page; resolves when it's given
+  let greeted = false;
+  let given: (p: MessagePort) => void = () => {};
+  let portGiven = new Promise<MessagePort>((r) => (given = r));
+  const pongs = new Set<() => void>();
   const loads = new WeakMap<EventTarget, number>();
   let inFlight = 0;
 
   function onload(e: Event) {
-    const n = (loads.get(e.currentTarget!) ?? 0) + 1;
-    loads.set(e.currentTarget!, n);
-    port?.close();
-    port = null;
-    // the page navigated its frame: it is no longer the developer's signed page
-    if (n > 1) {
-      gone = true;
+    const el = e.currentTarget as HTMLIFrameElement;
+    const n = (loads.get(el) ?? 0) + 1;
+    loads.set(el, n);
+    if (n === 1) {
+      // frame.html: the page is written into it
+      port?.close();
+      port = null;
+      greeted = false;
+      portGiven = new Promise<MessagePort>((r) => (given = r));
+      el.contentWindow?.postMessage({ tiffin: "page", html: doc }, "*");
       return;
     }
+    // the page has loaded, or something else has: a document the page navigated to has no bridge
+    // to answer, and is no longer the developer's signed page
+    void stillThere().then((ok) => {
+      if (!ok) gone = true;
+    });
+  }
+
+  function onhello(e: MessageEvent) {
+    const win = frame?.contentWindow;
+    if (greeted || !win || e.source !== win || e.data?.tiffin !== "hello") return;
+    greeted = true;
     const ch = new MessageChannel();
     port = ch.port1;
     port.onmessage = handle;
-    frame?.contentWindow?.postMessage({ tiffin: 1 }, "*", [ch.port2]);
+    win.postMessage({ tiffin: 1 }, "*", [ch.port2]);
+    given(port);
+  }
+
+  function stillThere(): Promise<boolean> {
+    return new Promise((ok) => {
+      const done = (v: boolean) => {
+        clearTimeout(t);
+        pongs.delete(pong);
+        ok(v);
+      };
+      const pong = () => done(true);
+      const t = setTimeout(() => done(false), PONG_TIMEOUT);
+      pongs.add(pong);
+      void portGiven.then((p) => p.postMessage({ op: "ping" }));
+    });
   }
 
   $effect(() => {
@@ -97,6 +136,10 @@
       if (typeof d.height === "number" && Number.isFinite(d.height)) height = Math.min(Math.max(d.height, 40), 20000);
       return;
     }
+    if (d.op === "pong") {
+      pongs.forEach((f) => f());
+      return;
+    }
     const p = port;
     if (!p || typeof d.id !== "number") return;
     const answer = (r: { ok: true; value?: unknown } | { ok: false; error: string }) => p.postMessage({ op: "reply", id: d.id, ...r });
@@ -114,6 +157,8 @@
   }
 </script>
 
+<svelte:window onmessage={onhello} />
+
 {#if gone}
   <div class="callout danger"><Icon name="alert" /><span>This page tried to leave Tiffin and was closed.</span></div>
 {:else}
@@ -124,7 +169,7 @@
       title={app.title}
       sandbox="allow-scripts"
       referrerpolicy="no-referrer"
-      srcdoc={doc}
+      src={FRAME_SRC}
       style="height:{height}px; --pad:{FRAME_PAD}px"
       {onload}
     ></iframe>
