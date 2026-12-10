@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // App packages (.tfn), tiffin-sdk docs/package-format.md (format 3): a zip of
 // tiffin-package.json, manifest.bin, app.img, app.elf, host.json and host.sig (the computer side,
-// signed for this app and version), and package.sig over all six. Checked here exactly as the
+// signed for this app and version), and package.sig over all six; maybe page.html, the app's
+// page here, whose SHA-512 host.json gives. Checked here exactly as the
 // tiffin CLI checks them (tiffin tools/tiffin_cli/package.py).
 
 import { sha512 } from "@noble/hashes/sha2.js";
@@ -12,6 +13,8 @@ import { MAX_HOST_PART } from "./device";
 import { parseManifest, SYSTEM_PERMS, verifySig, type Manifest, type WalletPath } from "./manifest";
 
 export const MAX_PACKAGE = 8 * 1024 * 1024;
+/** Largest page.html (tiffin-package `MAX_PAGE`). */
+export const MAX_PAGE = 512 * 1024;
 const FORMAT = 3;
 const PACKAGE_DOMAIN = utf8("tiffin.package.v3\0");
 const HOST_DOMAIN = utf8("tiffin.host.v1\0");
@@ -39,6 +42,8 @@ export interface Host {
   host_tool?: HostTool;
   cli?: Cli;
   screen?: Screen;
+  /** the app's page here: page.html's SHA-512 (hex) and length */
+  page?: { sha512: string; bytes: number };
 }
 
 /** RAM an image's code and data take when loaded into RAM (tiffin-sdk `image_span`). */
@@ -136,6 +141,17 @@ export function openHostPart(blob: Uint8Array, devPubkey: Uint8Array, identity: 
   return host;
 }
 
+/** Whether `page` is the page host.json names: its length and SHA-512, and UTF-8 text. */
+export function pageMatches(page: Uint8Array, named: { sha512: string; bytes: number }): boolean {
+  if (page.length !== named.bytes || hex(sha512(page)) !== named.sha512) return false;
+  try {
+    new TextDecoder("utf-8", { fatal: true }).decode(page);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export function checkHost(host: unknown): asserts host is Host {
   const h = host as Record<string, unknown>;
   if (!h || typeof h !== "object" || Array.isArray(h) || typeof h.title !== "string" || !h.title.trim())
@@ -146,6 +162,20 @@ export function checkHost(host: unknown): asserts host is Host {
     throw new PackageError("host.json: bad developer name");
   if (h.adapter != null && !(ADAPTERS as readonly string[]).includes(h.adapter as string))
     throw new PackageError(`host.json: an adapter this app doesn't know (${JSON.stringify(h.adapter)})`);
+  const pg = h.page as Record<string, unknown> | undefined;
+  if (
+    pg != null &&
+    !(
+      typeof pg === "object" &&
+      Object.keys(pg).length === 2 &&
+      typeof pg.sha512 === "string" &&
+      /^[0-9a-f]{128}$/.test(pg.sha512) &&
+      Number.isInteger(pg.bytes) &&
+      (pg.bytes as number) >= 1 &&
+      (pg.bytes as number) <= MAX_PAGE
+    )
+  )
+    throw new PackageError("host.json: bad page");
   const ht = h.host_tool as Record<string, unknown> | undefined;
   if (ht != null && !(typeof ht === "object" && typeof ht.name === "string"))
     throw new PackageError("host.json: bad host_tool");
@@ -193,6 +223,8 @@ export class Package {
   readonly hostJson: Bytes;
   readonly hostSig: Bytes;
   readonly signature: Bytes;
+  /** page.html: the app's page here */
+  readonly page: Bytes | null;
   readonly meta: PackageMeta;
   readonly host: Host;
   readonly m: Manifest;
@@ -234,6 +266,7 @@ export class Package {
     this.hostJson = f("host.json");
     this.hostSig = f("host.sig");
     this.signature = f("package.sig");
+    this.page = (files["page.html"] as Bytes | undefined) ?? null;
     if (!this.host || typeof this.host !== "object" || Array.isArray(this.host))
       throw new PackageError("host.json is not a table");
     try {
@@ -304,6 +337,9 @@ export class Package {
       throw new PackageError("it asks for system permissions, which only the firmware's own apps have");
     if (this.hostPart().length > MAX_HOST_PART) throw new PackageError("its host part is too large");
     checkHost(this.host);
+    const named = this.host.page;
+    if (!!named !== !!this.page) throw new PackageError(named ? "host.json names a page, but there is no page.html" : "page.html, but host.json names no page");
+    if (named && this.page && !pageMatches(this.page, named)) throw new PackageError("page.html is not the page host.json names");
   }
 
   /** Bytes of code and data the app takes when it runs from RAM. */

@@ -1,0 +1,143 @@
+<script lang="ts">
+  // An app's own page in a sandboxed frame (tiffin docs/app-pages.md). The page reaches the Dabao
+  // only through this component: requests go to its own app (the target is built here, never
+  // from the page), a touch prompt is Tiffin's own, and copying shows Tiffin's toast. A page
+  // that navigates its frame away is taken down.
+  import { untrack } from "svelte";
+  import { session, message } from "../session.svelte";
+  import type { AppView } from "../tiffin/core";
+  import { MAX_PAYLOAD } from "../tiffin/frames";
+  import { TIMEOUT, TOUCH_TIMEOUT } from "../tiffin/transport";
+  import { FRAME_PAD, pageDocument, type PageApp } from "../page/frame";
+  import Icon from "./Icon.svelte";
+  import { toasts } from "./toast.svelte";
+
+  let { app, html }: { app: AppView; html: string } = $props();
+
+  const MAX_TOUCH_TEXT = 60;
+  const MAX_COPY = 4096;
+  const MAX_IN_FLIGHT = 8;
+
+  const info = (a: AppView): PageApp => ({
+    id: a.appId,
+    identity: a.key,
+    title: a.title,
+    version: a.version,
+    unlocked: a.touchLeft ?? 0,
+  });
+
+  // made once per app and page: a new document would reload the frame
+  const doc = $derived.by(() => {
+    void app.key;
+    void html;
+    return untrack(() => pageDocument(html, info(app)));
+  });
+
+  let frame: HTMLIFrameElement | undefined = $state();
+  let height = $state(160);
+  let gone = $state(false);
+  let port: MessagePort | null = null;
+  const loads = new WeakMap<EventTarget, number>();
+  let inFlight = 0;
+
+  function onload(e: Event) {
+    const n = (loads.get(e.currentTarget!) ?? 0) + 1;
+    loads.set(e.currentTarget!, n);
+    port?.close();
+    port = null;
+    // the page navigated its frame: it is no longer the developer's signed page
+    if (n > 1) {
+      gone = true;
+      return;
+    }
+    const ch = new MessageChannel();
+    port = ch.port1;
+    port.onmessage = handle;
+    frame?.contentWindow?.postMessage({ tiffin: 1 }, "*", [ch.port2]);
+  }
+
+  $effect(() => {
+    const a = info(app);
+    untrack(() => port?.postMessage({ op: "app", app: a }));
+  });
+
+  $effect(() => () => {
+    port?.close();
+    port = null;
+  });
+
+  const plainText = (s: unknown, max: number): s is string =>
+    // eslint-disable-next-line no-control-regex
+    typeof s === "string" && s.length <= max && !/[\x00-\x1f\x7f]/.test(s);
+
+  async function request(payload: unknown, touch: unknown): Promise<Uint8Array> {
+    if (!(payload instanceof Uint8Array) || payload.length > MAX_PAYLOAD) throw new Error("A request is up to 2048 bytes");
+    if (touch !== null && !plainText(touch, MAX_TOUCH_TEXT)) throw new Error("touch: a short line of text");
+    const asks = touch !== null && !app.touchLeft;
+    if (asks) session.touch = { what: `${app.title}: ${touch}`, hold: false };
+    try {
+      return await session.tiffin.t.request(`${app.appId}@${app.key}`, payload, touch !== null ? TOUCH_TIMEOUT : TIMEOUT);
+    } finally {
+      if (asks) session.touch = null;
+      // a hold may have opened a touch window: the page hears of it with the app's new state
+      if (touch !== null) void session.refresh();
+    }
+  }
+
+  async function copy(text: unknown): Promise<void> {
+    if (typeof text !== "string" || text.length > MAX_COPY) throw new Error("copy: text up to 4096 characters");
+    await navigator.clipboard.writeText(text);
+    toasts.show("Copied");
+  }
+
+  async function handle(e: MessageEvent) {
+    const d = e.data;
+    if (!d || typeof d !== "object") return;
+    if (d.op === "size") {
+      if (typeof d.height === "number" && Number.isFinite(d.height)) height = Math.min(Math.max(d.height, 40), 20000);
+      return;
+    }
+    const p = port;
+    if (!p || typeof d.id !== "number") return;
+    const answer = (r: { ok: true; value?: unknown } | { ok: false; error: string }) => p.postMessage({ op: "reply", id: d.id, ...r });
+    if (inFlight >= MAX_IN_FLIGHT) return answer({ ok: false, error: "Too many requests at once" });
+    inFlight++;
+    try {
+      if (d.op === "request") answer({ ok: true, value: await request(d.payload, d.touch) });
+      else if (d.op === "copy") answer({ ok: true, value: await copy(d.text) });
+      else answer({ ok: false, error: `Tiffin has no ${String(d.op).slice(0, 20)}` });
+    } catch (err) {
+      answer({ ok: false, error: message(err) });
+    } finally {
+      inFlight--;
+    }
+  }
+</script>
+
+{#if gone}
+  <div class="callout danger"><Icon name="alert" /><span>This page tried to leave Tiffin and was closed.</span></div>
+{:else}
+  {#key doc}
+    <iframe
+      bind:this={frame}
+      class="app-frame"
+      title={app.title}
+      sandbox="allow-scripts"
+      referrerpolicy="no-referrer"
+      srcdoc={doc}
+      style="height:{height}px; --pad:{FRAME_PAD}px"
+      {onload}
+    ></iframe>
+  {/key}
+{/if}
+
+<style>
+  .app-frame {
+    display: block;
+    border: 0;
+    width: calc(100% + 2 * var(--pad));
+    margin: calc(-1 * var(--pad));
+    background: transparent;
+    color-scheme: light dark;
+  }
+</style>

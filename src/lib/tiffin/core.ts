@@ -9,6 +9,7 @@ import { toEntropy, toWords, normalize, Bip39Error, wordOf } from "./bip39";
 import { fallbackTitle, PERMS, semver, permBit } from "./manifest";
 import { openHostPart, Package, PackageError, type Host } from "./package";
 import * as prefs from "./prefs";
+import { keepPage } from "./pages";
 import { createOwnerKey, ownerKey, type OwnerKey } from "./owner";
 import { TOUCH_TIMEOUT, TIMEOUT, DeviceGone, type Transport } from "./transport";
 
@@ -455,6 +456,7 @@ export class Tiffin {
     const started = await dev.startUploaded(this.t, p.manifestBytes);
     if (hex(started.identity) !== hex(p.identity)) throw new TiffinError(`The Dabao started another app than ${p.title}`);
     remember(key ? "kept" : "ram");
+    await keepPage(p);
     return { pid: started.pid };
   }
 

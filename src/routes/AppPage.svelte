@@ -23,11 +23,7 @@
   import { isTiffinApp } from "../lib/tiffin/official";
   import NostrPanel from "../lib/ui/NostrPanel.svelte";
   import { NOSTR_APP_ID } from "../lib/tiffin/nostr";
-  import PasswordsPanel from "../lib/ui/PasswordsPanel.svelte";
-  import DicePanel from "../lib/ui/DicePanel.svelte";
-  import BlackjackPanel from "../lib/ui/BlackjackPanel.svelte";
-  import { PASSWORDS_APP_ID } from "../lib/tiffin/passwords";
-  import { BLACKJACK_APP_ID, DICE_APP_ID } from "../lib/tiffin/games";
+  import AppOwnPage from "../lib/ui/AppOwnPage.svelte";
   import Permissions from "../lib/ui/Permissions.svelte";
   import { toasts } from "../lib/ui/toast.svelte";
 
@@ -126,18 +122,14 @@
           ? "ssh"
           : ours(NOSTR_APP_ID)
             ? "nostr"
-          : ours(PASSWORDS_APP_ID)
-            ? "passwords"
-          : ours(DICE_APP_ID)
-            ? "dice"
-          : ours(BLACKJACK_APP_ID)
-            ? "blackjack"
           : ours(ETHPQ_APP_ID)
             ? "ethpq"
           : a.host?.adapter === "browser"
             ? "fido"
             : ours("io.github.0xakuti.tiffin.eth")
               ? "eth"
+              : a.host?.page
+                ? "page"
               : a.host?.screen
                 ? "screen"
                 : a.host?.cli
@@ -205,14 +197,10 @@
     <NostrPanel app={a} />
   {:else if kind === "eth"}
     <EthPanel app={a} />
-  {:else if kind === "passwords"}
-    <PasswordsPanel app={a} />
-  {:else if kind === "dice"}
-    <DicePanel app={a} />
-  {:else if kind === "blackjack"}
-    <BlackjackPanel app={a} />
   {:else if kind === "ethpq"}
     <EthPqPanel app={a} />
+  {:else if kind === "page" && a.host?.page}
+    <AppOwnPage app={a} host={{ ...a.host, page: a.host.page }} />
   {:else if kind === "screen" && a.host}
     <AppScreen app={a} host={a.host} />
   {:else if kind === "commands" && a.host}
