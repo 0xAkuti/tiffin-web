@@ -1,6 +1,8 @@
 <script lang="ts">
   // The Dabao's memory and storage as two bars, a part per app: hover (or tap) a part for what
   // that app takes. One colour per app in both bars; the firmware grey, free space the track.
+  // A running app's RAM up to its declared limit is kept for it (striped): free memory is what a
+  // new app could be given, as the Dabao counts it.
   import type { UsageView } from "../tiffin/core";
   import { size } from "../format";
   import Icon from "./Icon.svelte";
@@ -9,9 +11,13 @@
 
   interface Part {
     key: string;
+    /** the parts of one app light up together */
+    group: string;
     title: string;
     bytes: number;
     tone: string;
+    /** kept for it, not taken yet */
+    held?: boolean;
     lines: string[];
   }
 
@@ -24,32 +30,43 @@
 
   const memory = $derived.by(() => {
     const [total, free] = usage.ram ?? [0, 0];
+    const running = apps.filter((r) => r.ram);
+    const heldFor = (r: (typeof apps)[number]) => Math.max((r.ramLimit ?? 0) - (r.ram ?? 0), 0);
+    const held = running.reduce((n, r) => n + heldFor(r), 0);
+    const room = Math.min(usage.room ?? Math.max(free - held, 0), free);
+    // free pages the system keeps for itself, beyond what's kept for the apps
+    const reserve = Math.max(free - held - room, 0);
     const parts: Part[] = [
       {
         key: "fw",
+        group: "fw",
         title: "Firmware",
-        bytes: usage.system + builtInRam,
+        bytes: usage.system + builtInRam + reserve,
         tone: "fw",
         lines: [
           `The system and its services ${size(usage.system)}`,
+          ...(reserve ? [`Kept free for the system ${size(reserve)}`] : []),
           ...builtIn.map((r) => `${r.title} (built in) ${size(r.ram)}`),
         ],
       },
-      ...apps
-        .filter((r) => r.ram)
-        .map((r) => ({ key: r.key, title: r.title, bytes: r.ram!, tone: tone(r.key), lines: [`Using ${size(r.ram)}`, place(r)] })),
+      ...running.flatMap((r) => {
+        const lines = [`Using ${size(r.ram)}`, ...(heldFor(r) ? [`Up to ${size(r.ramLimit)} kept for it`] : []), place(r)];
+        const used = { key: r.key, group: r.key, title: r.title, bytes: r.ram!, tone: tone(r.key), lines };
+        return heldFor(r) ? [used, { ...used, key: `${r.key}:held`, bytes: heldFor(r), held: true }] : [used];
+      }),
     ];
-    return { total, used: total - free, free, parts };
+    return { total, used: total - room, free: room, parts };
   });
 
   const storage = $derived.by(() => {
     const [total, firmware] = usage.rram ?? [0, 0];
     const parts: Part[] = [
-      { key: "fw", title: "Firmware", bytes: firmware, tone: "fw", lines: [`Reserved for the system and built-in apps`] },
+      { key: "fw", group: "fw", title: "Firmware", bytes: firmware, tone: "fw", lines: [`Reserved for the system and built-in apps`] },
       ...apps
         .filter((r) => r.stored || r.data)
         .map((r) => ({
           key: r.key,
+          group: r.key,
           title: r.title,
           bytes: r.stored + r.data,
           tone: tone(r.key),
@@ -58,14 +75,14 @@
     ];
     const left = usage.orphans.reduce((n, o) => n + o.data, 0);
     if (left)
-      parts.push({ key: "orphans", title: "Removed apps' data", bytes: left, tone: "orphan", lines: [`${size(left)}: delete it below`] });
+      parts.push({ key: "orphans", group: "orphans", title: "Removed apps' data", bytes: left, tone: "orphan", lines: [`${size(left)}: delete it below`] });
     const used = parts.reduce((n, p) => n + p.bytes, 0);
     return { total, used, free: Math.max(total - used, 0), parts };
   });
 
   // the part whose details show: by bar and key
   // placed by the window (position: fixed), so the card around the bars can't clip it
-  let shown = $state<{ bar: string; key: string; x: number; y: number } | null>(null);
+  let shown = $state<{ bar: string; key: string; group: string; x: number; y: number } | null>(null);
 
   // it would stay put while the page scrolls under it
   $effect(() => {
@@ -78,7 +95,7 @@
     const el = e.currentTarget as HTMLElement;
     const r = el.getBoundingClientRect();
     const x = Math.min(Math.max(r.left + r.width / 2, 130), window.innerWidth - 130);
-    shown = { bar, key: p.key, x, y: r.top };
+    shown = { bar, key: p.key, group: p.group, x, y: r.top };
   }
 
   const pct = (n: number, total: number) => (100 * n) / Math.max(total, 1);
@@ -96,9 +113,10 @@
           <button
             type="button"
             class="part {p.tone}"
-            class:on={shown?.key === p.key}
+            class:held={p.held}
+            class:on={shown?.bar === name && shown.group === p.group}
             style="flex-basis:{pct(p.bytes, b.total)}%"
-            aria-label="{p.title}: {size(p.bytes)}"
+            aria-label="{p.title}: {p.held ? 'kept for it ' : ''}{size(p.bytes)}"
             onpointerenter={(e) => show(name, p, e)}
             onpointerleave={() => (shown = null)}
             onfocus={(e) => show(name, p, e)}
@@ -112,7 +130,7 @@
         {@const p = b.parts.find((x) => x.key === shown?.key)}
         {#if p}
           <div class="tip" style="left:{shown.x}px; top:{shown.y}px" role="tooltip">
-            <span class="tip-title"><i class={p.tone}></i>{p.title}<span class="tip-size">{size(p.bytes)}</span></span>
+            <span class="tip-title"><i class={p.tone}></i>{p.title}<span class="tip-size">{size(b.parts.filter((x) => x.group === p.group && !x.held).reduce((n, x) => n + x.bytes, 0))}</span></span>
             {#each p.lines as l (l)}<span>{l}</span>{/each}
           </div>
         {/if}
@@ -127,6 +145,7 @@
   <div class="legend">
     <span><i class="fw"></i>Firmware</span>
     {#each apps as r (r.key)}<span><i class={tone(r.key)}></i>{r.title}</span>{/each}
+    {#if memory.parts.some((p) => p.held)}<span><i class="held"></i>Kept for running apps</span>{/if}
     {#if usage.orphans.length}<span><i class="orphan"></i>Removed apps' data</span>{/if}
     <span><i class="free"></i>Free</span>
   </div>
@@ -244,6 +263,14 @@
   }
   .orphan {
     background: repeating-linear-gradient(135deg, var(--warn) 0 3px, var(--warn-soft) 3px 6px);
+  }
+  /* an app's colour, striped and faint: kept for it, not taken */
+  .part.held {
+    opacity: 0.45;
+    background-image: repeating-linear-gradient(135deg, transparent 0 3px, oklch(0 0 0 / 0.4) 3px 6px);
+  }
+  i.held {
+    background: repeating-linear-gradient(135deg, var(--ink-3) 0 2px, var(--surface-3) 2px 4px);
   }
   .c0 {
     background: var(--brand);

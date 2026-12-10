@@ -86,6 +86,9 @@ describe.skipIf(!HAVE_APPS || !HAVE_TIFFIN)("the core against the fake Dabao", (
     const row = u.rows.find((r) => r.key === ident.slice(0, 16))!;
     expect([row.title, row.data, row.stored > 0]).toEqual(["Hello", 3 * 512, true]);
     expect(u.orphans).toEqual([]);
+    // free for a new app: less what Hello may still take up to its limit and the system's 64 KiB
+    expect(row.ramLimit).not.toBeNull();
+    expect(u.room).toBe(600 * 1024 - Math.max(row.ramLimit! - row.ram!, 0) - 64 * 1024);
 
     // kept: it is listed as a removed app's data, and can be deleted with a touch
     expect(await tf.remove(p.appId, true)).toBe(false);

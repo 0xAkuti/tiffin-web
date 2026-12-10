@@ -102,6 +102,8 @@ export interface UsageRow {
   place: Place;
   /** RAM it holds now (running), bytes */
   ram: number | null;
+  /** the most RAM it may take (running, with a declared limit): the rest is kept for it */
+  ramLimit: number | null;
   /** its code in the store */
   stored: number;
   /** its data */
@@ -114,6 +116,8 @@ export interface UsageView extends dev.Usage {
   orphans: { identity: string; data: number }[];
   /** RAM the firmware and its services hold */
   system: number;
+  /** RAM a new app could be given now (the device's own count), null if it doesn't say */
+  room: number | null;
 }
 
 /** What this browser calls itself when it pairs: "Chrome on Linux". */
@@ -525,6 +529,7 @@ export class Tiffin {
         title: a.title,
         place: a.place,
         ram: a.state === "running" ? a.ram : null,
+        ramLimit: a.state === "running" ? a.ramLimit : null,
         stored: u.apps[a.key] ?? 0,
         data: full ? u.appData[full] * slot : 0,
       });
@@ -534,7 +539,7 @@ export class Tiffin {
       .map(([identity, n]) => ({ identity, data: n * slot }));
     const [total, free] = u.ram ?? [0, 0];
     const held = rows.reduce((n, r) => n + (r.ram ?? 0), 0);
-    return { ...u, rows, orphans, system: Math.max(total - free - held, 0) };
+    return { ...u, rows, orphans, system: Math.max(total - free - held, 0), room: snap.ramRoom };
   }
 
   /** Stops a running app until the Dabao restarts (frees its RAM). */
