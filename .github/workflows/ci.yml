@@ -1,5 +1,6 @@
 # Type checks, tests and a build on every push. The protocol tests run against the tiffin CLI's
-# fake Dabao (tiffin/tests/cli) and the latest tiffin-apps release, checked out next to this repo.
+# fake Dabao (tiffin/tests/cli), the tiffin-apps sources (the apps' pages) and the packages of its
+# latest release, checked out next to this repo.
 name: ci
 on: [push, pull_request]
 jobs:
@@ -10,6 +11,8 @@ jobs:
         with: { path: tiffin-web }
       - uses: actions/checkout@v4
         with: { repository: 0xAkuti/tiffin, path: tiffin }
+      - uses: actions/checkout@v4
+        with: { repository: 0xAkuti/tiffin-apps, path: tiffin-apps }
       - uses: actions/setup-node@v4
         with: { node-version: 24, cache: npm, cache-dependency-path: tiffin-web/package-lock.json }
       - name: The fake Dabao's Python needs cryptography
@@ -19,7 +22,6 @@ jobs:
         run: |
           mkdir -p tiffin-apps/target/tiffin
           gh release download --repo 0xAkuti/tiffin-apps --pattern '*.tfn' --dir tiffin-apps/target/tiffin
-          gh api repos/0xAkuti/tiffin-apps/contents/index.json --jq .content | base64 -d > tiffin-apps/index.json
       - working-directory: tiffin-web
         run: |
           npm ci

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { bytes, hex } from "../src/lib/tiffin/bytes";
@@ -102,7 +102,8 @@ describe("bip39", () => {
   });
 });
 
-describe.skipIf(!HAVE_APPS)("old packages", () => {
+// a package from before format 3: only in a local tiffin-apps build, not in a release
+describe.skipIf(!existsSync(join(APPS, "tiffin-hello-1.0.0.tfn")))("old packages", () => {
   it("say their format is not read here", () => {
     expect(() => pkg("tiffin-hello-1.0.0.tfn")).toThrow(/package format/);
   });
