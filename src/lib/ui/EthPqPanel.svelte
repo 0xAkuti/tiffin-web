@@ -677,7 +677,7 @@
       <span class="row-text">
         <span>
           Post-quantum key
-          <InfoTip>leanSPHINCS (EIP-8141): hash-based, nothing for a quantum computer to break. For test networks: the scheme is a draft and the contract an example.</InfoTip>
+          <InfoTip>leanSPHINCS following the EIP-8141 reference</InfoTip>
         </span>
         {#if pq.key}<code class="sub addr">{toHex(pq.key)}</code>{:else}<span class="sub">…</span>{/if}
       </span>
@@ -696,7 +696,6 @@
       </div>
     {/if}
   </div>
-  <p class="faint small">Contracts verified on Sourcify (sourcify.dev) show their functions: this page asks it about each address typed in. The Dabao has no screen; this page is what shows what is signed.</p>
 </details>
 
 <style>
