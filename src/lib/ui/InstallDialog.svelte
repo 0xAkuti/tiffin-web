@@ -127,7 +127,7 @@
       {#if plan.blocked}
         <div class="callout danger" role="alert"><Icon name="alert" /><span>{plan.blocked}</span></div>
       {:else}
-        <div class="signed" class:verified={!!signer?.from}>
+        <div class="signed" class:verified={!!signer?.from} class:unverified={signer && !signer.from} class:unknown={!signer}>
           <Icon name="shield" size={18} />
           <span class="who">
             {#if signer?.url}<a href={signer.url} target="_blank" rel="noopener noreferrer">{signer.name}</a>{:else}{signer?.name ?? "Unknown developer"}{/if}
@@ -206,11 +206,16 @@
     align-items: center;
   }
   .signed > :global(svg) {
-    color: var(--ink-3);
     flex: none;
   }
   .signed.verified > :global(svg) {
     color: var(--ok);
+  }
+  .signed.unverified > :global(svg) {
+    color: var(--warn);
+  }
+  .signed.unknown > :global(svg) {
+    color: var(--danger);
   }
   .who {
     font-weight: 600;
