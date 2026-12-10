@@ -33,6 +33,8 @@ jobs:
           gh release download "$tag" --repo 0xAkuti/tiffin --dir firmware
           npm run firmware -- firmware
       - name: Build
+        # the WalletConnect project ID for Connect app (repo variable WC_PROJECT_ID; public, in the site's code)
+        env: { VITE_WC_PROJECT_ID: "${{ vars.WC_PROJECT_ID }}" }
         run: npm run build
       - uses: actions/upload-pages-artifact@v3
         with: { path: dist }
