@@ -55,7 +55,7 @@ export async function testWallet(page: Page): Promise<string> {
         on() {},
         removeListener() {},
       };
-      const info = { uuid: "test", name: "Test wallet", icon: "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg'/>", rdns: "test" };
+      const info = { uuid: "test", name: "Test wallet", icon: "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><circle cx='8' cy='8' r='8' fill='%236b7280'/></svg>", rdns: "test" };
       window.addEventListener("eip6963:requestProvider", () =>
         window.dispatchEvent(new CustomEvent("eip6963:announceProvider", { detail: Object.freeze({ info, provider }) })),
       );
