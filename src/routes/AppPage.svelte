@@ -20,6 +20,7 @@
   import EthPanel from "../lib/ui/EthPanel.svelte";
   import EthPqPanel from "../lib/ui/EthPqPanel.svelte";
   import { ETHPQ_APP_ID } from "../lib/tiffin/ethpq";
+  import { isTiffinApp } from "../lib/tiffin/official";
   import NostrPanel from "../lib/ui/NostrPanel.svelte";
   import { NOSTR_APP_ID } from "../lib/tiffin/nostr";
   import PasswordsPanel from "../lib/ui/PasswordsPanel.svelte";
@@ -112,26 +113,30 @@
     }
   }
 
+  // the pages made for Tiffin's own apps: only for apps signed with Tiffin's key, not any app
+  // that takes one of their ids
+  const ours = (appId: string) => isTiffinApp(a, appId);
+
   const kind = $derived(
     !a
       ? "none"
-      : a.appId === AGE_APP_ID || a.host?.adapter === "age-plugin"
+      : ours(AGE_APP_ID) || a.host?.adapter === "age-plugin"
         ? "age"
-        : a.appId === "io.github.0xakuti.tiffin.ssh"
+        : ours("io.github.0xakuti.tiffin.ssh")
           ? "ssh"
-          : a.appId === NOSTR_APP_ID
+          : ours(NOSTR_APP_ID)
             ? "nostr"
-          : a.appId === PASSWORDS_APP_ID
+          : ours(PASSWORDS_APP_ID)
             ? "passwords"
-          : a.appId === DICE_APP_ID
+          : ours(DICE_APP_ID)
             ? "dice"
-          : a.appId === BLACKJACK_APP_ID
+          : ours(BLACKJACK_APP_ID)
             ? "blackjack"
-          : a.appId === ETHPQ_APP_ID
+          : ours(ETHPQ_APP_ID)
             ? "ethpq"
           : a.host?.adapter === "browser"
             ? "fido"
-            : a.appId === "io.github.0xakuti.tiffin.eth"
+            : ours("io.github.0xakuti.tiffin.eth")
               ? "eth"
               : a.host?.screen
                 ? "screen"
@@ -164,7 +169,7 @@
   {/if}
 {:else}
   <PageHeader title={a.title} back={href("")}>
-    {#snippet lead()}<AppIcon appId={a.appId} title={a.title} size={44} />{/snippet}
+    {#snippet lead()}<AppIcon appId={a.appId} devKey={a.devKey} title={a.title} size={44} />{/snippet}
     {#snippet actions()}
       {#if update}
         <button class="btn brand" onclick={() => (installing = true)}><Icon name="update" size={16} /> Update</button>
@@ -225,7 +230,7 @@
   {/if}
 
   <Dialog bind:open={details} title={a.title} subtitle={a.about}>
-    {#snippet header()}<AppIcon appId={a.appId} title={a.title} size={40} />{/snippet}
+    {#snippet header()}<AppIcon appId={a.appId} devKey={a.devKey} title={a.title} size={40} />{/snippet}
     {#if a.permissions != null}
       <section>
         <h3 class="label">Permissions</h3>

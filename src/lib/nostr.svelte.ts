@@ -6,6 +6,7 @@
 import { session } from "./session.svelte";
 import type { AppView } from "./tiffin/core";
 import { bunkerUri, newSignerState, NOSTR_APP_ID, NostrDevice, Signer, type Activity, type SignerState } from "./tiffin/nostr";
+import { isTiffinApp } from "./tiffin/official";
 
 const STORE = "tiffin.nostr.signer";
 
@@ -56,7 +57,7 @@ class NostrSigner {
 
   /** The Nostr app on the Dabao, if it runs. */
   app(): AppView | null {
-    return session.snapshot?.apps.find((a) => a.appId === NOSTR_APP_ID && a.state === "running") ?? null;
+    return session.snapshot?.apps.find((a) => isTiffinApp(a, NOSTR_APP_ID) && a.state === "running") ?? null;
   }
 
   /** The app's key (no touch), once per app instance. */

@@ -77,7 +77,7 @@
       <li>
         <a class="tile" href={href(`app/${a.key}`)}>
           <span class="icon">
-            <AppIcon appId={a.appId} title={a.title} size={56} />
+            <AppIcon appId={a.appId} devKey={a.devKey} title={a.title} size={56} />
             {#if a.state !== "running" && !session.isStarting(a)}<span class="flag warn" title={a.status}></span>
             {:else if catalog.updateFor(a)}<span class="flag brand" title="Update available"></span>{/if}
           </span>

@@ -48,7 +48,7 @@ describe.skipIf(!process.env.TIFFIN_LIVE)("a real Dabao (read only)", () => {
     resetPrefs();
     const s = await tf.snapshot();
     console.log(
-      s.apps.map((a) => `${a.title} ${a.version} ${a.place} ${a.status} host:${a.host ? "yes" : "no"}`).join("\n"),
+      s.apps.map((a) => `${a.title} ${a.version} ${a.place} ${a.status} host:${a.host ? "yes" : "no"} dev:${a.devKey || "?"}`).join("\n"),
       `\nfirmware: ${s.firmware.map((a) => a.title).join(", ")}; room ${s.ramRoom}; keys ${s.origin}; computers ${s.computers.length}`,
     );
     expect(s.firmware.length).toBeGreaterThan(0);

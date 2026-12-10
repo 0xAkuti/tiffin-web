@@ -6,6 +6,7 @@
 import { session, message } from "./session.svelte";
 import { attention } from "./attention.svelte";
 import type { AppView } from "./tiffin/core";
+import { isTiffinApp } from "./tiffin/official";
 import { fromHex, fromUtf8, type Bytes } from "./tiffin/bytes";
 import { messageBytes, messageHash, typedDataHash, type TypedData } from "./tiffin/eip712";
 import {
@@ -141,7 +142,7 @@ const describeCall = (c: Call) => {
 
 class EthPq {
   /** the app on the Dabao, if it runs */
-  app = $derived<AppView | null>(session.snapshot?.apps.find((a) => a.appId === ETHPQ_APP_ID && a.state === "running") ?? null);
+  app = $derived<AppView | null>(session.snapshot?.apps.find((a) => isTiffinApp(a, ETHPQ_APP_ID) && a.state === "running") ?? null);
 
   key = $state<Bytes | null>(null);
   making = $state<number | null>(null);

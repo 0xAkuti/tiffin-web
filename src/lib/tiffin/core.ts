@@ -172,6 +172,7 @@ export class Tiffin {
     const origin = await dev.setupStatus(t);
     await this.learnFromDevice(stored);
     const kept = new Set(stored.map((s) => hex(s.identity).slice(0, 16)));
+    const keptDev = new Map(stored.map((s) => [hex(s.identity).slice(0, 16), s.devKey]));
     const inst = prefs.installed();
     const apps: AppView[] = [];
     const firmware: AppView[] = [];
@@ -223,7 +224,7 @@ export class Tiffin {
             : why + ((s.why === "crashed" || s.why === "out-of-ram") && isKept ? " (failed too often)" : ""),
         pid: null,
         permissions: null,
-        devKey: "",
+        devKey: keptDev.get(s.identity) ?? "",
         ram: s.ram,
         ramLimit: null,
         ramPeak: null,

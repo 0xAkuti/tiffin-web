@@ -1,5 +1,5 @@
 <script lang="ts" module>
-  // Tiffin's own apps get a picture; any other app its initial on a hue from its id.
+  // Tiffin's own apps get a picture; any other app its initial on a hue from its developer and id.
   const KNOWN: Record<string, [string, number]> = {
     "io.github.0xakuti.tiffin.age": ["key", 295],
     "io.github.0xakuti.tiffin.fido": ["shield", 160],
@@ -22,10 +22,12 @@
 
 <script lang="ts">
   import Icon from "./Icon.svelte";
+  import { isTiffinKey } from "../tiffin/official";
 
-  let { appId, title, size = 48 }: { appId: string; title: string; size?: number } = $props();
-  const known = $derived(KNOWN[appId]);
-  const h = $derived(known?.[1] ?? hue(appId));
+  // devKey: the developer's key, whole or its start; only Tiffin's own key gets a picture
+  let { appId, devKey, title, size = 48 }: { appId: string; devKey: string; title: string; size?: number } = $props();
+  const known = $derived(isTiffinKey(devKey) ? KNOWN[appId] : undefined);
+  const h = $derived(known?.[1] ?? hue(devKey.toLowerCase().slice(0, 16) + appId));
 </script>
 
 <span class="tin" style="--h:{h}; --s:{size}px" aria-hidden="true">

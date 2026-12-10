@@ -121,7 +121,7 @@
       {@const have = onDevice(a)}
       <li class="row">
         <button class="hit" onclick={() => show(a)} aria-label="{a.title ?? a.name}: details"></button>
-        <AppIcon appId={a.app_id} title={a.title ?? a.name} size={44} />
+        <AppIcon appId={a.app_id} devKey={a.developer} title={a.title ?? a.name} size={44} />
         <span class="row-text">
           <span>{a.title ?? a.name}</span>
           <span class="sub desc">{a.description ?? a.app_id}</span>

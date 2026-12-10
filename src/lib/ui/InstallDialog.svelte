@@ -115,7 +115,7 @@
 </script>
 
 <Dialog bind:open {onclose} title={title} subtitle={p ? `Version ${p.version}` : ""}>
-  {#snippet header()}<AppIcon appId={p?.appId ?? entry?.app_id ?? ""} title={title} size={44} />{/snippet}
+  {#snippet header()}<AppIcon appId={p?.appId ?? entry?.app_id ?? ""} devKey={p?.developerHex() ?? entry?.developer ?? ""} title={title} size={44} />{/snippet}
 
   {#if phase === "loading"}
     <div class="center"><span class="spinner"></span><span class="muted">Checking…</span></div>
