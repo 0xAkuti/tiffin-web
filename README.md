@@ -13,6 +13,8 @@ Connect. Nothing to install on the computer.
 - **Each app's own page**, from what its package declares (`host.json`): the Authenticator's
   accounts and codes (with QR-code import, also Google Authenticator exports), forms for an app's
   commands, and pages for Tiffin's own apps: age, SSH key, Security key, Ethereum.
+- **Pages apps bring**: an app's `page.html`, in a sandboxed frame that reaches only that app
+  (Tiffin `docs/app-pages.md`). Dice, Blackjack and Passwords are pages like this.
 - **age**: decrypt `.age` files and messages with a touch; the file stays on the computer and only
   its 16-byte file key comes from the Dabao. Encrypt for this Dabao (X25519 or post-quantum
   `age1pq1`), and share a link that encrypts for it from any browser, with no Dabao.
