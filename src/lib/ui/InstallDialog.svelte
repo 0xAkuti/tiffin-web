@@ -127,21 +127,15 @@
       {#if plan.blocked}
         <div class="callout danger" role="alert"><Icon name="alert" /><span>{plan.blocked}</span></div>
       {:else}
-        <div class="signed">
+        <div class="signed" class:verified={!!signer?.from}>
           <Icon name="shield" size={18} />
-          <span>
-            <span class="who">
-              {#if signer?.url}<a href={signer.url} target="_blank" rel="noopener noreferrer">{signer.name}</a>{:else}{signer?.name ?? "Unknown developer"}{/if}
-            </span>
-            <span class="how">
-              {signer?.from ? "Verified developer" : signer ? "Unverified name" : "Signed package"}
-              <InfoTip label="About the signature">
-                Signed with the developer’s key and unchanged since.
-                {signer?.from ? `${signer.from} confirms who the key belongs to.` : signer ? "The name comes from the developer and isn’t confirmed." : ""}
-                Key <code>{p.developerHex().slice(0, 16)}</code>
-              </InfoTip>
-            </span>
+          <span class="who">
+            {#if signer?.url}<a href={signer.url} target="_blank" rel="noopener noreferrer">{signer.name}</a>{:else}{signer?.name ?? "Unknown developer"}{/if}
           </span>
+          <InfoTip label={signer?.from ? "Verified developer" : signer ? "Unverified name" : "Signed package"}>
+            {signer?.from ? `Verified: ${signer.from} confirms who the key belongs to.` : signer ? "Not verified: the name comes from the developer." : "Not verified: the package doesn’t name its developer."}
+            Signed with the developer’s key and unchanged since. Key <code>{p.developerHex().slice(0, 16)}</code>
+          </InfoTip>
         </div>
       {/if}
       {#each plan.warnings as w (w)}
@@ -208,25 +202,18 @@
   }
   .signed {
     display: flex;
-    gap: 10px;
-    align-items: flex-start;
+    gap: 8px;
+    align-items: center;
   }
   .signed > :global(svg) {
-    color: var(--ok);
-    margin-top: 2px;
+    color: var(--ink-3);
     flex: none;
   }
-  .signed > span {
-    display: flex;
-    flex-direction: column;
-    gap: 1px;
+  .signed.verified > :global(svg) {
+    color: var(--ok);
   }
   .who {
     font-weight: 600;
-  }
-  .how {
-    color: var(--ink-3);
-    font-size: 0.85rem;
   }
   .facts {
     margin: 0;
