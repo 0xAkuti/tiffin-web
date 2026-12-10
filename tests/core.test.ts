@@ -155,6 +155,10 @@ describe.skipIf(!HAVE_APPS || !HAVE_TIFFIN)("the core against the fake Dabao", (
     const backup = await tf.backup();
     expect(new TextDecoder().decode(backup.subarray(0, 4))).toBe("TFNB");
     await tf.restore(backup);
+    await expect(tf.verifyPhrase(words.join(" "))).rejects.toThrow(/Update the firmware/);
+    const st = JSON.parse(readFileSync(state, "utf8"));
+    st.firmware = "2026.12.10.1";
+    writeFileSync(state, JSON.stringify(st));
     expect(await tf.verifyPhrase(words.join(" "))).toBe(true);
     expect(await tf.verifyPhrase("abandon ".repeat(11) + "about")).toBe(false);
     await expect(tf.verifyPhrase("abandon ".repeat(12))).rejects.toThrow(/checksum/i);

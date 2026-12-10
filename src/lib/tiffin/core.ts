@@ -10,6 +10,7 @@ import { fallbackTitle, PERMS, semver, permBit } from "./manifest";
 import { openHostPart, Package, PackageError, type Host } from "./package";
 import * as prefs from "./prefs";
 import { keepPage } from "./pages";
+import { compareVersions } from "./firmware";
 import { createOwnerKey, ownerKey, type OwnerKey } from "./owner";
 import { TOUCH_TIMEOUT, TIMEOUT, DeviceGone, type Transport } from "./transport";
 
@@ -70,6 +71,9 @@ export interface Snapshot {
   /** whether the bootloader waits at every start, if the firmware says */
   bootWait: boolean | null;
 }
+
+/** The first firmware that checks a recovery phrase (`verifyPhrase`). */
+const VERIFY_FIRMWARE = "2026.12.10.1";
 
 const PLACE_TEXT: Record<Place, string> = { kept: "Installed", ram: "Until restart", firmware: "Built in" };
 const WHY_TEXT: Record<string, string> = {
@@ -623,6 +627,9 @@ export class Tiffin {
   /** Whether `phrase` is the Dabao's recovery phrase. Changes nothing. */
   async verifyPhrase(phrase: string): Promise<boolean> {
     if ((await dev.setupStatus(this.t)) === 0) throw new TiffinError("The Dabao isn't set up yet");
+    const running = (await dev.deviceApps(this.t)).firmware;
+    if (!running || compareVersions(running.version, VERIFY_FIRMWARE) < 0)
+      throw new TiffinError("Update the firmware to check your recovery phrase");
     let entropy: Uint8Array;
     try {
       entropy = toEntropy(normalize(phrase));
