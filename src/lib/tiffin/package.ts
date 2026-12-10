@@ -13,7 +13,7 @@ import { MAX_HOST_PART } from "./device";
 import { parseManifest, SYSTEM_PERMS, verifySig, type Manifest, type WalletPath } from "./manifest";
 
 export const MAX_PACKAGE = 8 * 1024 * 1024;
-/** Largest page.html (tiffin-package `MAX_PAGE`). */
+/** Largest page.html (cargo-tiffin `MAX_PAGE`). */
 export const MAX_PAGE = 512 * 1024;
 const FORMAT = 3;
 const PACKAGE_DOMAIN = utf8("tiffin.package.v3\0");

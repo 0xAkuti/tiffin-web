@@ -81,7 +81,7 @@ describe("wallet paths", () => {
   });
 
   it("uses the names the SDK and the CLI use", () => {
-    for (const other of ["../tiffin-sdk/crates/tiffin-package/src/wallet-paths.json", "../tiffin/tools/tiffin_cli/wallet-paths.json"]) {
+    for (const other of ["../tiffin-sdk/cargo-tiffin/src/package/wallet-paths.json", "../tiffin/tools/tiffin_cli/wallet-paths.json"]) {
       if (existsSync(other)) expect(JSON.parse(readFileSync(other, "utf8"))).toEqual(NAMES);
     }
   });

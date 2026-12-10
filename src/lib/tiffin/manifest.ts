@@ -97,7 +97,7 @@ const COINS: CoinName[] = NAMES.coins;
 const COIN_ICON: Record<string, string> = { Ethereum: "diamond", "Ethereum Classic": "diamond", Nostr: "broadcast" };
 const PURPOSE_ICON: Record<number, string> = { 83696968: "words" };
 
-/** What a wallet path gives an app, for people deciding whether to install it (as tiffin-package
+/** What a wallet path gives an app, for people deciding whether to install it (as cargo-tiffin
  * `wallet_help`, from the same wallet-paths.json). Every wallet path reaches money or an identity:
  * always sensitive. */
 export function walletInfo(w: WalletPath): PermInfo & { path: string } {
