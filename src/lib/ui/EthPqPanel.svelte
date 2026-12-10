@@ -20,12 +20,15 @@
   import InfoTip from "./InfoTip.svelte";
   import PeerIcon from "./PeerIcon.svelte";
   import PqSteps from "./PqSteps.svelte";
+  import QrCode from "./QrCode.svelte";
   import QrScan from "./QrScan.svelte";
 
   let { app }: { app: AppView } = $props();
 
   let sending = $state(false);
   let adding = $state(false);
+  /** Add funds shows the account's QR code, not the wallet's form */
+  let byQr = $state(false);
   let fundAmount = $state("0.01");
   let wcLink = $state("");
   let projectText = $state("");
@@ -96,6 +99,13 @@
   });
 
   const balance = $derived(pq.funds ? pq.funds.balance + pq.funds.deposit : null);
+  /** what a phone's wallet scans to send to the account: EIP-681, with the chain */
+  const receiveUri = $derived(pq.chainId ? `ethereum:${pq.address}@${pq.chainId}` : pq.address);
+
+  function addFunds(qr: boolean) {
+    byQr = qr;
+    adding = true;
+  }
 
   /** Looks at what is at a call's address: an account, or a contract, verified on Sourcify or not, and
    * whether it is a token. */
@@ -327,7 +337,10 @@
       {#if pq.funds && formatEth(pq.funds.deposit) !== "0"}<p class="faint small">{formatEth(pq.funds.deposit)} of it held for gas</p>{/if}
     {/if}
     {#if pq.address}
-      <div><Addr address={pq.address} chainId={pq.chainId} label="the account's address" /></div>
+      <div class="addr-row">
+        <Addr address={pq.address} chainId={pq.chainId} label="the account's address" />
+        {#if pq.chainId}<button class="btn sm quiet icon" onclick={() => addFunds(true)} aria-label="Show the account's QR code"><Icon name="qr" size={13} /></button>{/if}
+      </div>
     {/if}
 
     {#if pq.chainError && !pq.account}
@@ -350,7 +363,7 @@
     {:else if pq.account}
       <div class="actions">
         <button class="btn primary" onclick={() => (sending = true)}><Icon name="upload" size={14} /> Send</button>
-        <button class="btn" onclick={() => (adding = true)}><Icon name="plus" size={14} /> Add funds</button>
+        <button class="btn" onclick={() => addFunds(false)}><Icon name="plus" size={14} /> Add funds</button>
         <button class="btn" onclick={() => (connecting = true)}><Icon name="link" size={14} /> Connect app</button>
       </div>
     {/if}
@@ -544,30 +557,41 @@
   {/snippet}
 </Dialog>
 
-<Dialog bind:open={adding} title="Add funds" subtitle={pq.wallet ? `From ${pq.wallet.name}` : ""} onclose={() => pq.dismiss("fund")}>
+<Dialog bind:open={adding} title="Add funds" subtitle={pq.chainId ? `To the account on ${chainName(pq.chainId)}` : ""} onclose={() => pq.dismiss("fund")}>
   {#if fundJob}
     <PqSteps p={fundJob} />
-  {:else if !pq.wallet}
-    {#if pq.address}
-      <p class="muted">Send ETH on {chainName(pq.chainId)} to</p>
-      <div><Addr address={pq.address} chainId={pq.chainId} label="the account's address" /></div>
-    {/if}
-    <p class="faint small">Or connect a wallet to add from it</p>
   {:else}
-    <form
-      id="pq-fund-form"
-      class="field"
-      onsubmit={(e) => {
-        e.preventDefault();
-        fund();
-      }}
-    >
-      <label for="pq-fund">Amount</label>
-      <span class="inline">
-        <input id="pq-fund" type="text" inputmode="decimal" autocomplete="off" bind:value={fundAmount} />
-        <span class="unit">ETH</span>
-      </span>
-    </form>
+    {#if pq.wallet}
+      <div class="seg" role="tablist" aria-label="How to add funds">
+        <button role="tab" aria-selected={!byQr} onclick={() => (byQr = false)}><Icon name="wallet" size={14} /> {pq.wallet.name}</button>
+        <button role="tab" aria-selected={byQr} onclick={() => (byQr = true)}><Icon name="qr" size={14} /> QR code</button>
+      </div>
+    {/if}
+    {#if byQr || !pq.wallet}
+      {#if pq.address && pq.chainId}
+        <div class="receive">
+          <QrCode text={receiveUri} label="QR code of the account's address on {chainName(pq.chainId)}" />
+          <span class="muted small">Scan with a phone wallet to send ETH on {chainName(pq.chainId)}</span>
+          <Addr address={pq.address} chainId={pq.chainId} label="the account's address" />
+        </div>
+      {/if}
+      {#if !pq.wallet}<p class="faint small">Or connect a wallet to add from it</p>{/if}
+    {:else}
+      <form
+        id="pq-fund-form"
+        class="field"
+        onsubmit={(e) => {
+          e.preventDefault();
+          fund();
+        }}
+      >
+        <label for="pq-fund">Amount</label>
+        <span class="inline">
+          <input id="pq-fund" type="text" inputmode="decimal" autocomplete="off" bind:value={fundAmount} />
+          <span class="unit">ETH</span>
+        </span>
+      </form>
+    {/if}
   {/if}
   {#snippet actions()}
     {#if fundJob?.error}
@@ -577,8 +601,10 @@
       <button class="btn primary" onclick={() => (adding = false)}>Done</button>
     {:else if fundJob}
       <button class="btn" disabled>Adding…</button>
-    {:else if pq.wallet}
+    {:else if pq.wallet && !byQr}
       <button class="btn primary" type="submit" form="pq-fund-form" disabled={!!pq.busy}>Add</button>
+    {:else if pq.wallet}
+      <button class="btn primary" onclick={() => (adding = false)}>Done</button>
     {:else}
       {@render connectWallet(true)}
     {/if}
@@ -823,6 +849,17 @@
     align-items: center;
     gap: 8px;
     flex-wrap: wrap;
+  }
+  .addr-row {
+    display: flex;
+    align-items: center;
+  }
+  .receive {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    text-align: center;
   }
   .wicon {
     border-radius: 4px;
