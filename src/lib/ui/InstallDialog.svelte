@@ -1,5 +1,6 @@
 <script lang="ts">
   // Checks a package, says what it can do, and installs it.
+  import { untrack } from "svelte";
   import { session, message } from "../session.svelte";
   import { downloadEntry, type CatalogApp } from "../tiffin/catalog";
   import type { InstallPlan } from "../tiffin/core";
@@ -31,8 +32,11 @@
   let total = $state(1);
   let keptIt = $state(true);
 
+  // again when it opens or gets another package; prepare's own reads and writes are not this
+  // effect's (with a package from a file nothing awaits first, and it looped on them)
   $effect(() => {
-    if (open) void prepare();
+    void [pkg, entry];
+    if (open) untrack(() => void prepare());
   });
 
   async function prepare() {
