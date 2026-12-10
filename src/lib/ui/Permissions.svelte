@@ -1,16 +1,14 @@
 <script lang="ts">
   // What an app may do, as a phone shows it before an install: an icon, a short title and a line.
   // Wallet access is shown as the coins and accounts it reaches, with the path.
-  import { legacyWallets, permInfo, permNames, walletInfo, walletPathString, type WalletPath } from "../tiffin/manifest";
+  import { permInfo, permNames, walletInfo, walletPathString, type WalletPath } from "../tiffin/manifest";
   import Icon from "./Icon.svelte";
 
-  // `wallets`: the manifest's wallet paths; without them, those format 2's wallet bits give
-  let { bits, wallets }: { bits: number; wallets?: WalletPath[] } = $props();
+  // `wallets`: the manifest's wallet paths (an installed app's aren't known)
+  let { bits, wallets = [] }: { bits: number; wallets?: WalletPath[] } = $props();
   const perms = $derived([
-    ...permNames(bits)
-      .filter((n) => !n.startsWith("wallet-"))
-      .map((n) => ({ n, path: "", ...permInfo(n) })),
-    ...(wallets ?? legacyWallets(bits)).map((w) => ({ n: walletPathString(w), ...walletInfo(w) })),
+    ...permNames(bits).map((n) => ({ n, path: "", ...permInfo(n) })),
+    ...wallets.map((w) => ({ n: walletPathString(w), ...walletInfo(w) })),
   ]);
 </script>
 
