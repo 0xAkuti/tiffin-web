@@ -57,6 +57,7 @@ test("landing without a Dabao", async ({ page }) => {
 
 test("pair, set up, install, use apps", async ({ page }) => {
   test.skip(test.info().project.name !== "desktop", "the flow runs once; the phone tours its pages");
+  test.setTimeout(120_000); // the whole flow takes most of a minute
   await firmwareList(page);
   await page.goto("/?relay");
   await expect(page.getByRole("heading", { name: "Apps", level: 1 })).toBeVisible();
