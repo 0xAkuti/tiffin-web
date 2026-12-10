@@ -4,7 +4,7 @@ Manage and use the apps on a [Dabao](https://baochip.com/dabao-intro/) running
 [Tiffin](https://github.com/0xAkuti/tiffin), from a web page: plug it in, open the page, click
 Connect. Nothing to install on the computer.
 
-**https://0xakuti.github.io/tiffin-web/**
+**https://tiffin.akuti.xyz/**
 
 - **Your apps**: what runs on the Dabao, memory, updates, stop and remove.
 - **Get apps**: the Tiffin apps catalog, or any `.tfn` file (pick or drop). Each package is checked

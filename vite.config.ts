@@ -15,7 +15,7 @@ const csp = (): Plugin => ({
     html.replace("<head>", `<head>\n    <meta http-equiv="Content-Security-Policy" content="${CSP}" />`),
 });
 
-// BASE: the path the site is served under (GitHub Pages: /tiffin-web/)
+// BASE: the path the site is served under (tiffin.akuti.xyz: /)
 export default defineConfig({
   base: process.env.BASE ?? "/",
   plugins: [svelte(), relay(), csp()],
