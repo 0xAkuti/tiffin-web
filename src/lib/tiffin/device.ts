@@ -195,7 +195,10 @@ const STORE_STATUS: Record<number, string> = {
   13: "The words didn't match; nothing was changed",
   14: "The Dabao isn't set up yet",
   15: "This backup belongs to another Dabao, or is damaged",
+  16: "That isn't this Dabao's recovery phrase",
 };
+/** Store answer to `SETUP_VERIFY`: not the device's phrase. */
+const WRONG_PHRASE = 16;
 export const OWNER_PERSIST = 1,
   OWNER_REMOVE = 2,
   OWNER_SETUP = 3,
@@ -205,7 +208,8 @@ export const OWNER_PERSIST = 1,
   OWNER_UNPAIR = 7,
   OWNER_RENAME = 8,
   OWNER_WIPE_DATA = 9,
-  OWNER_BOOT = 10;
+  OWNER_BOOT = 10,
+  OWNER_VERIFY_PHRASE = 11;
 /** A paired computer's name on the Dabao: UTF-8, zero-padded. */
 export const NAME_LEN = 32;
 export const MAX_HOST_PART = 8192;
@@ -218,11 +222,21 @@ export function ownerMessage(op: number, challenge: Uint8Array, digest: Uint8Arr
   return bytes(utf8("tiffin.owner.v1\0"), [op], challenge, digest);
 }
 
+/** The key service said no: `code` is its store answer. */
+export class StoreError extends DeviceError {
+  constructor(
+    readonly code: number,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
 /** The payload of an app store (or setup) reply, or a DeviceError saying what went wrong. */
 export function storeReply(r: Uint8Array): Bytes {
   if (r[0] === 7 && r.length === 5) {
     const code = getU32(r, 1);
-    throw new DeviceError(STORE_STATUS[code] ?? `The Dabao said no (store error ${code})`);
+    throw new StoreError(code, STORE_STATUS[code] ?? `The Dabao said no (store error ${code})`);
   }
   return mgrReply(r);
 }
@@ -450,7 +464,8 @@ const MGR_SETUP_STATUS = 0x1a,
   MGR_SETUP_CONFIRM = 0x1d,
   MGR_RESET = 0x1e;
 export const SETUP_GENERATE = 1,
-  SETUP_IMPORT = 2;
+  SETUP_IMPORT = 2,
+  SETUP_VERIFY = 3;
 
 /** How the device's keys were made: 0 not set up, 2 or 3 a recovery phrase. */
 export async function setupStatus(t: Transport): Promise<number> {
@@ -489,13 +504,14 @@ export class SetupSession {
    * entropy (not kept until `confirm`); import returns null. */
   async setup(mode: number, sign: Signer, entropy: Uint8Array | null = null, length = 32): Promise<Bytes | null> {
     let sealed: Uint8Array = new Uint8Array(0);
-    if (mode === SETUP_IMPORT) {
-      if (!entropy) throw new Error("import needs the phrase's entropy");
+    if (mode === SETUP_IMPORT || mode === SETUP_VERIFY) {
+      if (!entropy) throw new Error("import and verify need the phrase's entropy");
       length = entropy.length;
       sealed = gcmsiv(this.sessionKey(), new Uint8Array(12)).encrypt(entropy);
     }
     const signed = bytes([mode, length], this.hostKey, this.deviceKey, sealed);
-    const sig = await sign(ownerMessage(OWNER_SETUP, this.challenge, sha512(signed)));
+    const op = mode === SETUP_VERIFY ? OWNER_VERIFY_PHRASE : OWNER_SETUP;
+    const sig = await sign(ownerMessage(op, this.challenge, sha512(signed)));
     const padded = new Uint8Array(48);
     padded.set(sealed);
     const r = await setupCall(this.t, bytes([MGR_SETUP, mode, length], this.hostKey, padded, sig), TOUCH_TIMEOUT);
@@ -505,6 +521,18 @@ export class SetupSession {
     const nonce = new Uint8Array(12);
     nonce[0] = 1;
     return gcmsiv(this.sessionKey(), nonce).decrypt(r.slice(1, 1 + n + 16));
+  }
+
+  /** Whether `entropy` is the device's recovery phrase (the device asks for a touch). Changes
+   * nothing on the device. */
+  async verify(sign: Signer, entropy: Uint8Array): Promise<boolean> {
+    try {
+      await this.setup(SETUP_VERIFY, sign, entropy);
+      return true;
+    } catch (e) {
+      if (e instanceof StoreError && e.code === WRONG_PHRASE) return false;
+      throw e;
+    }
   }
 
   /** Keeps the generated master on the device: proves we opened its phrase. */

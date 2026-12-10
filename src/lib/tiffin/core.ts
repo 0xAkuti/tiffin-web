@@ -620,6 +620,21 @@ export class Tiffin {
     return (entropy.length * 3) / 4;
   }
 
+  /** Whether `phrase` is the Dabao's recovery phrase. Changes nothing. */
+  async verifyPhrase(phrase: string): Promise<boolean> {
+    if ((await dev.setupStatus(this.t)) === 0) throw new TiffinError("The Dabao isn't set up yet");
+    let entropy: Uint8Array;
+    try {
+      entropy = toEntropy(normalize(phrase));
+    } catch (e) {
+      if (e instanceof Bip39Error) throw new TiffinError(e.message, "Check the words on your paper.");
+      throw e;
+    }
+    const key = await this.pairedKey();
+    const s = await dev.SetupSession.start(this.t);
+    return this.touching({ what: "Check your recovery phrase", hold: false }, () => s.verify(key.sign, entropy));
+  }
+
   /** Erases the Dabao's keys and all app data. */
   async reset(): Promise<void> {
     const key = await this.pairedKey();

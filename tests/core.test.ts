@@ -155,7 +155,11 @@ describe.skipIf(!HAVE_APPS || !HAVE_TIFFIN)("the core against the fake Dabao", (
     const backup = await tf.backup();
     expect(new TextDecoder().decode(backup.subarray(0, 4))).toBe("TFNB");
     await tf.restore(backup);
+    expect(await tf.verifyPhrase(words.join(" "))).toBe(true);
+    expect(await tf.verifyPhrase("abandon ".repeat(11) + "about")).toBe(false);
+    await expect(tf.verifyPhrase("abandon ".repeat(12))).rejects.toThrow(/checksum/i);
     await tf.reset();
+    await expect(tf.verifyPhrase(words.join(" "))).rejects.toThrow(/isn't set up/);
     expect(await tf.setupStatus()).toBe(0);
     expect(await tf.setupImport(words.join(" "))).toBe(12);
   });

@@ -13,11 +13,13 @@
   import Notice from "../lib/ui/Notice.svelte";
   import PageHeader from "../lib/ui/PageHeader.svelte";
   import SetupDialog from "../lib/ui/SetupDialog.svelte";
+  import VerifyPhraseDialog from "../lib/ui/VerifyPhraseDialog.svelte";
   import { toasts } from "../lib/ui/toast.svelte";
 
   const s = $derived(session.snapshot);
 
   let setup = $state(router.route.query.has("setup"));
+  let verifying = $state(false);
   let computers = $state(false);
   let unpairing = $state<{ key: string; mine: boolean } | null>(null);
   let restoreData = $state<{ name: string; data: Uint8Array } | null>(null);
@@ -172,6 +174,7 @@
           <button class="btn sm primary" onclick={() => (setup = true)}>Set up</button>
         {:else}
           <span class="badge ok"><Icon name="check" size={12} /> Set up</span>
+          <button class="btn sm" onclick={() => (verifying = true)}>Check</button>
         {/if}
       </span>
     </div>
@@ -302,6 +305,7 @@
 {/if}
 
 <SetupDialog bind:open={setup} />
+<VerifyPhraseDialog bind:open={verifying} />
 
 <Dialog bind:open={computers} title="Paired computers" subtitle="They can change apps and settings on this Dabao.">
   <div class="group">
