@@ -1,0 +1,84 @@
+---
+title: Back up and restore
+description: Save the records apps keep on the Dabao, such as passkeys and authenticator accounts, and put them back on the same or another Dabao.
+sidebar:
+  order: 6
+---
+
+import { Tabs, TabItem } from "@astrojs/starlight/components";
+
+Your recovery phrase brings back every key, but not the records apps keep on the Dabao: passkeys,
+the security key's PIN, authenticator accounts and saved passwords. A **backup** saves those
+records to a `.tfb` file, sealed so that only a Dabao with the same recovery phrase can open it.
+
+## Back up
+
+### Before you begin
+
+- [Pair](/docs/use/pair/) the computer or browser you use.
+
+<Tabs syncKey="client">
+<TabItem label="Browser">
+
+On the **Dabao** tab, choose **Back up**. The manager saves a `.tfb` file.
+
+</TabItem>
+<TabItem label="Command line">
+
+```sh
+tiffin backup ~/dabao-app-data.tfb
+```
+
+</TabItem>
+</Tabs>
+
+A backup needs no touch. The file holds the Dabao's whole 64 KiB app data region, sealed in one
+snapshot. To anyone without the same recovery phrase, it is noise: it doesn't even reveal which apps
+keep records.
+
+## Restore
+
+A restore replaces **all** app data on the Dabao with the backup. Records added since the backup are
+lost.
+
+<Tabs syncKey="client">
+<TabItem label="Browser">
+
+On the **Dabao** tab, choose **Restore**, pick the `.tfb` file, confirm, and hold **PB1** for 2
+seconds.
+
+</TabItem>
+<TabItem label="Command line">
+
+```sh
+tiffin restore ~/dabao-app-data.tfb      # hold PB1 for 2 seconds
+```
+
+</TabItem>
+</Tabs>
+
+The Dabao opens every part of the backup before it writes anything. If any part doesn't open, because
+the file comes from a Dabao with another phrase or is damaged, nothing is written.
+
+After a restore, unplug the Dabao and plug it back in, so that running apps read the restored records.
+
+## Move to a new Dabao
+
+1. [Install Tiffin](/docs/use/install-firmware/) on the new Dabao.
+2. [Set it up](/docs/use/set-up/) with **I have a phrase** and your recovery phrase.
+3. Install the same apps.
+4. Restore your latest backup.
+
+## Limits
+
+- **A backup is a snapshot.** Make a new one after you add passkeys or accounts.
+- **Restoring an old backup brings back old state**, including the security key's PIN and its retry
+  count at that time.
+- **A power cut during a restore** can leave the data part old, part restored. Each record stays
+  whole. Restore again.
+- **Keys made in developer mode differ from keys made in production mode** for the same words.
+  Restore into a Dabao in the same mode.
+
+## What's next
+
+- [Erase a Dabao](/docs/use/erase/).

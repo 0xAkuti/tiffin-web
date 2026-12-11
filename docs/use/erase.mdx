@@ -1,0 +1,47 @@
+---
+title: Erase a Dabao
+description: Erase a Dabao's keys and app data, for example before you give it away.
+sidebar:
+  order: 7
+---
+
+import { Tabs, TabItem } from "@astrojs/starlight/components";
+
+Erasing deletes the Dabao's master secret and all app data: passkeys and the PIN, authenticator
+accounts, saved passwords, and, through the master secret, every app's keys. Installed apps and
+paired computers stay.
+
+:::danger
+Without your recovery phrase, erased keys are gone for good. Files encrypted for the Dabao's age key
+can't be decrypted again, and accounts tied to its keys are lost. Check your phrase first with
+[`tiffin setup verify`](/docs/use/set-up/#check-your-phrase).
+:::
+
+<Tabs syncKey="client">
+<TabItem label="Browser">
+
+1. On the **Dabao** tab, choose **Erase Dabao**.
+2. Type `ERASE` and choose **Erase**.
+3. Hold **PB1** for 2 seconds.
+
+</TabItem>
+<TabItem label="Command line">
+
+```sh
+tiffin reset          # type ERASE, then hold PB1 for 2 seconds
+```
+
+</TabItem>
+</Tabs>
+
+Erasing needs a paired computer and a 2-second hold of PB1. Afterwards, unplug the Dabao and plug it
+back in, so that running apps drop what they held in memory. To use the Dabao again,
+[set it up](/docs/use/set-up/).
+
+To also remove the apps, [remove](/docs/use/manage-apps/#remove-an-app) each one. To remove the
+computers, [unpair](/docs/use/pair/#see-rename-and-unpair-computers) them.
+
+## Reset only the security key
+
+The security key app has its own reset, which deletes its passkeys and PIN and makes its older
+credentials fail. See [Security key](/docs/apps/security-key/#reset).

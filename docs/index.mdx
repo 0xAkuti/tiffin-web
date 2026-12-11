@@ -1,0 +1,49 @@
+---
+title: Tiffin documentation
+description: Learn to set up a Dabao with Tiffin, use its apps, and build apps of your own.
+tableOfContents: false
+---
+
+import { CardGrid, LinkCard, Card } from "@astrojs/starlight/components";
+
+Tiffin is an open platform for isolated security apps on the [Dabao](https://baochip.com/dabao-intro/),
+a small board built around the Baochip-1x chip. These docs cover setting up a Dabao, using its apps
+from a browser or a terminal, and writing apps of your own.
+
+## Start here
+
+<CardGrid>
+  <LinkCard title="What is Tiffin" description="What Tiffin does, and what it adds to Xous." href="/docs/get-started/what-is-tiffin/" />
+  <LinkCard title="Quickstart: browser" description="Install Tiffin and your first app from Chrome or Edge." href="/docs/get-started/quickstart-browser/" />
+  <LinkCard title="Quickstart: command line" description="Do the same with the tiffin CLI." href="/docs/get-started/quickstart-cli/" />
+  <LinkCard title="Build your first app" description="Write, sign and install a Tiffin app in Rust." href="/docs/develop/first-app/" />
+</CardGrid>
+
+## Find your way
+
+<CardGrid>
+  <Card title="Use your Dabao" icon="laptop">
+    Install firmware, set up your keys, pair computers, manage apps, approve with a touch, and back up.
+    [Start with installing Tiffin](/docs/use/install-firmware/).
+  </Card>
+  <Card title="Apps" icon="puzzle">
+    Guides for each of Tiffin's apps: the security key, SSH key, authenticator, age, wallets and more.
+    [See all apps](/docs/apps/).
+  </Card>
+  <Card title="Build apps" icon="rocket">
+    The SDK, the app manifest, keys, storage, commands for the computer, app pages and publishing.
+    [Read the overview](/docs/develop/overview/).
+  </Card>
+  <Card title="How Tiffin works" icon="setting">
+    Architecture, isolation, app identity, the USB router, the app store and the security model.
+    [Read the architecture](/docs/concepts/architecture/).
+  </Card>
+</CardGrid>
+
+## Reference
+
+- [`tiffin` command](/docs/reference/cli/)
+- [App manifest](/docs/reference/manifest/) and [`Cargo.toml` metadata](/docs/reference/cargo-metadata/)
+- [Package format](/docs/reference/package-format/) and [app indexes](/docs/reference/app-index/)
+- [App API](/docs/reference/app-api/) and [frame protocol](/docs/reference/frames/)
+- [Glossary](/docs/reference/glossary/)

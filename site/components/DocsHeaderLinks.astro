@@ -1,0 +1,14 @@
+---
+import Default from "@astrojs/starlight/components/SocialIcons.astro";
+---
+<nav class="tf-links" aria-label="Site">
+  <a href="/apps/">Apps</a>
+  <a href="/manage/">Open manager</a>
+</nav>
+<Default />
+<style>
+  .tf-links { display: flex; gap: 1.25rem; align-items: center; margin-inline-end: 0.75rem; }
+  .tf-links a { color: var(--sl-color-gray-2); text-decoration: none; font-size: var(--sl-text-sm); font-weight: 500; }
+  .tf-links a:hover { color: var(--sl-color-white); }
+  @media (max-width: 50rem) { .tf-links { display: none; } }
+</style>

@@ -1,0 +1,85 @@
+---
+title: Authenticator
+description: Keep two-factor (TOTP) accounts on the Dabao and get codes with a touch.
+sidebar:
+  order: 3
+---
+
+import { Tabs, TabItem } from "@astrojs/starlight/components";
+
+The Authenticator app (`totp`) makes the six-digit codes that two-factor logins ask for (RFC 6238).
+The secret a site gives you lives on the Dabao, sealed so that only this app on this Dabao can open
+it. Codes come only after a touch of PB1.
+
+## Install
+
+```sh
+tiffin install totp
+```
+
+Or choose **Authenticator** in **Get apps** in the manager.
+
+## Add an account
+
+When a site shows you a QR code to set up an authenticator app:
+
+<Tabs syncKey="client">
+<TabItem label="Browser">
+
+Open **Apps**, then **Authenticator**, and add the account. Scan the QR code from the screen, with
+the camera or from an image, paste a screenshot, or type the secret. A Google Authenticator export (its "Transfer accounts" QR code)
+imports all of its accounts at once.
+
+</TabItem>
+<TabItem label="Command line">
+
+```sh
+tiffin totp add github                      # asks for the secret, without showing it
+tiffin totp add github JBSWY3DPEHPK3PXP     # or give it
+tiffin totp add bank --algo sha256 --period 60
+```
+
+Use the secret the site shows under "can't scan the code".
+
+</TabItem>
+</Tabs>
+
+## Get codes
+
+<Tabs syncKey="client">
+<TabItem label="Browser">
+
+Choose **Show codes** and tap **PB1**. The codes count down. Choose a code to copy it.
+
+</TabItem>
+<TabItem label="Command line">
+
+```sh
+tiffin totp code              # every account, after a touch
+tiffin totp code github       # one account
+tiffin totp list              # names only, no touch
+tiffin totp remove github     # after a touch
+```
+
+</TabItem>
+</Tabs>
+
+One touch answers one request with the codes of every account.
+
+## The clock check
+
+The Dabao has no clock of its own. The first request you approve after the app starts sets its
+time; from then on it counts by itself and refuses a time more than 60 seconds away. So a program
+on the computer can't quietly collect tomorrow's codes. If the computer's clock was wrong at that
+first request, unplug the Dabao and plug it back in.
+
+## Limits
+
+- **Whoever touches gets the codes.** A program on your computer that sends a request when you expect
+  yours gets the codes instead; your own request then fails. This is the same as any USB token with a
+  button.
+- **The list of account names needs no touch.**
+- **Up to 40 accounts**, sharing the Dabao's storage with passkeys and other records.
+- **The computer sees each secret once**, when you add it, as with any authenticator app.
+- **Back up your accounts.** They aren't in your recovery phrase. Make a
+  [backup](/docs/use/backup/), and keep each site's recovery codes.

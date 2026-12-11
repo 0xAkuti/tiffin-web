@@ -1,0 +1,118 @@
+---
+title: "Quickstart: command line"
+description: Install the tiffin CLI, set up a Dabao and install your first app from a terminal.
+sidebar:
+  order: 5
+---
+
+import { Steps } from "@astrojs/starlight/components";
+
+In this quickstart you install the `tiffin` command, set up a Dabao's keys, and install the
+Authenticator app from a terminal.
+
+## Before you begin
+
+- Install [uv](https://docs.astral.sh/uv/getting-started/installation/), or have Python 3.9 or later.
+- On Linux, add the [udev rule](/docs/get-started/requirements/#linux-add-the-udev-rule).
+- Have a pen and paper ready for the recovery phrase.
+
+## Install the CLI
+
+```sh
+uv tool install tiffin
+```
+
+This installs `tiffin` and `age-plugin-tiffin`.
+
+## Install Tiffin on the Dabao
+
+Skip this section if your Dabao already runs Tiffin.
+
+<Steps>
+
+1. Put the Dabao into its bootloader: unplug it, hold **PROG**, and plug it back in.
+
+2. Install the newest firmware:
+
+   ```sh
+   tiffin firmware update
+   ```
+
+   The CLI asks you to confirm, then downloads, checks and writes the firmware, and starts Tiffin.
+
+</Steps>
+
+:::caution[Developer mode]
+The first time a Dabao runs Tiffin, the chip erases its factory secrets and stays in developer mode
+for good. See [Install Tiffin](/docs/use/install-firmware/) before you install on a new board.
+:::
+
+## Set up the Dabao
+
+<Steps>
+
+1. Check that the CLI finds the Dabao:
+
+   ```sh
+   tiffin doctor
+   ```
+
+   `doctor` lists what this computer and the Dabao need, with a fix for each problem.
+
+2. Set up the Dabao's keys:
+
+   ```sh
+   tiffin setup --new
+   ```
+
+   The CLI pairs this computer first: hold **PB1** for 2 seconds when it asks. Then tap **PB1** to
+   approve the setup.
+
+3. Write down the 24 words the CLI shows, press Enter, and type the words it asks for from your
+   paper. The CLI clears the words from the screen.
+
+</Steps>
+
+To bring a phrase you already have, run `tiffin setup --import` instead.
+
+## Install your first app
+
+<Steps>
+
+1. Install the Authenticator app:
+
+   ```sh
+   tiffin install totp
+   ```
+
+   The CLI shows the app's permissions and developer, and asks you to confirm.
+
+2. Add an account with the secret a website shows when you turn on two-factor login:
+
+   ```sh
+   tiffin totp add github
+   ```
+
+   The CLI asks for the secret without showing it.
+
+3. Get your codes, and tap **PB1** when the CLI asks:
+
+   ```sh
+   tiffin totp code
+   ```
+
+</Steps>
+
+## Try the full-screen interface
+
+```sh
+tiffin tui
+```
+
+The TUI has the same three parts as the manager: your apps, the catalog, and your Dabao's settings.
+
+## What's next
+
+- See every command in the [`tiffin` reference](/docs/reference/cli/).
+- Use the Dabao for [SSH logins and signed git commits](/docs/guides/ssh-and-git/).
+- [Back up your app data](/docs/use/backup/).

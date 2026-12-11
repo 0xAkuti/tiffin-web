@@ -1,0 +1,99 @@
+---
+title: Ethereum
+description: Use your recovery phrase's Ethereum accounts from wallets that support a Ledger, with a touch for every signature.
+sidebar:
+  order: 6
+---
+
+import { Steps } from "@astrojs/starlight/components";
+
+The Ethereum app (`eth`) holds the Ethereum accounts of your recovery phrase and speaks Ledger's
+Ethereum app protocol. With the `ledger` build of the firmware, the Dabao shows up as a Ledger named
+"Tiffin Dabao", and wallets that support a Ledger use it without knowing it's a Dabao: MetaMask,
+Rabby, Ambire, Frame and Foundry's `cast --ledger`.
+
+Every signature waits for a touch of PB1. A touch of PC1 refuses, and the wallet reports "rejected on
+the device".
+
+## Before you begin
+
+- Install the `ledger` firmware build: `tiffin firmware update --build ledger`. See
+  [Firmware builds](/docs/use/install-firmware/#firmware-builds).
+- On Linux, add the [udev rule](/docs/get-started/requirements/#linux-add-the-udev-rule). It covers the
+  Ledger USB IDs.
+
+## Install
+
+```sh
+tiffin install eth
+```
+
+## Use it with a wallet
+
+<Steps>
+
+1. In MetaMask or Rabby, add a hardware wallet and choose **Ledger**.
+2. Choose **Tiffin Dabao** when the browser asks for a device.
+3. Pick the accounts to add.
+4. Send a transaction or sign a message, and tap **PB1** to approve.
+
+</Steps>
+
+With Foundry:
+
+```sh
+cast wallet address --ledger                                  # m/44'/60'/0'/0/0
+cast send --ledger --rpc-url $RPC 0x... --value 0.01ether     # tap PB1
+```
+
+## List your accounts
+
+```sh
+tiffin eth accounts                                 # accounts 0 to 4, Ledger Live numbering
+tiffin eth accounts --path standard --first 5 --count 10
+```
+
+The manager's Ethereum page lists them too. Listing needs no touch.
+
+Wallets number accounts in two ways. Account 0 is the same on both:
+
+| Numbering | Account N | Used by |
+| --- | --- | --- |
+| Ledger Live (the default) | `m/44'/60'/N'/0/0` | Ledger Live, and "Ledger Live" in MetaMask and Rabby |
+| Standard (BIP 44) | `m/44'/60'/0'/0/N` | MetaMask's own accounts, "BIP44" or "Legacy" in Ledger options |
+
+## Keys
+
+The app may use only the branch `m/44'/60'` of your recovery phrase, which its signed manifest names
+and the install screen shows. The key service refuses every other path. So your addresses are the
+same as in any wallet that uses the same words, and the app can't reach other coins or another app's
+keys.
+
+## What it signs
+
+| Request | Supported |
+| --- | --- |
+| Addresses | Yes |
+| Legacy and typed transactions (EIP-2718), up to 1 MiB | Yes |
+| Personal messages | Yes |
+| EIP-712 from the domain and message hashes | Yes |
+| Token, NFT and plugin information for clear signing | Accepted and ignored |
+| Full EIP-712 messages, EIP-7702 authorizations, ETH 2 | No |
+
+The app reports version 1.9.18, just below the version where wallets stream whole EIP-712 messages, so
+wallets send the two hashes instead. Signatures are byte for byte what a Ledger makes with the same key.
+
+:::caution[No screen]
+A Ledger shows what you sign. The Dabao can't, so your touch approves what the wallet shows you on
+the computer. Use the Dabao for amounts you can afford to lose to malware on that computer.
+:::
+
+## Without the Ledger firmware
+
+The app also answers over Tiffin's own USB interface on any firmware build. The CLI and the manager use
+that path to list accounts, so `tiffin eth accounts` works on the `default` build too.
+
+## Related
+
+- [Smart wallets with a passkey](/docs/guides/passkey-wallets/) use the Security key app instead.
+- [Ethereum PQ](/docs/apps/ethereum-pq/) gives a smart account a post-quantum key.

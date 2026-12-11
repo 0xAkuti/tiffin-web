@@ -1,0 +1,197 @@
+---
+title: Build your first app
+description: Create, build, sign and install a Tiffin app, then add a command of your own.
+sidebar:
+  order: 3
+---
+
+import { Steps, FileTree } from "@astrojs/starlight/components";
+
+In this tutorial you create an app called `notes`, run it on a Dabao, and add a command that counts
+how many notes the app has sealed. It takes about 15 minutes.
+
+## Before you begin
+
+- [Set up the SDK](/docs/develop/setup/) and create your developer key.
+- Have a Dabao running Tiffin and set up, plugged into this computer. See the
+  [CLI quickstart](/docs/get-started/quickstart-cli/).
+
+## Create the app
+
+```sh
+cargo tiffin new notes --id com.example.notes
+cd notes
+```
+
+The app ID must be unique. Use the reverse-DNS form of a name you control, such as
+`io.github.YOU.notes`. The app's keys belong to your developer key and this ID, so changing the ID
+later makes a different app.
+
+<FileTree>
+- notes/
+  - Cargo.toml the app's metadata, permissions, RAM and commands
+  - rust-toolchain.toml Rust 1.98.1, which the Xous standard library is built for
+  - src/
+    - main.rs the app
+  - .github/
+    - workflows/
+      - release.yml signed releases on tags
+</FileTree>
+
+## Read the app
+
+`src/main.rs` answers requests from the computer. Each request is an op byte and data; each answer is
+a status byte and data:
+
+```rust title="src/main.rs"
+use tiffin_app::App;
+
+const OK: u8 = 0;
+const BAD_REQUEST: u8 = 1;
+const REFUSED: u8 = 2;
+const PURPOSE: &str = "notes";   // separates this use of the app's keys from others
+
+fn handle(app: &App, request: &[u8]) -> Vec<u8> {
+    let Some((&op, data)) = request.split_first() else { return vec![BAD_REQUEST] };
+    let answer = |r: Result<Vec<u8>, tiffin_app::KeyError>| match r {
+        Ok(v) => [&[OK][..], &v].concat(),
+        Err(_) => vec![REFUSED],
+    };
+    match op {
+        1 => [&[OK][..], b"hello, ", data].concat(),
+        2 => match app.identity() {
+            Ok(id) => [&[OK][..], &id.identity[..]].concat(),
+            Err(_) => vec![REFUSED],
+        },
+        3 => answer(app.seal(PURPOSE, data)),
+        4 => answer(app.unseal(PURPOSE, data).map(|s| s.to_vec())),
+        _ => vec![BAD_REQUEST],
+    }
+}
+
+fn main() -> ! {
+    let app = tiffin_app::init();   // connects to the services and logs the verified identity
+    app.serve(handle)               // answers every request, and zeroes payloads after use
+}
+```
+
+`Cargo.toml` declares what the Dabao needs to know, and the commands the `tiffin` CLI offers:
+
+```toml title="Cargo.toml"
+[package.metadata.tiffin]
+id = "com.example.notes"
+title = "notes"
+permissions = ["keys", "usb-frames"]
+ram = "192K"
+
+[package.metadata.tiffin.cli]
+name = "notes"
+
+[[package.metadata.tiffin.cli.commands]]
+name = "hello"
+help = "say hello"
+args = [{ name = "name", type = "text", default = "world" }]
+request = [{ u8 = 1 }, { bytes = "name" }]
+reply = { one = [{ text = "greeting" }], show = "{greeting}" }
+```
+
+The `hello` command turns `tiffin notes hello Ada` into the request `01 "Ada"`, and shows the answer's
+text.
+
+## Build and try it
+
+<Steps>
+
+1. Build, sign and package the app:
+
+   ```sh
+   cargo tiffin build
+   ```
+
+   This writes `target/tiffin/notes-0.1.0.tfn` and checks it.
+
+2. Load it onto the Dabao until the next restart. This needs no pairing:
+
+   ```sh
+   tiffin install target/tiffin/notes-0.1.0.tfn --ram
+   ```
+
+3. Run its commands:
+
+   ```sh
+   tiffin notes hello Ada
+   tiffin notes identity
+   tiffin notes seal          # type a secret; prints a blob
+   tiffin notes unseal BLOB   # only this app on this Dabao opens it
+   ```
+
+</Steps>
+
+## Add a command
+
+Add a request that keeps a counter on the Dabao, using the app's storage.
+
+<Steps>
+
+1. Add the `storage` permission in `Cargo.toml`:
+
+   ```toml title="Cargo.toml"
+   permissions = ["keys", "usb-frames", "storage"]
+   ```
+
+2. Handle op 5 in `src/main.rs`. Record 1 holds the count as 4 bytes:
+
+   ```rust title="src/main.rs" ins={4-12}
+   match op {
+       // ...ops 1 to 4 as before
+       4 => answer(app.unseal(PURPOSE, data).map(|s| s.to_vec())),
+       5 => {
+           let n = match app.data_read(1) {
+               Ok(Some(r)) if r.len() == 4 => u32::from_le_bytes([r[0], r[1], r[2], r[3]]),
+               Ok(_) => 0,
+               Err(_) => return vec![REFUSED],
+           } + 1;
+           if app.data_write(1, &n.to_le_bytes()).is_err() { return vec![REFUSED] }
+           [&[OK][..], &n.to_le_bytes()].concat()
+       }
+       _ => vec![BAD_REQUEST],
+   }
+   ```
+
+3. Declare the command in `Cargo.toml`:
+
+   ```toml title="Cargo.toml"
+   [[package.metadata.tiffin.cli.commands]]
+   name = "count"
+   help = "count up, and show how many times"
+   request = [{ u8 = 5 }]
+   reply = { one = [{ u32 = "n" }], show = "counted {n} times" }
+   ```
+
+4. Bump `version` in `Cargo.toml` to `0.2.0`, then build and load it again:
+
+   ```sh
+   cargo tiffin build
+   tiffin install target/tiffin/notes-0.2.0.tfn --ram
+   tiffin notes count
+   tiffin notes count
+   ```
+
+</Steps>
+
+The count survives restarts of the app, and no other app can read it.
+
+## Keep it on the Dabao
+
+```sh
+tiffin install target/tiffin/notes-0.2.0.tfn
+```
+
+Without `--ram`, the Dabao keeps the app and starts it at every boot. This needs a paired computer:
+the CLI pairs this one first if needed.
+
+## What's next
+
+- Choose what your app needs in [Permissions](/docs/develop/permissions/).
+- Ask the user to approve with [a touch](/docs/develop/touch/).
+- [Publish](/docs/develop/publish/) a signed release.

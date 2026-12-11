@@ -1,0 +1,126 @@
+---
+title: Set up your keys
+description: Give a Dabao its master secret from a recovery phrase, check the phrase later, and understand what it brings back.
+sidebar:
+  order: 2
+---
+
+import { Steps, Tabs, TabItem } from "@astrojs/starlight/components";
+
+Every key on a Tiffin Dabao comes from one **master secret**: each app's keys, the security key's
+credentials, and the key that seals app data. Setup creates that master secret from a **recovery
+phrase**, once. Until you set up the Dabao, apps can't make keys or keep records.
+
+## Choose a phrase
+
+| Option | What happens | If you lose the Dabao |
+| --- | --- | --- |
+| **New recovery phrase** (recommended) | The Dabao makes 24 words (or 12) and shows them once | Set up another Dabao with the same words to get the same keys |
+| **I have a phrase** | You bring a BIP39 phrase of 12 to 24 words | The same |
+
+The phrase is a standard BIP39 phrase without a passphrase. Apps that use wallet paths, such as the
+[Ethereum](/docs/apps/ethereum/) and [Nostr](/docs/apps/nostr/) apps, make the same accounts as any
+wallet that uses the same words.
+
+## Set up
+
+### Before you begin
+
+- Install Tiffin on the Dabao. See [Install and update Tiffin](/docs/use/install-firmware/).
+- Use a computer you trust, with nobody watching the screen. The Dabao has no screen, so the words
+  are shown on the computer.
+
+<Tabs syncKey="client">
+<TabItem label="Browser">
+
+<Steps>
+
+1. Connect the Dabao in the [manager](/manage/) and open the **Dabao** tab.
+2. Next to **Recovery phrase**, choose **Set up**.
+3. Choose the phrase length, then **New recovery phrase**. Or choose **I have a phrase** and type
+   yours; the first four letters of each word are enough.
+4. If the browser isn't paired yet, hold **PB1** for 2 seconds to pair it.
+5. Tap **PB1** to approve the setup.
+6. For a new phrase: write the words down in order, choose **I wrote them down**, type the words the
+   manager asks for, and choose **Finish**.
+
+</Steps>
+
+</TabItem>
+<TabItem label="Command line">
+
+<Steps>
+
+1. Run one of these:
+
+   ```sh
+   tiffin setup --new          # 24 new words; add --12 for 12
+   tiffin setup --import       # a phrase you already have
+   ```
+
+2. If this computer isn't paired yet, hold **PB1** for 2 seconds to pair it.
+3. Tap **PB1** to approve the setup.
+4. For a new phrase: write the words down, press Enter, and type the words the CLI asks for.
+
+</Steps>
+
+</TabItem>
+</Tabs>
+
+A new phrase takes two steps, so that a lost reply never leaves a Dabao whose words nobody saw. The
+Dabao stores the master secret only after you type the words back. If a word is wrong, setup starts
+over with new words.
+
+## Check your phrase
+
+You can check that a phrase on paper matches the Dabao at any time. The Dabao answers match or no
+match, and changes nothing.
+
+<Tabs syncKey="client">
+<TabItem label="Browser">
+
+On the **Dabao** tab, next to **Recovery phrase**, choose **Check**, type the phrase, and tap
+**PB1**.
+
+</TabItem>
+<TabItem label="Command line">
+
+```sh
+tiffin setup verify
+```
+
+</TabItem>
+</Tabs>
+
+Each check needs a touch, so a program on the computer can't try phrases by itself.
+
+## What the phrase brings back
+
+A new Dabao set up with the same words has the same master secret. It gets back:
+
+- every app's keys: age decrypts the same files, and the SSH key, Nostr key and Ethereum accounts are
+  the same;
+- security key logins that store nothing on the Dabao (non-discoverable credentials).
+
+It doesn't get back the records apps keep on the old Dabao: passkeys, the security key's PIN,
+authenticator accounts and saved passwords. Those live in the old chip's app data. Keep a
+[backup](/docs/use/backup/) of them.
+
+## Keep the phrase safe
+
+- **No command shows the words again.** The Dabao keeps only the phrase's BIP39 seed, never the
+  words.
+- **The paper is now a target.** Without words, stealing the keys takes the Dabao and a physical
+  attack on the chip. With words, whoever finds the paper has every key.
+- **The words pass through a computer.** The CLI clears them from the screen and, in most terminals,
+  the scrollback.
+
+## Check how a Dabao was set up
+
+`tiffin setup status`, `tiffin doctor` and the manager's **Dabao** tab say whether a Dabao is set up,
+and whether its phrase was made by the Dabao or imported.
+
+## What's next
+
+- [Pair your other computers](/docs/use/pair/).
+- [Back up your app data](/docs/use/backup/).

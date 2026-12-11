@@ -1,0 +1,85 @@
+---
+title: Pair computers
+description: Let a browser or computer install apps and change settings on your Dabao, and manage paired computers.
+sidebar:
+  order: 3
+---
+
+import { Tabs, TabItem } from "@astrojs/starlight/components";
+
+A **paired computer** can change what the Dabao keeps: install, update and remove apps, set up,
+back up, restore and erase. Up to four computers or browsers can be paired at once. Each has its own
+**pairing key**, and the Dabao checks that key's signature on every change.
+
+Without pairing, a computer can still use the apps that are installed, and try an app until the next
+restart.
+
+## Pair
+
+Pairing needs someone at the Dabao: it waits for a **2-second hold of PB1**. A tap doesn't pair, so a
+tap meant for a passkey or a code can't pair a computer by accident, and malware can ask but can't
+hold the pad.
+
+<Tabs syncKey="client">
+<TabItem label="Browser">
+
+On the **Apps** or **Dabao** tab, choose **Pair**, then hold **PB1** for 2 seconds. The manager also
+pairs by itself the first time you install or set up.
+
+The browser's pairing key is a WebCrypto key that can't be exported, kept in the browser's storage
+for this site. Clearing the site's data removes it.
+
+</TabItem>
+<TabItem label="Command line">
+
+```sh
+tiffin pair                  # named after this computer
+tiffin pair --name laptop
+```
+
+The CLI keeps its pairing key in `$TIFFIN_HOME/owner.key` (by default
+`~/.local/share/tiffin/owner.key`), readable only by you.
+
+</TabItem>
+</Tabs>
+
+Each paired computer has a name, kept on the Dabao, so every paired computer sees the same names. The
+CLI uses the computer's host name; the manager uses names like "Chrome on Linux".
+
+## See, rename and unpair computers
+
+<Tabs syncKey="client">
+<TabItem label="Browser">
+
+On the **Dabao** tab, open **Paired computers**. Rename or unpair a computer from its row. Unpairing
+needs this browser to be paired.
+
+</TabItem>
+<TabItem label="Command line">
+
+```sh
+tiffin computers                      # the paired computers
+tiffin computers rename laptop work   # by name, the start of its key, or "this"
+tiffin computers unpair laptop
+```
+
+</TabItem>
+</Tabs>
+
+## If you lose a computer
+
+Unpair its key from any other paired computer. If you lost your only paired computer, pair a new one
+with a hold of PB1, then unpair the old key.
+
+## What a paired computer can't do
+
+- Read any app's keys or records. Each app's keys belong to that app.
+- Erase or restore without a 2-second hold of PB1.
+- Install an older version over a newer one, or an app with system permissions.
+
+Someone who has the Dabao in hand can pair their own computer, and then install and remove apps.
+They still can't read keys or records.
+
+## What's next
+
+- [Install and manage apps](/docs/use/manage-apps/).

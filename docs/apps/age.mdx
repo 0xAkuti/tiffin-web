@@ -1,0 +1,93 @@
+---
+title: age keys
+description: Decrypt age files with keys that stay on the Dabao, including post-quantum age1pq1 recipients, from the age CLI or the browser.
+sidebar:
+  order: 5
+---
+
+import { Steps, Tabs, TabItem } from "@astrojs/starlight/components";
+
+The age app (`age`) holds two [age](https://age-encryption.org) identities:
+
+- an **X25519** identity, with an ordinary `age1…` recipient;
+- a **post-quantum** identity, with an `age1pq1…` recipient (ML-KEM-768 with X25519, as in age 1.3).
+
+Anyone can encrypt files to these recipients with plain age; they need nothing from Tiffin.
+Decrypting needs your Dabao: the computer hands each file's wrapped key to the Dabao, which opens it
+after a touch and returns only the 16-byte file key. The file itself never leaves the computer.
+
+## Install
+
+```sh
+tiffin install age
+```
+
+## Decrypt with the age CLI
+
+### Before you begin
+
+- Install [age](https://github.com/FiloSottile/age) 1.1 or later (1.3 for post-quantum files) and the
+  `tiffin` CLI, which brings `age-plugin-tiffin`.
+
+<Steps>
+
+1. Make an identity file. It holds no secret, only which Dabao and app to ask:
+
+   ```sh
+   age-plugin-tiffin --identity > dabao.txt
+   ```
+
+   The command prints your recipients on stderr.
+
+2. Encrypt to a recipient, on any computer:
+
+   ```sh
+   age -r age1... -o notes.age notes.txt          # X25519
+   age -r age1pq1... -o notes.age notes.txt       # post-quantum, age 1.3 or later
+   ```
+
+3. Decrypt, and tap **PB1** when asked:
+
+   ```sh
+   age -d -i dabao.txt notes.age > notes.txt
+   ```
+
+</Steps>
+
+To decrypt many files, hold **PB1** for 2 seconds on the first one. The app is then unlocked for 5
+minutes. See [Approve with a touch](/docs/use/touch/).
+
+Use the post-quantum recipient for files that must stay secret against a future quantum computer: an
+attacker can record a file now and decrypt it later. Don't encrypt the same file to post-quantum and
+X25519-only recipients together.
+
+## Use it in the browser
+
+Open **Apps**, then **age keys**, in the [manager](/manage/).
+
+- **Decrypt** an `.age` file or an armored message. The file stays in the browser; only its file key
+  comes from the Dabao.
+- **Encrypt** a file or message for this Dabao, with the **Classic** or **Post-quantum** recipient.
+- **Recipient** shows both recipients to copy, and **Identity file** saves the file for the age CLI.
+
+### Share a link
+
+**Share link** gives a link that encrypts files for your Dabao in any browser, including Firefox,
+Safari and phones, with no Dabao and nothing to install. Send it to someone who wants to send you a
+file: the encryption happens in their browser, and only you can decrypt the result.
+
+## How it stays safe
+
+- The X25519 private key never leaves the Dabao's key service. The post-quantum key lives in the
+  app's memory while it runs, where the MMU keeps it from every other process.
+- The app answers only requests from the computer, through the USB router. No other app on the Dabao
+  can send it anything, so it can't be used as a decryption oracle from inside the Dabao.
+- The plugin addresses the app by its verified identity, so a lookalike app with the same app ID never
+  sees your files.
+- Your recovery phrase brings both identities back on another Dabao.
+
+## Limits
+
+- One identity of each kind per Dabao.
+- `age-plugin-tiffin` finds the Dabao the way the CLI does: through hidraw on Linux, and hidapi on
+  macOS and Windows, which haven't been tried with a Dabao yet.

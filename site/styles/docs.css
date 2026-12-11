@@ -1,0 +1,43 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* The docs (Starlight) in Tiffin's colours and type: steel teal, warm greys, Inter. */
+:root {
+  --sl-font: "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --sl-font-mono: "JetBrains Mono Variable", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --sl-content-width: 46rem;
+}
+:root,
+::backdrop {
+  /* dark */
+  --sl-color-accent-low: oklch(0.3 0.045 180);
+  --sl-color-accent: oklch(0.62 0.1 180);
+  --sl-color-accent-high: oklch(0.86 0.07 180);
+  --sl-color-white: oklch(0.97 0.004 85);
+  --sl-color-gray-1: oklch(0.9 0.006 85);
+  --sl-color-gray-2: oklch(0.78 0.008 85);
+  --sl-color-gray-3: oklch(0.64 0.008 85);
+  --sl-color-gray-4: oklch(0.47 0.008 85);
+  --sl-color-gray-5: oklch(0.32 0.006 85);
+  --sl-color-gray-6: oklch(0.22 0.005 85);
+  --sl-color-black: oklch(0.17 0.004 85);
+}
+:root[data-theme="light"],
+[data-theme="light"] ::backdrop {
+  --sl-color-accent-low: oklch(0.94 0.03 180);
+  --sl-color-accent: oklch(0.5 0.09 180);
+  --sl-color-accent-high: oklch(0.32 0.06 180);
+  --sl-color-white: oklch(0.2 0.01 85);
+  --sl-color-gray-1: oklch(0.27 0.01 85);
+  --sl-color-gray-2: oklch(0.38 0.01 85);
+  --sl-color-gray-3: oklch(0.52 0.01 85);
+  --sl-color-gray-4: oklch(0.66 0.008 85);
+  --sl-color-gray-5: oklch(0.86 0.006 85);
+  --sl-color-gray-6: oklch(0.95 0.004 85);
+  --sl-color-gray-7: oklch(0.975 0.003 85);
+  --sl-color-black: oklch(0.99 0.003 85);
+}
+.sl-markdown-content table {
+  font-size: var(--sl-text-sm);
+}
+.sl-markdown-content kbd {
+  font-family: var(--sl-font);
+}

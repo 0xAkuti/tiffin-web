@@ -1,0 +1,106 @@
+---
+title: App pages
+description: Ship one HTML page with your app, which the manager shows in a sandbox that reaches only your app.
+sidebar:
+  order: 11
+---
+
+An app can bring its own page for the manager: one HTML file, `page.html`, in its package. The manager
+shows it in a sandboxed frame under your app's name, and the page reaches the Dabao only through a
+small API that sends requests to **your app**. Tiffin's Dice, Blackjack and Passwords pages use nothing
+else.
+
+A page fills the gap between declared commands, which run no code of yours but can't check a signature
+or draw a card, and a program of your own.
+
+## Add a page
+
+```toml title="Cargo.toml"
+[package.metadata.tiffin]
+page = "page.html"
+page-url = "https://raw.githubusercontent.com/you/notes/{ref}/page.html"
+```
+
+`cargo tiffin build` puts the file in the package and names it in `host.json` by its SHA-512 and size.
+Your signature covers `host.json`, so the page is yours through its hash. The file is UTF-8 HTML of at
+most 512 KiB.
+
+## Write the page
+
+```html title="page.html"
+<button class="btn primary" id="hello">Say hello</button>
+<p id="out" class="muted"></p>
+<script>
+  document.getElementById("hello").onclick = async () => {
+    const answer = await tiffin.request(Uint8Array.of(1));      // what your app's handler gets
+    document.getElementById("out").textContent = new TextDecoder().decode(answer);
+  };
+</script>
+```
+
+The manager adds a content policy, Tiffin's styles and `window.tiffin` before anything of yours:
+
+| API | What it does |
+| --- | --- |
+| `tiffin.app` | `{ id, identity, title, version, unlocked }`; `unlocked` is the seconds left in a touch window |
+| `await tiffin.request(bytes)` | Sends a `Uint8Array` to your app and returns its answer |
+| `await tiffin.request(bytes, { touch: "Show GitHub" })` | The same, while the manager shows "Touch PB1" and your line |
+| `await tiffin.copy(text)` | Copies to the clipboard, and the manager says "Copied" |
+| `tiffin.onapp((app) => ...)` | Called when the app's state changes, such as a touch window opening |
+
+- Requests go to your app by app ID and identity; the manager names the target, never the page. Up to
+  2048 bytes, 8 at once.
+- Errors reject with an `Error` whose message reads like the rest of the manager.
+- The frame grows with the page; the page has no scroll bar of its own.
+- `crypto.subtle` is available, with P-256, Ed25519 and SHA-2. Dice and Blackjack check the Dabao's
+  signatures with it.
+
+### Styles
+
+Tiffin's classes work as in the manager, in light and dark: `btn` (with `primary`, `brand`, `danger`,
+`sm`, `lg`, `icon`), `card`, `group` with `row`s (`row-ico`, `row-text`, `sub`, `row-end`),
+`group-title`, `badge`, `callout`, `field`, `seg`, `muted`, `faint`, `small`, and the colour variables
+such as `--brand`, `--ok`, `--danger` and `--surface`.
+
+Open dialogs in place in the page: a modal in a frame sized to its content has no room.
+
+## What a page can't do
+
+The frame is `sandbox="allow-scripts"`, with an opaque origin and this content policy:
+
+```text
+default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:;
+media-src data: blob:; font-src <the site>; form-action 'none'; base-uri 'none'
+```
+
+- **No network.** Put scripts, styles and images (as `data:` URLs) in the one file.
+- **Nothing of the manager's**: its pages, storage, pairing key, WebHID or other apps. The page has no
+  storage of its own; keep data on the Dabao.
+- **No popups, forms or navigation.** A page that navigates its frame is no longer the signed page, and
+  the manager closes it.
+- **No installs, pairing or touch windows.** Those stay in the manager's own screens.
+
+The sandbox doesn't hide what people type into the page or what your app answers. Browsers have ways out
+that a content policy doesn't close, such as WebRTC, so users trust your page as they trust your app.
+The manager's header above the frame always shows your app's name and icon, and the touch prompt is
+the manager's.
+
+## How browsers find the page
+
+The Dabao keeps your app's `host.json`, not the page. A browser looks for a page with that hash in this
+order:
+
+1. its own copy, from an install or a `.tfn` opened there;
+2. `page-url`: an `https://` link on a site that allows downloads from other sites, such as
+   raw.githubusercontent.com or GitHub Pages, or `ipfs://CID`, through public gateways;
+3. an app index that lists your package;
+4. otherwise, the manager asks for the `.tfn`.
+
+The hash decides, so a link is only transport. Use one that never changes: a release tag (`{ref}`,
+filled from `cargo tiffin build --ref REF`, else `--tag`), `{version}`, or an IPFS CID. Without a ref or
+tag, the package has no link.
+
+## What's next
+
+- Read Dice's [page.html](https://github.com/0xAkuti/tiffin-apps/blob/main/apps/dice/page.html), a short
+  and complete example.

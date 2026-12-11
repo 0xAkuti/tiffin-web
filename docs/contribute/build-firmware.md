@@ -1,0 +1,83 @@
+---
+title: Build the firmware
+description: Build Tiffin's firmware from source in a pinned container, and install it on a Dabao.
+sidebar:
+  order: 2
+---
+
+The firmware is xous-core's `tiffin` branch, built for the Dabao. The build runs in a pinned Docker
+image, so you need no Rust toolchain on your computer, and the same source gives the same image.
+
+## Before you begin
+
+- [Docker](https://docs.docker.com/get-docker/).
+- The `tiffin` and `xous-core` repositories side by side. See [Repositories](/docs/contribute/).
+- For installing: the `tiffin` CLI and a Dabao. See [Requirements](/docs/get-started/requirements/).
+
+## Build
+
+1. In the `tiffin` repository, build the firmware:
+
+   ```sh
+   tools/xous-build dabao dabao-console --no-timestamp --kernel-feature debug-proc
+   ```
+
+   For the Ledger-compatible build, which the [Ethereum app](/docs/apps/ethereum/) needs to work with
+   wallets that expect a Ledger, add `--feature usb-bao1x/ledger-compat`.
+
+   The first run builds the image `tiffin-xous-build` from `docker/xous-build.Dockerfile`, which takes a
+   while. Cargo's downloads are cached in the Docker volume `tiffin-xous-cargo-home`.
+
+2. Find the images in `../xous-core/target/riscv32imac-unknown-xous-elf/release/`: `loader.uf2`,
+   `xous.uf2` and `apps.uf2`.
+
+3. Bundle them into one file:
+
+   ```sh
+   tools/firmware-release default --replace
+   ```
+
+   This writes `dist/firmware/tiffin-dabao-VERSION.uf2` and checks every block.
+
+`tools/xous-build` passes its arguments to xous-core's `cargo xtask`. `XOUS_CORE` overrides where
+xous-core is, and `JOBS` the number of parallel jobs (default 4).
+
+## Install it
+
+Install your build as you would a release, with `--from`:
+
+```sh
+tiffin firmware update --from dist/firmware/tiffin-dabao-2026.12.10.1.uf2
+```
+
+Or put `dist/firmware/` next to a local build of the site; see [Build the site](/docs/contribute/website/).
+
+:::caution
+A Dabao that runs your build trusts it the way it trusts a release: your firmware can read every key on
+the Dabao. Install builds you made yourself, from source you have read.
+:::
+
+## Pins and patches
+
+The exact pins (xous-core base commit, Rust version, builder image digest, Xous sysroot) and the list of
+Tiffin's commits on top of xous-core are in
+[`docs/BUILD.md`](https://github.com/0xAkuti/tiffin/blob/main/docs/BUILD.md) in the `tiffin` repository.
+Update the pins together.
+
+## Test with the malicious app
+
+The isolation tests are apps too. Build their ELFs with the firmware, then package and load them:
+
+```sh
+tools/xous-build dabao dabao-console tiffin-probe tiffin-evil --no-timestamp --kernel-feature debug-proc
+tiffin dev package tiffin-evil && tiffin install tiffin-evil.tfn --ram
+```
+
+The second build stops after the ELFs, because they don't fit in the firmware's app area. That is all
+`tiffin dev package` needs. See [A malicious app](/docs/concepts/malicious-app/).
+
+## Firmware version
+
+The firmware's version is `FIRMWARE_VERSION` in `services/usb-bao1x/src/manager.rs`: `YYYY.MM.DD.N`.
+Bump `N` for every change in what the firmware does, even on the same day. The CLI and the manager decide
+what a Dabao can do from this version. See [Firmware releases](/docs/contribute/firmware-releases/).

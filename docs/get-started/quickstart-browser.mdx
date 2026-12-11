@@ -1,0 +1,88 @@
+---
+title: "Quickstart: browser"
+description: Install Tiffin on a Dabao, set up its keys and install your first app, all from Chrome or Edge.
+sidebar:
+  order: 4
+---
+
+import { Steps } from "@astrojs/starlight/components";
+
+In this quickstart you install Tiffin on a Dabao, set up its keys, and install the Authenticator app,
+using only the [manager](/manage/) in your browser. It takes about ten minutes.
+
+## Before you begin
+
+- Use Chrome, Edge or another Chromium browser on a computer. See [Requirements](/docs/get-started/requirements/).
+- On Linux, add the [udev rule](/docs/get-started/requirements/#linux-add-the-udev-rule).
+- Have a pen and paper ready for the recovery phrase.
+
+## Install Tiffin
+
+Skip this section if your Dabao already runs Tiffin.
+
+<Steps>
+
+1. Open the [manager](/manage/) and choose **Install Tiffin on a Dabao**.
+
+2. Read the notice about developer mode, and agree to continue. Tiffin's firmware is signed with
+   the chip's public developer key, so the first time it runs, the chip erases its factory secrets
+   and stays in developer mode. This can't be undone.
+
+3. Put the Dabao into its bootloader: unplug it, hold the **PROG** button, and plug it back in.
+
+4. When the browser asks for a serial port, choose **Dabao bootloader**.
+
+   The manager downloads the firmware, checks it, writes it, and starts Tiffin. This takes about a
+   minute.
+
+</Steps>
+
+## Connect and set up
+
+<Steps>
+
+1. In the manager, choose **Connect Dabao** and pick the Dabao in the browser's list.
+
+2. Open the **Dabao** tab. Next to **Recovery phrase**, choose **Set up**.
+
+3. Choose **New recovery phrase**. To use a phrase you already have, choose **I have a phrase**
+   instead, and type it.
+
+4. When the Dabao asks, hold **PB1** for 2 seconds. This pairs the browser with the Dabao, so it can
+   change apps and settings. Then tap **PB1** to approve the setup.
+
+5. Write the words on paper, in order, and choose **I wrote them down**. The words are shown only
+   once.
+
+6. Type the words the manager asks for from your paper, and choose **Finish**.
+
+</Steps>
+
+Your Dabao now has its keys. Keep the paper somewhere safe: anyone with these words can make your
+keys. See [Set up your keys](/docs/use/set-up/) for details.
+
+## Install your first app
+
+<Steps>
+
+1. Open **Get apps** and choose **Authenticator**.
+
+2. Read what the app can do, then choose **Install**.
+
+   The manager checks the package against its developer's signature before it sends it to the
+   Dabao. The Dabao keeps the app and starts it at every boot.
+
+3. Open **Apps** and choose **Authenticator**.
+
+4. Add an account: scan the QR code a website shows when you turn on two-factor login, or type the
+   secret. You can also import a Google Authenticator export.
+
+5. Choose **Show codes** and tap **PB1**. The codes appear, with the seconds they have left.
+
+</Steps>
+
+## What's next
+
+- Browse the other [apps](/docs/apps/), such as the [Security key](/docs/apps/security-key/).
+- Learn the touch gestures in [Approve with a touch](/docs/use/touch/).
+- [Back up your app data](/docs/use/backup/) so that you can restore it on another Dabao.

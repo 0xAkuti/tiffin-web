@@ -1,0 +1,186 @@
+---
+title: Install and manage apps
+description: Find, install, update, stop and remove apps, and add app sources.
+sidebar:
+  order: 4
+---
+
+import { Steps, Tabs, TabItem } from "@astrojs/starlight/components";
+
+An app is a signed package, a `.tfn` file. Installing it does two things: the Dabao keeps the app
+and starts it at every boot, and the computer sets up the app's computer side, such as its commands
+or its page in the manager.
+
+## Install an app
+
+<Tabs syncKey="client">
+<TabItem label="Browser">
+
+<Steps>
+
+1. Open **Get apps**. Search the catalog, or choose **Open file** to install a `.tfn` file. You can
+   also drop a file on the page.
+2. Choose an app, then **Get**.
+3. Review the app: what it can do, its memory, and who made it.
+4. Choose **Install**. If the browser isn't paired yet, the button says **Pair and install**: hold
+   **PB1** for 2 seconds when asked.
+
+</Steps>
+
+</TabItem>
+<TabItem label="Command line">
+
+```sh
+tiffin search                    # the apps in your sources
+tiffin info totp                 # show and check an app without installing it
+tiffin install totp
+```
+
+A source can be an app name from an index, a `.tfn` file, an https URL, or a GitHub release:
+`github:OWNER/REPO`, with `@TAG` for a given release and `#APP` to pick one app of several.
+
+</TabItem>
+</Tabs>
+
+### What gets checked
+
+Before anything reaches the Dabao, the manager or CLI checks the package:
+
+1. The manifest is signed by the developer key it names.
+2. The code is the code the manifest signs.
+3. The package signature covers the metadata, the code and the computer side.
+4. The app asks for no system permissions.
+5. **The developer is the one you know.** The first install of an app ID records its developer on
+   this computer. A package for that app ID from another developer is refused, and so is a package
+   an index names someone else for.
+6. **It isn't older** than the version on the Dabao. An old version gets the same keys, so a known
+   bug in it could leak them.
+
+The Dabao checks the manifest and code again before the app runs.
+
+### Install screens
+
+The install screen shows each permission in plain words, any wallet paths the app may use (marked,
+because they reach your recovery phrase's accounts), the RAM it takes, and the developer's name and
+key fingerprint. A name is shown as the developer's own until an app index vouches for the key.
+
+## Try an app until restart
+
+To try an app without keeping it, choose **Try until restart** in the manager, or:
+
+```sh
+tiffin install notes.tfn --ram
+```
+
+The app runs until the Dabao restarts. This doesn't need a paired computer, and the Dabao keeps
+nothing. Apps you try this way load their whole code into RAM.
+
+## Update apps
+
+<Tabs syncKey="client">
+<TabItem label="Browser">
+
+Apps with an update show **Update** in **Get apps** and on the app's page.
+
+</TabItem>
+<TabItem label="Command line">
+
+```sh
+tiffin update            # every app installed from a source
+tiffin update totp       # one app
+```
+
+</TabItem>
+</Tabs>
+
+An update signed by the same developer keeps the app's identity, so it keeps its keys and data.
+
+## Stop and start apps
+
+Stopping an app frees its RAM until the next restart. A kept app starts again at the next boot.
+
+```sh
+tiffin list                                  # what runs, with each app's RAM
+tiffin stop io.github.0xakuti.tiffin.dice
+tiffin start io.github.0xakuti.tiffin.dice
+```
+
+In the manager, open the app's menu and choose **Stop until restart** or **Start**.
+
+If a kept app crashes or runs out of RAM, the Dabao starts it again after 2 seconds, then 10, then
+60. After three failures in 10 minutes it stays stopped until you start it, reinstall it, or restart
+the Dabao.
+
+## Remove an app
+
+<Tabs syncKey="client">
+<TabItem label="Browser">
+
+Open the app, then choose **Remove** from its menu. Tap **PB1** to delete its data.
+
+</TabItem>
+<TabItem label="Command line">
+
+```sh
+tiffin remove io.github.0xakuti.tiffin.totp
+tiffin remove io.github.0xakuti.tiffin.totp --keep-data
+```
+
+</TabItem>
+</Tabs>
+
+Removing deletes the app's records on the Dabao after a touch of PB1. With `--keep-data`, the records
+stay, and installing the same app again brings them back. An app's keys can't be deleted: they come
+from the recovery phrase, so a reinstall has the same keys.
+
+## Memory and storage
+
+A Dabao has 2 MiB of RAM, of which the system takes about 1.1 MiB. The rest is shared by the running
+apps: five or six of Tiffin's apps run at once. The app store holds up to 16 apps in 1244 KiB.
+
+```sh
+tiffin usage
+```
+
+`usage`, and **Memory and storage** on the manager's **Dabao** tab, show what uses RAM and storage,
+including data left by removed apps. Delete such data from there, or with `tiffin remove APP_ID`.
+
+## App sources
+
+The manager and the CLI find apps by name in **app indexes**: JSON files anyone can host. Tiffin's own
+index is built in.
+
+<Tabs syncKey="client">
+<TabItem label="Browser">
+
+In **Get apps**, open the menu and choose **App sources** to add or remove an index URL. An index for the browser must
+allow downloads from other sites, such as one on GitHub Pages or raw.githubusercontent.com.
+
+</TabItem>
+<TabItem label="Command line">
+
+```sh
+tiffin index list
+tiffin index add https://example.com/tiffin/index.json
+tiffin index remove https://example.com/tiffin/index.json
+```
+
+</TabItem>
+</Tabs>
+
+An index vouches for who develops each app it lists. See [App indexes](/docs/reference/app-index/).
+
+## Use apps on another computer
+
+The Dabao keeps each installed app's computer side, signed by its developer. Another computer reads
+it from the Dabao and sets itself up, so `tiffin totp list` works on a new computer without
+installing anything. For apps you only tried until restart, set the computer up from the package:
+
+```sh
+tiffin sync notes.tfn
+```
+
+## What's next
+
+- [Approve with a touch](/docs/use/touch/).
+- See each app's guide under [Apps](/docs/apps/).

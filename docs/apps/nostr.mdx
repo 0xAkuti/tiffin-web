@@ -1,0 +1,76 @@
+---
+title: Nostr
+description: Keep your Nostr key on the Dabao and log in to Nostr apps through a remote signer.
+sidebar:
+  order: 8
+---
+
+import { Tabs, TabItem } from "@astrojs/starlight/components";
+
+The Nostr app (`nostr`) holds the Nostr key of your recovery phrase, at `m/44'/1237'/0'/0/0` (NIP-06).
+Nostr apps that take a recovery phrase make the same key. Every signature and decryption needs a touch
+of PB1.
+
+Nostr apps reach the key through a **remote signer** (NIP-46, also called a bunker or Nostr Connect),
+which the manager or `tiffin nostr signer` runs. To connect a Nostr app step by step, see
+[Nostr apps](/docs/guides/nostr-apps/).
+
+## Install
+
+```sh
+tiffin install nostr
+```
+
+## Your key
+
+<Tabs syncKey="client">
+<TabItem label="Browser">
+
+Open **Apps**, then **Nostr**. The page shows your `npub`.
+
+</TabItem>
+<TabItem label="Command line">
+
+```sh
+tiffin nostr               # npub1… and the hex key
+```
+
+</TabItem>
+</Tabs>
+
+## Run the remote signer
+
+<Tabs syncKey="client">
+<TabItem label="Browser">
+
+On the Nostr page, choose **Start**. The page shows a `bunker://` address and a log of requests. The
+signer keeps running while you use other pages, and starts again the next time you open the manager.
+
+</TabItem>
+<TabItem label="Command line">
+
+```sh
+tiffin nostr signer                              # prints a bunker:// address
+tiffin nostr signer --connect 'nostrconnect://…' # answer an app's address
+tiffin nostr signer --relay wss://relay.example  # choose relays
+```
+
+</TabItem>
+</Tabs>
+
+Requests show what they are for, such as "Sign a reaction". Likes, follows and relay logins add up,
+so hold **PB1** for 2 seconds to approve the next 5 minutes at once.
+
+## Sign and encrypt directly
+
+```sh
+echo '{"kind":1,"content":"hello","tags":[]}' | tiffin nostr sign    # after a touch
+tiffin nostr encrypt NPUB "text"                                     # NIP-44
+tiffin nostr decrypt NPUB PAYLOAD
+```
+
+## Limits
+
+- Old-style NIP-04 direct messages aren't supported. NIP-17 messages (NIP-44) work up to about 1.8 KB.
+- The signer runs on your computer, so it works only while that computer is on with the manager tab or
+  the command running.

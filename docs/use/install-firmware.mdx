@@ -1,0 +1,139 @@
+---
+title: Install and update Tiffin
+description: Put Tiffin's firmware on a Dabao, keep it up to date, and choose how the Dabao starts.
+sidebar:
+  order: 1
+  label: Install and update Tiffin
+---
+
+import { Steps, Tabs, TabItem } from "@astrojs/starlight/components";
+
+Tiffin's firmware is the Xous kernel and services with Tiffin's changes, plus the built-in console.
+Apps aren't part of the firmware: you install them separately, and they stay through every firmware
+update, together with their data, the keys and your paired computers.
+
+## About developer mode
+
+The Dabao's bootloader accepts firmware signed with the chip's public developer key, and Tiffin is
+signed with that key. The first time the chip starts such firmware, it erases its factory secrets
+and stays in **developer mode** for good. This is expected for every Dabao used for development,
+and it can't be undone.
+
+In developer mode, anyone who can put new firmware on the board can read its keys. See
+[Security model](/docs/concepts/security-model/).
+
+## Install Tiffin
+
+<Tabs syncKey="client">
+<TabItem label="Browser">
+
+<Steps>
+
+1. Open the [manager](/manage/) in Chrome or Edge and choose **Install Tiffin on a Dabao**.
+
+2. Agree to the developer-mode notice.
+
+3. Unplug the Dabao, hold **PROG**, and plug it back in. The Dabao starts in its bootloader.
+
+4. When the browser asks for a serial port, choose **Dabao bootloader**.
+
+</Steps>
+
+</TabItem>
+<TabItem label="Command line">
+
+<Steps>
+
+1. Unplug the Dabao, hold **PROG**, and plug it back in.
+
+2. Run:
+
+   ```sh
+   tiffin firmware update
+   ```
+
+</Steps>
+
+</TabItem>
+</Tabs>
+
+The manager and the CLI download the newest release from `https://tiffin.akuti.xyz/firmware/`,
+check its size and SHA-256 against the release list, and check every block before anything is
+written: each must target the Dabao's firmware area, never its boot code. They then write the
+blocks, check each answer, and start Tiffin.
+
+If the install stops partway, the Dabao stays in its bootloader. Run the install again to finish it.
+
+## Update Tiffin
+
+<Tabs syncKey="client">
+<TabItem label="Browser">
+
+1. Connect the Dabao in the [manager](/manage/) and open the **Dabao** tab.
+2. Under **Firmware**, choose **Update**.
+3. Hold **PB1** for 2 seconds when asked. The Dabao restarts into its bootloader.
+4. Choose **Dabao bootloader** when the browser asks for a port.
+
+</TabItem>
+<TabItem label="Command line">
+
+```sh
+tiffin firmware            # the version it runs, and whether a newer one is out
+tiffin firmware update     # hold PB1 for 2 seconds when asked
+```
+
+</TabItem>
+</Tabs>
+
+A running Tiffin restarts into its bootloader only after a 2-second hold of PB1, approved by a paired
+computer. Otherwise, use **PROG** while you plug the Dabao in.
+
+### Firmware builds
+
+Each release comes in two builds:
+
+| Build | USB identity | Use it for |
+| --- | --- | --- |
+| `default` | Tiffin (`1d50:6197`) | Everything except Ledger-compatible wallets |
+| `ledger` | Ledger (`2c97:5011`), named "Tiffin Dabao" | Wallets that support a Ledger, through the [Ethereum app](/docs/apps/ethereum/) |
+
+Both builds have the same features otherwise. The CLI installs the build the Dabao runs; choose
+another with `tiffin firmware update --build ledger`.
+
+### Versions
+
+Firmware versions look like `2026.12.10.1`: the build date, then that day's build number. The
+manager and the CLI read the version to decide which features a Dabao has, and offer an update when
+a feature needs newer firmware.
+
+## Choose how the Dabao starts
+
+The bootloader either starts Tiffin straight away, or waits at every start for a command or new
+firmware. Tiffin's default is to start straight away: while the bootloader doesn't wait, malware on
+the computer can't reach it.
+
+<Tabs syncKey="client">
+<TabItem label="Browser">
+
+On the **Dabao** tab, under **Firmware**, turn **Start Tiffin straight away** on or off. Hold PB1
+for 2 seconds to approve.
+
+</TabItem>
+<TabItem label="Command line">
+
+```sh
+tiffin firmware start straight   # the default
+tiffin firmware start wait       # wait in the bootloader at every start
+tiffin firmware boot             # start Tiffin from a waiting bootloader, as PROG does
+```
+
+</TabItem>
+</Tabs>
+
+When the Dabao waits in its bootloader, the manager's disconnected screen offers **Start Tiffin** and
+**Install firmware**.
+
+## What's next
+
+- [Set up your keys](/docs/use/set-up/).
+- See [Firmware releases](/docs/contribute/firmware-releases/) to build and publish firmware.

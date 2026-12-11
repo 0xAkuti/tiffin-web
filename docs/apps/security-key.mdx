@@ -1,0 +1,101 @@
+---
+title: Security key
+description: Use the Dabao as a FIDO2 security key with passkeys and a PIN, for websites, SSH and disk unlock.
+sidebar:
+  order: 1
+---
+
+import { Tabs, TabItem } from "@astrojs/starlight/components";
+
+The Security key app (`fido`) turns the Dabao into a FIDO2 security key (CTAP 2.1). Browsers and the
+operating system use it directly, so you need nothing on the computer after you install it.
+
+- **Second factor**: add it as a security key on sites such as GitHub and Google.
+- **Passkeys**: sign in without a password. Each passkey sign-in asks for the PIN and a touch.
+- **SSH**: OpenSSH uses it as an `ecdsa-sk` key. See [SSH and git](/docs/guides/ssh-and-git/).
+- **Unlock**: disks, home directories and password managers derive a key from it. See
+  [Unlock a disk or vault](/docs/guides/unlock-with-passkey/).
+
+## Install
+
+```sh
+tiffin install fido
+```
+
+Or choose **Security key** in **Get apps** in the manager. Then try it on [webauthn.io](https://webauthn.io).
+
+## Register and sign in
+
+When a site asks for a security key, tap **PB1**. To refuse, touch **PC1**: the browser reports that
+you declined, at once.
+
+The first passkey asks you to set a PIN, in the browser. After that, every passkey registration and
+every sign-in that asks for user verification needs the PIN and a touch.
+
+## The PIN
+
+- At least 4 characters.
+- 8 wrong tries in all. After 3 wrong in a row, unplug the Dabao and plug it back in to try again.
+  After 8, the PIN is blocked, and only a [reset](#reset) helps. A right PIN restores all 8 tries.
+- The Dabao counts a try before it compares the PIN, so cutting the power can't buy extra tries.
+
+<Tabs syncKey="client">
+<TabItem label="Browser">
+
+Open **Apps**, then **Security key**, then **Passkeys and PIN**. Or use Chrome's own page: Settings,
+Privacy and security, Security, Manage security keys.
+
+</TabItem>
+<TabItem label="Command line">
+
+```sh
+tiffin passkeys pin          # set or change the PIN
+```
+
+</TabItem>
+</Tabs>
+
+## Manage passkeys
+
+<Tabs syncKey="client">
+<TabItem label="Browser">
+
+Chrome: Settings, Privacy and security, Security, Manage security keys, Sign-in data.
+
+</TabItem>
+<TabItem label="Command line">
+
+```sh
+tiffin passkeys                         # sites and users; asks for the PIN
+tiffin passkeys remove github.com       # add USER when a site has several
+```
+
+</TabItem>
+</Tabs>
+
+## What the Dabao keeps
+
+- A **security key** credential stores nothing on the Dabao. Its key is derived from the site and a
+  random value in the credential ID, so it works only on this Dabao, in this app, at that site.
+- A **passkey** also keeps a record on the Dabao: the site, your user ID and names. Records count
+  toward the Dabao's [storage](/docs/develop/storage/).
+
+Credentials are **device-bound**: sites see them as security-key or device-bound passkeys, not synced
+ones. Your recovery phrase still brings the keys back on another Dabao, and a
+[backup](/docs/use/backup/) brings back the passkey records.
+
+Without a touch or the PIN, the Dabao doesn't reveal which sites it has passkeys for. There is no
+device-wide attestation key, so sites can't link your accounts through the Dabao.
+
+## Reset
+
+A reset deletes every passkey and the PIN, and makes every older credential ID fail. It works only in
+the first 30 seconds after the app starts, and needs a touch. Unplug the Dabao, plug it back in, and
+reset it from the browser's security key settings within 30 seconds.
+
+## Limits
+
+- Signs with P-256 only. OpenSSH's `ed25519-sk` isn't supported; use `ecdsa-sk`, or the
+  [SSH key](/docs/apps/ssh-key/) app.
+- The signature counter is always 0, which WebAuthn treats as "no counter".
+- No screen: the touch approves what the browser shows you.
