@@ -1,10 +1,19 @@
-# Tiffin in the browser
+# tiffin-web
 
-Manage and use the apps on a [Dabao](https://baochip.com/dabao-intro/) running
-[Tiffin](https://github.com/0xAkuti/tiffin), from a web page: plug it in, open the page, click
-Connect. Nothing to install on the computer.
+Tiffin's website, **https://tiffin.akuti.xyz/**:
 
-**https://tiffin.akuti.xyz/**
+| Path | What | Source |
+| --- | --- | --- |
+| `/` | What Tiffin is, its apps, and how it compares with plain Xous | `site/pages/index.astro` |
+| `/apps/` | A page for each Tiffin app, from the published catalog | `site/pages/apps/` |
+| `/docs/` | The documentation: users, app developers, reference, internals | `docs/` (Starlight) |
+| `/manage/` | The manager: install and use apps on a Dabao, from the browser | `src/` (Svelte) |
+| `/catalog/`, `/firmware/` | Mirrors of the Tiffin apps and the newest firmware release | `npm run catalog`, `npm run firmware` |
+
+## The manager
+
+Manage and use the apps on a [Dabao](https://baochip.com/dabao-intro/) running Tiffin, from a web
+page: plug it in, open the page, click Connect. Nothing to install on the computer.
 
 - **Your apps**: what runs on the Dabao, memory, updates, stop and remove.
 - **Get apps**: the Tiffin apps catalog, or any `.tfn` file (pick or drop). Each package is checked
@@ -14,7 +23,7 @@ Connect. Nothing to install on the computer.
   accounts and codes (with QR-code import, also Google Authenticator exports), forms for an app's
   commands, and pages for Tiffin's own apps: age, SSH key, Security key, Ethereum.
 - **Pages apps bring**: an app's `page.html`, in a sandboxed frame that reaches only that app
-  (Tiffin `docs/app-pages.md`). Dice, Blackjack and Passwords are pages like this.
+  ([App pages](https://tiffin.akuti.xyz/docs/develop/app-pages/)). Dice, Blackjack and Passwords are pages like this.
 - **age**: decrypt `.age` files and messages with a touch; the file stays on the computer and only
   its 16-byte file key comes from the Dabao. Encrypt for this Dabao (X25519 or post-quantum
   `age1pq1`), and share a link that encrypts for it from any browser, with no Dabao.
@@ -23,8 +32,8 @@ Connect. Nothing to install on the computer.
 
 ## How it talks to the Dabao
 
-Over **WebHID**, to Tiffin's frames interface (vendor usage page `0xFF42`; Tiffin
-`docs/usb-router.md`): the same frames the CLI sends. The protocol, package checks, app commands and
+Over **WebHID**, to Tiffin's frames interface (vendor usage page `0xFF42`;
+[Frame protocol](https://tiffin.akuti.xyz/docs/reference/frames/)): the same frames the CLI sends. The protocol, package checks, app commands and
 setup are a TypeScript port of the CLI's `tiffinlib.py` and `ops.py` (`src/lib/tiffin/`), tested
 against the CLI's own fake Dabao and real packages, and read-only against a real Dabao.
 
@@ -53,23 +62,32 @@ allows browsers to download (GitHub Pages, raw.githubusercontent.com).
 ```sh
 npm ci
 npm run catalog            # public/catalog from ../tiffin-apps
-npm run dev                # http://localhost:5173; ?relay uses the dev relay instead of WebHID
+npm run dev:site           # the site and the docs, http://localhost:4321
+npm run dev                # the manager, http://localhost:5173; ?relay uses the dev relay instead of WebHID
+npm run docs:gen           # the generated reference pages, from ../tiffin and ../tiffin-sdk
 npm test                   # protocol and core against ../tiffin's fake Dabao and ../tiffin-apps packages
 npm run e2e                # every page in Chromium against the fake Dabao, desktop and phone
 TIFFIN_LIVE=1 npx vitest run tests/live.test.ts   # read only, a real Dabao through ../tiffin/tools/board
-npm run check && npm run build
+npm run check && npm run build   # dist/: Astro builds the site and docs, Vite the manager into dist/manage
 ```
 
 The dev relay (`scripts/relay.ts`, dev server only) hands frames to the CLI's fake Dabao
 (`TIFFIN_RELAY=fake`, with fake age and Authenticator apps) or to a Dabao on the board bridge
 (`TIFFIN_RELAY=board`). The built site has no relay; it talks WebHID only.
 
+## Docs
+
+The docs in `docs/` are the one place Tiffin is documented. Every change to a feature, command,
+manifest field or manager screen, in any Tiffin repository, updates the matching page in the same
+piece of work. `docs/reference/cli.mdx` and `cargo-tiffin.mdx` are generated (`npm run docs:gen`); CI
+fails if they are out of date. Layout and style: [Write the docs](https://tiffin.akuti.xyz/docs/contribute/docs/).
+
 ## Writing UI text
 
 Write it like a phone's settings app, not like documentation.
 
 - **Short.** A label is a few words; a hint is one short sentence, or nothing.
-- **What to do, not how it works.** Leave protocols, key derivation and storage details to `tiffin/docs`.
+- **What to do, not how it works.** Leave protocols, key derivation and storage details to the docs.
 - **One idea per sentence.** No semicolons, colon-joined clauses, brackets or dashes; split into sentences.
 - **Buttons are verbs** ("Start", "Edit relays"); headings are nouns ("Public key", "Activity").
 - **Name the button:** "Touch PB1", "Hold PB1 for 2 seconds".
