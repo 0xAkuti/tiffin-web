@@ -4,6 +4,7 @@
 // indexes. Installed apps' computer sides are read back from the Dabao, so little lives here.
 
 import type { Host } from "./package";
+import { SITE_ROOT } from "../site";
 
 export interface InstalledRecord {
   /** the index app name or URL to look for updates; null for a file */
@@ -46,7 +47,7 @@ function save(p: Prefs) {
 let cache: Prefs | null = null;
 const prefs = () => (cache ??= load());
 
-export const DEFAULT_INDEX = `${import.meta.env?.BASE_URL ?? "/"}catalog/index.json`;
+export const DEFAULT_INDEX = `${SITE_ROOT}catalog/index.json`;
 
 export const trusted = (appId: string): string | undefined => prefs().trust[appId];
 

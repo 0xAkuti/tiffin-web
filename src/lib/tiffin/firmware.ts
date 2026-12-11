@@ -5,6 +5,7 @@
 // Dabao in developer mode: revisit list).
 
 import { FirmwareError, uf2Blocks, type Uf2Block } from "./boot1";
+import { SITE_ROOT } from "../site";
 
 /** `default`: the frames interface; `ledger`: also answers wallets as a Ledger (docs/eth.md) */
 export type Build = "default" | "ledger";
@@ -20,7 +21,7 @@ export interface FirmwareRelease {
   notes?: string;
 }
 
-export const FIRMWARE_INDEX = `${import.meta.env?.BASE_URL ?? "/"}firmware/index.json`;
+export const FIRMWARE_INDEX = `${SITE_ROOT}firmware/index.json`;
 
 export function parseFirmwareIndex(data: unknown): FirmwareRelease[] {
   const idx = data as { format?: number; releases?: unknown[] };

@@ -18,7 +18,7 @@ const csp = (): Plugin => ({
     html.replace("<head>", `<head>\n    <meta http-equiv="Content-Security-Policy" content="${ctx.server ? DEV_CSP : CSP}" />`),
 });
 
-// BASE: the path the site is served under (tiffin.akuti.xyz: /)
+// BASE: the path the manager is served under (/manage/ on the site, scripts/build.mjs)
 export default defineConfig({
   base: process.env.BASE ?? "/",
   plugins: [svelte(), relay(), csp()],

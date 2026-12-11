@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
-// Offline after the first visit. Hashed build files are kept; pages and the app catalog are
-// fetched fresh first (a new release arrives at once) and kept for when there's no network.
-const CACHE = "tiffin-v1";
+// The manager's, under /manage/: offline after the first visit. Hashed build files are kept; pages
+// and the app catalog are fetched fresh first (a new release arrives at once) and kept for when
+// there's no network.
+const CACHE = "tiffin-manage-v1";
 
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (e) =>
