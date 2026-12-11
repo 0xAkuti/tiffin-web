@@ -1,0 +1,116 @@
+---
+import Site from "../../layouts/Site.astro";
+import AppIcon from "../../../src/lib/ui/AppIcon.svelte";
+import Icon from "../../../src/lib/ui/Icon.svelte";
+import { catalogApps, kib, type CatalogApp } from "../../lib/catalog";
+
+export function getStaticPaths() {
+  return catalogApps().map((app) => ({ params: { name: app.name }, props: { app } }));
+}
+
+const { app } = Astro.props as { app: CatalogApp };
+const fingerprint = app.developer.slice(0, 16).match(/.{4}/g)!.join(" ");
+const uses: string[] = [];
+if (app.page) uses.push("Its own page in the manager");
+if (app.commands.length) uses.push(`Commands: tiffin ${app.cliName}`);
+if (app.adapter === "browser") uses.push("Browsers and OpenSSH, as a security key");
+if (app.adapter === "age-plugin") uses.push("age, through age-plugin-tiffin");
+---
+<Site title={`${app.title} · Tiffin`} description={app.show.tagline} current="apps">
+  <div class="wrap">
+    <p class="crumbs"><a href="/apps/">Apps</a></p>
+    <div class="app-hero">
+      <AppIcon appId={app.appId} devKey={app.developer} title={app.title} size={88} />
+      <div>
+        <h1>{app.title}</h1>
+        <p class="lead">{app.show.tagline}</p>
+        <div class="meta">
+          <span class="badge">Version {app.version}</span>
+          <span class="badge brand">By {app.developerName ?? fingerprint}</span>
+          {app.wallets.length > 0 && <span class="badge warn">Uses your recovery phrase</span>}
+        </div>
+        <div class="cta">
+          <a class="btn primary" href={`/manage/#/get/${app.name}`}><Icon name="download" /> Install in the browser</a>
+          {app.show.guide && <a class="btn" href={`/docs/${app.show.guide}`}><Icon name="file" /> Read the guide</a>}
+        </div>
+      </div>
+    </div>
+
+    <div class="app-body">
+      <div>
+        {app.show.points.length > 0 && (
+          <section>
+            <h2>What it does</h2>
+            <div class="points">
+              {app.show.points.map((p) => (
+                <div class="point card">
+                  <Icon name={p.icon} />
+                  <h3>{p.title}</h3>
+                  <p class="muted">{p.text}</p>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {app.show.worksWith && (
+          <section>
+            <h2>Works with</h2>
+            <ul class="chips">{app.show.worksWith.map((w) => <li>{w}</li>)}</ul>
+          </section>
+        )}
+
+        <section>
+          <h2>What it can do on your Dabao</h2>
+          <p class="muted small">The app's developer signs these. You see them again before you install.</p>
+          <div class="group">
+            {app.permissions.map((p) => (
+              <div class="row">
+                <span class="row-ico"><Icon name={p.icon} size={18} /></span>
+                <span class="row-text"><span>{p.title}</span><span class="sub">{p.line}</span></span>
+              </div>
+            ))}
+            {app.wallets.map((w) => (
+              <div class="row">
+                <span class="row-ico"><Icon name={w.icon} size={18} /></span>
+                <span class="row-text"><span>{w.title}</span><span class="sub mono">{w.path}</span></span>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {app.commands.length > 0 && (
+          <section>
+            <h2>From the command line</h2>
+            <div class="group cmds">
+              {app.commands.map((c) => (
+                <div class="row">
+                  <span class="row-text">
+                    <code>{c.usage}</code>
+                    {c.help && <span class="sub">{c.help}{c.touch ? " (touch)" : ""}</span>}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+      </div>
+
+      <aside class="facts card">
+        <dl>
+          <div class="stack"><dt>App ID</dt><dd class="mono small">{app.appId}</dd></div>
+          <div><dt>Version</dt><dd>{app.version}</dd></div>
+          <div><dt>Developer key</dt><dd class="mono small">{fingerprint}</dd></div>
+          {app.keptRam && <div><dt>RAM</dt><dd>up to {kib(app.keptRam)}</dd></div>}
+          {app.stored && <div><dt>Storage</dt><dd>{kib(app.stored)}</dd></div>}
+          {uses.length > 0 && <div><dt>Used from</dt><dd>{uses.map((u) => <>{u}<br /></>)}</dd></div>}
+          <div><dt>Source</dt><dd><a href={app.sourceUrl}>{app.sourceUrl.replace("https://", "")}</a></dd></div>
+          <div><dt>Package</dt><dd><a href={app.packageUrl} download>{kib(app.packageBytes)} .tfn</a></dd></div>
+        </dl>
+        <div class="install-cli">
+          <pre class="code"><code>tiffin install {app.name}</code></pre>
+        </div>
+      </aside>
+    </div>
+  </div>
+</Site>

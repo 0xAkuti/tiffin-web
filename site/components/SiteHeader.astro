@@ -1,0 +1,16 @@
+---
+import Logo from "../../src/lib/ui/Logo.svelte";
+import Icon from "../../src/lib/ui/Icon.svelte";
+const { current } = Astro.props as { current?: "home" | "apps" };
+---
+<header class="site-header">
+  <div class="wrap bar">
+    <a class="brand" href="/"><Logo size={26} /><span>Tiffin</span></a>
+    <nav aria-label="Site">
+      <a href="/apps/" aria-current={current === "apps" ? "page" : undefined}>Apps</a>
+      <a href="/docs/">Docs</a>
+      <a href="https://github.com/0xAkuti/tiffin" class="gh" aria-label="GitHub"><Icon name="external" size={15} /> GitHub</a>
+    </nav>
+    <a class="btn primary sm" href="/manage/"><Icon name="usb" size={16} /> Open manager</a>
+  </div>
+</header>

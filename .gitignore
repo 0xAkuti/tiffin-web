@@ -6,3 +6,4 @@ playwright-report/
 .dev-state/
 public/firmware/
 .env.local
+.astro/

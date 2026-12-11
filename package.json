@@ -2,18 +2,21 @@
   "name": "tiffin-web",
   "version": "0.1.0",
   "private": true,
-  "description": "Tiffin in the browser: manage and use the apps on a Dabao over WebHID",
+  "description": "Tiffin's website: the landing page, the docs and the Dabao manager",
   "license": "Apache-2.0",
   "type": "module",
   "scripts": {
     "dev": "vite --configLoader bundle",
-    "build": "vite build --configLoader bundle",
-    "preview": "vite preview --configLoader bundle",
+    "build": "node scripts/build.mjs",
+    "preview": "astro preview",
     "check": "svelte-check --tsconfig ./tsconfig.json",
     "test": "vitest run",
     "e2e": "playwright test",
     "catalog": "node scripts/catalog.mjs",
-    "firmware": "node scripts/firmware.mjs"
+    "firmware": "node scripts/firmware.mjs",
+    "dev:site": "astro dev",
+    "build:manager": "vite build --configLoader bundle",
+    "docs:gen": "python3 scripts/docs_gen.py"
   },
   "dependencies": {
     "@fontsource-variable/inter": "5.3.0",
@@ -30,16 +33,20 @@
     "qrcode": "1.5.4"
   },
   "devDependencies": {
+    "@astrojs/markdown-remark": "7.4.0",
+    "@astrojs/starlight": "0.43.2",
+    "@astrojs/svelte": "9.1.7",
     "@playwright/test": "1.65.1",
     "@sveltejs/vite-plugin-svelte": "7.3.1",
     "@tsconfig/svelte": "5.0.9",
     "@types/node": "24.19.4",
     "@types/qrcode": "1.5.5",
     "@types/w3c-web-hid": "1.0.6",
+    "astro": "7.5.0",
     "svelte": "5.57.3",
     "svelte-check": "4.7.8",
     "typescript": "6.0.3",
-    "vite": "8.3.8",
+    "vite": "8.4.2",
     "vitest": "5.1.0"
   }
 }
