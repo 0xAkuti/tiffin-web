@@ -6,6 +6,7 @@
   import CopyField from "../lib/ui/CopyField.svelte";
   import { isLinux, UDEV_COMMAND } from "../lib/platform";
   import { firmwareFlow } from "../lib/firmware.svelte";
+  import HelpLink from "../lib/ui/HelpLink.svelte";
 
   const linux = isLinux();
 
@@ -54,6 +55,7 @@
       {:else}
         <p class="muted">Another app or tab is probably using the Dabao. Close it and try again.</p>
       {/if}
+      <p class="small"><HelpLink page="use/troubleshooting/#the-dabao-doesnt-show-up" text="More help" /></p>
     </div>
   {:else if session.problem === "notpicked"}
     <div class="help card">
@@ -63,6 +65,7 @@
         <li>It shows up while it runs Tiffin, not in its bootloader.</li>
       </ul>
       {#if linux}{@render udev()}{/if}
+      <p class="small"><HelpLink page="use/troubleshooting/#the-dabao-doesnt-show-up" text="More help" /></p>
     </div>
   {:else if session.error}
     <div class="callout danger note" role="alert"><Icon name="alert" /><span>{session.error}</span></div>

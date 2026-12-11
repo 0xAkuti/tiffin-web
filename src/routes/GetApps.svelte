@@ -12,6 +12,7 @@
   import InstallDialog from "../lib/ui/InstallDialog.svelte";
   import Menu from "../lib/ui/Menu.svelte";
   import PageHeader from "../lib/ui/PageHeader.svelte";
+  import HelpLink from "../lib/ui/HelpLink.svelte";
   import { toasts } from "../lib/ui/toast.svelte";
 
   let q = $state("");
@@ -170,6 +171,7 @@
   {#if !urls.includes(DEFAULT_INDEX)}
     <button class="link small" onclick={() => setUrls([DEFAULT_INDEX, ...urls])}>Add Tiffin apps back</button>
   {/if}
+  <p class="small faint"><HelpLink page="use/manage-apps/#app-sources" text="About app sources" /></p>
 </Dialog>
 
 <style>

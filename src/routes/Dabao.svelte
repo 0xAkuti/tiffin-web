@@ -12,6 +12,7 @@
   import InfoTip from "../lib/ui/InfoTip.svelte";
   import Notice from "../lib/ui/Notice.svelte";
   import PageHeader from "../lib/ui/PageHeader.svelte";
+  import HelpLink from "../lib/ui/HelpLink.svelte";
   import SetupDialog from "../lib/ui/SetupDialog.svelte";
   import VerifyPhraseDialog from "../lib/ui/VerifyPhraseDialog.svelte";
   import { toasts } from "../lib/ui/toast.svelte";
@@ -161,7 +162,7 @@
       </Notice>
     </div>
   {/if}
-  <h2 class="group-title">Security</h2>
+  <h2 class="group-title">Security<HelpLink kind="inline" page="use/set-up/" label="Help: recovery phrase and pairing" /></h2>
   <div class="group">
     <div class="row">
       <span class="row-ico"><Icon name="words" /></span>
@@ -199,7 +200,7 @@
     </button>
   </div>
 
-  <h2 class="group-title">Data</h2>
+  <h2 class="group-title">Data<HelpLink kind="inline" page="use/backup/" label="Help: back up and restore" /></h2>
   <div class="group">
     <button class="row" onclick={backup} disabled={busy || !s.paired || s.origin === 0}>
       <span class="row-ico"><Icon name="download" /></span>
@@ -215,7 +216,7 @@
   </div>
   <input bind:this={restoreInput} type="file" accept=".tfb" hidden onchange={(e) => { void pickRestore(e.currentTarget.files?.[0]); e.currentTarget.value = ""; }} />
 
-  <h2 class="group-title">Memory and storage</h2>
+  <h2 class="group-title">Memory and storage<HelpLink kind="inline" page="use/manage-apps/#memory-and-storage" label="Help: memory and storage" /></h2>
   {#if usage && usage.ram && usage.store && usage.data && usage.rram}
     <div class="group"><UsageBars {usage} /></div>
     {#if usage.orphans.length}
@@ -248,7 +249,7 @@
     </div>
   {/if}
 
-  <h2 class="group-title">Firmware</h2>
+  <h2 class="group-title">Firmware<HelpLink kind="inline" page="use/install-firmware/" label="Help: firmware" /></h2>
   <div class="group">
     <div class="row">
       <span class="row-ico"><Icon name="board" /></span>

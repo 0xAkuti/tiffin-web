@@ -7,6 +7,7 @@
   import Dialog from "./Dialog.svelte";
   import Icon from "./Icon.svelte";
   import { toasts } from "./toast.svelte";
+  import HelpLink from "./HelpLink.svelte";
 
   let { open = $bindable(false) }: { open?: boolean } = $props();
 
@@ -150,6 +151,7 @@
       {#each words as w, i (i)}<li><span class="n">{i + 1}</span>{w}</li>{/each}
     </ol>
     <p class="callout warn small"><Icon name="alert" size={16} /><span>Anyone with these words can make your keys.</span></p>
+    <p class="small"><HelpLink page="use/set-up/#keep-the-phrase-safe" text="Keep the phrase safe" /></p>
   {:else if step === "check"}
     <form id="check-form" class="checks" onsubmit={(e) => { e.preventDefault(); void check(); }}>
       {#each picks as p, j (p)}

@@ -14,6 +14,8 @@
   import { firmwareFlow } from "./lib/firmware.svelte";
   import { nostrSigner } from "./lib/nostr.svelte";
   import { ethpq } from "./lib/ethpq.svelte";
+  import { docsUrl } from "./lib/site";
+  import HelpLink from "./lib/ui/HelpLink.svelte";
   import Landing from "./routes/Landing.svelte";
   import Apps from "./routes/Apps.svelte";
   import AppPage from "./routes/AppPage.svelte";
@@ -89,6 +91,9 @@
           {/each}
         </nav>
       {/if}
+      <nav class="foot" aria-label="Help">
+        <a href={docsUrl()} target="_blank" rel="noopener"><Icon name="book" /> Docs</a>
+      </nav>
       <a class="device" href={href("dabao")} class:on={r.name === "dabao"} aria-current={r.name === "dabao" ? "page" : undefined}>
         <span class="dev-ico"><Icon name="board" /></span>
         <span class="dev-text">
@@ -103,6 +108,7 @@
 
     <header class="mbar">
       <a class="brand" href={href("")}><Logo size={22} /><span>Tiffin</span></a>
+      <HelpLink page="" label="Docs" />
     </header>
 
     <main class="main" style="view-transition-name: main">
@@ -132,9 +138,12 @@
   <div class="plain">
     <header class="pbar">
       <a class="brand" href={href("")}><Logo size={22} /><span>Tiffin</span></a>
-      {#if open && session.status !== "unsupported"}
-        <button class="btn sm" onclick={() => session.connect()}><Icon name="usb" size={15} /> Connect</button>
-      {/if}
+      <span class="pbar-end">
+        <a class="btn sm quiet" href={docsUrl()} target="_blank" rel="noopener"><Icon name="book" size={15} /> Docs</a>
+        {#if open && session.status !== "unsupported"}
+          <button class="btn sm" onclick={() => session.connect()}><Icon name="usb" size={15} /> Connect</button>
+        {/if}
+      </span>
     </header>
     <main class="main" style="view-transition-name: main">
       {#if session.status === "lost" && !open}
@@ -152,6 +161,7 @@
           {:else}
             <p class="muted">Plug it back in. This page reconnects by itself.</p>
             <button class="btn" onclick={() => session.connect()}>Choose it again</button>
+            <p class="small"><HelpLink page="use/troubleshooting/#the-dabao-doesnt-show-up" text="Trouble connecting?" /></p>
           {/if}
         </div>
       {:else if r.name === "encrypt"}
@@ -195,6 +205,7 @@
     z-index: 30;
     display: flex;
     align-items: center;
+    justify-content: space-between;
     height: calc(52px + env(safe-area-inset-top, 0px));
     padding: env(safe-area-inset-top, 0px) var(--gutter) 0;
     background: color-mix(in oklab, var(--bg), transparent 12%);
@@ -271,13 +282,15 @@
     }
   }
   .nav,
-  .applist {
+  .applist,
+  .foot {
     display: flex;
     flex-direction: column;
     gap: 1px;
   }
   .nav a,
   .applist a,
+  .foot a,
   .device {
     display: flex;
     align-items: center;
@@ -291,6 +304,7 @@
   }
   .nav a:hover,
   .applist a:hover,
+  .foot a:hover,
   .device:hover {
     background: var(--surface-2);
     color: var(--ink);
@@ -318,8 +332,11 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .device {
+  .foot {
     margin-top: auto;
+    padding-bottom: 4px;
+  }
+  .device {
     height: auto;
     padding: 10px;
   }
@@ -389,6 +406,11 @@
     flex: 1;
     max-width: 1080px;
     padding-bottom: 48px;
+  }
+  .pbar-end {
+    display: flex;
+    align-items: center;
+    gap: 6px;
   }
   .lost {
     display: flex;

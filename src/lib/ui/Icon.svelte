@@ -4,6 +4,7 @@
   import ArrowUp from "@lucide/svelte/icons/circle-arrow-up";
   import Back from "@lucide/svelte/icons/chevron-left";
   import Bag from "@lucide/svelte/icons/shopping-bag";
+  import BookOpen from "@lucide/svelte/icons/book-open";
   import Camera from "@lucide/svelte/icons/camera";
   import Check from "@lucide/svelte/icons/check";
   import CheckCircle from "@lucide/svelte/icons/circle-check";
@@ -80,6 +81,7 @@
     spade: Spade,
     back: Back,
     bag: Bag,
+    book: BookOpen,
     board: Cpu,
     broadcast: RadioTower,
     camera: Camera,

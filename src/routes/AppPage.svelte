@@ -11,6 +11,7 @@
   import Dialog from "../lib/ui/Dialog.svelte";
   import Menu, { type MenuItem } from "../lib/ui/Menu.svelte";
   import PageHeader from "../lib/ui/PageHeader.svelte";
+  import { appGuide } from "../lib/site";
   import InstallDialog from "../lib/ui/InstallDialog.svelte";
   import AppScreen from "../lib/ui/AppScreen.svelte";
   import Commands from "../lib/ui/Commands.svelte";
@@ -112,6 +113,7 @@
   // the pages made for Tiffin's own apps: only for apps signed with Tiffin's key, not any app
   // that takes one of their ids
   const ours = (appId: string) => isTiffinApp(a, appId);
+  const guide = $derived(a ? appGuide(a.appId, a.devKey) : null);
 
   const kind = $derived(
     !a
@@ -165,6 +167,9 @@
     {#snippet actions()}
       {#if update}
         <button class="btn brand" onclick={() => (installing = true)}><Icon name="update" size={16} /> Update</button>
+      {/if}
+      {#if guide}
+        <a class="btn quiet icon guide" href={guide} target="_blank" rel="noopener" aria-label="Guide for {a.title}" title="Guide"><Icon name="book" size={18} /></a>
       {/if}
       <Menu {items} label="More for {a.title}" />
     {/snippet}

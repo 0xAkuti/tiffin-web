@@ -15,6 +15,7 @@
   import Dialog from "./Dialog.svelte";
   import Icon from "./Icon.svelte";
   import InfoTip from "./InfoTip.svelte";
+  import HelpLink from "./HelpLink.svelte";
 
   let { open = $bindable(false), fresh = false }: { open?: boolean; fresh?: boolean } = $props();
 
@@ -244,6 +245,7 @@
         </span>
       </div>
       <label class="check"><input type="checkbox" bind:checked={consent} /> I understand. Switch to developer mode.</label>
+      <p class="small"><HelpLink page="use/install-firmware/#about-developer-mode" text="About developer mode" /></p>
     {/if}
     {#if !straightKnown}{@render straightAway()}{/if}
     {#if board}
