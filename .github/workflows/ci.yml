@@ -1,6 +1,7 @@
 # Type checks, tests and a build on every push. The protocol tests run against the tiffin CLI's
 # fake Dabao (tiffin/tests/cli), the tiffin-apps sources (the apps' pages) and the packages of its
-# latest release, checked out next to this repo.
+# latest release, checked out next to this repo. The generated reference pages must match the
+# tiffin CLI and cargo-tiffin (tiffin-sdk) on main.
 name: ci
 on: [push, pull_request]
 jobs:
@@ -13,6 +14,8 @@ jobs:
         with: { repository: 0xAkuti/tiffin, path: tiffin }
       - uses: actions/checkout@v4
         with: { repository: 0xAkuti/tiffin-apps, path: tiffin-apps }
+      - uses: actions/checkout@v4
+        with: { repository: 0xAkuti/tiffin-sdk, path: tiffin-sdk }
       - uses: actions/setup-node@v4
         with: { node-version: 24, cache: npm, cache-dependency-path: tiffin-web/package-lock.json }
       - name: The fake Dabao's Python needs cryptography
@@ -25,6 +28,8 @@ jobs:
       - working-directory: tiffin-web
         run: |
           npm ci
+          TIFFIN_HOME=$RUNNER_TEMP/tiffin npm run docs:gen
+          git diff --exit-code docs/reference || { echo "::error::run npm run docs:gen and commit docs/reference"; exit 1; }
           npm run check
           npm test
           npm run catalog
