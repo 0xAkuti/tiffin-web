@@ -22,5 +22,10 @@ const csp = (): Plugin => ({
 export default defineConfig({
   base: process.env.BASE ?? "/",
   plugins: [svelte(), relay(), csp()],
-  build: { target: "es2022", sourcemap: true },
+  build: {
+    target: "es2022",
+    sourcemap: true,
+    // fonts as files: the content policy allows no data: fonts
+    assetsInlineLimit: (file) => (/\.woff2?$/.test(file) ? false : undefined),
+  },
 });
