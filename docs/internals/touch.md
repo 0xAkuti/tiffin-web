@@ -13,7 +13,7 @@ says how much it approves; PC1 only ever says no.
 | Gesture | What it does |
 | --- | --- |
 | **Tap** | approves the one request that waits |
-| **Hold, 2 s** | approves the most important things: pairing a computer, erasing, restoring a backup. For an age decryption or an SSH signature it also **unlocks** that app for 5 minutes |
+| **Hold, 2 s** | approves the most important things: pairing a computer, installing an app or an update that asks for more, removing an app with wallets, erasing, restoring a backup. For an age decryption or an SSH signature it also **unlocks** that app for 5 minutes |
 | **Touch PC1** | refuses the request that waits, at once (a wait for a hold too). With nothing waiting, it **locks**: every unlocked app needs a touch again. It never approves anything |
 
 A tap of PB1 approves as soon as the touch registers (two samples, about 120 ms), except for a
@@ -90,5 +90,5 @@ That is a possible later step.
 - **A per-app setting** (always a touch for this app, a shorter window, none at all for low-value
   keys), stored on the Dabao and changed only with a hold. Today the app decides which waits a
   window may cover, and the owner decides with tap or hold each time.
-- **A touch for new code:** an update signed by the same developer key gets the
-  app's keys without a touch.
+- **A touch for new code:** an update signed by the same developer key, asking for nothing
+  new, gets the app's keys without a touch.

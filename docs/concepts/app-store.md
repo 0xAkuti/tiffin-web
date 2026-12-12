@@ -55,7 +55,7 @@ little RAM while everything started is tried again 10 seconds later.
 ## Limits
 
 - 16 entries and 1244 KiB; an entry doesn't span the two ranges.
-- Installs need no touch: a paired computer's signature is the approval. Pairing, erasing and restoring
-  need a hold.
+- A new app needs a hold of PB1, and so does an update that asks for more permissions or wallet paths,
+  or removing an app with wallet paths. An update that asks for nothing new needs no touch.
 - Apps loaded into RAM, not kept, are mapped read-write-execute.
 - An older signed version can be loaded into RAM until restart; only the store refuses rollback.

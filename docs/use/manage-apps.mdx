@@ -22,7 +22,7 @@ or its page in the manager.
    also drop a file on the page.
 2. Choose an app, then **Get**.
 3. Review the app: what it can do, its memory, and who made it.
-4. Choose **Install**. If the browser isn't paired yet, the button says **Pair and install**: hold
+4. Choose **Install**. If the browser isn't paired yet, the button says **Pair and install**. Hold
    **PB1** for 2 seconds when asked.
 
 </Steps>
@@ -95,6 +95,8 @@ tiffin update totp       # one app
 
 An update signed by the same developer keeps the app's identity, so it keeps its keys and data.
 
+An update that asks for more permissions or wallets needs a hold of PB1. Otherwise it needs no touch.
+
 ## Stop and start apps
 
 Stopping an app frees its RAM until the next restart. A kept app starts again at the next boot.
@@ -129,7 +131,8 @@ tiffin remove io.github.0xakuti.tiffin.totp --keep-data
 </TabItem>
 </Tabs>
 
-Removing deletes the app's records on the Dabao after a touch of PB1. With `--keep-data`, the records
+Removing an app with wallets needs a 2-second hold of PB1. Removing deletes the app's records on the
+Dabao after a touch of PB1. With `--keep-data`, the records
 stay, and installing the same app again brings them back. An app's keys can't be deleted: they come
 from the recovery phrase, so a reinstall has the same keys.
 

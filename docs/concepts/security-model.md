@@ -24,10 +24,11 @@ you trust a Dabao with valuable keys.
 
 It can talk to the Dabao over USB.
 
-- **It can** ask apps for things that need no touch, such as authenticator account names; load a validly
-  signed app until restart; and use the Dabao as much as you let it.
+- **It can** ask apps for things that need no touch, such as authenticator account names; load a newer version of an
+  installed app that asks for nothing new, until restart; and use the Dabao as much as you let it.
 - **It can't** read any key or record; get a passkey signature, a code, an age file key or an SSH
-  signature without your touch; keep an app across restarts; pair itself; or erase or restore.
+  signature without your touch; install an app or remove one with wallets without your hold; keep an app across restarts; pair itself;
+  or erase or restore.
 - **Exception:** for 5 minutes after you unlock age or SSH with a hold, it can use those apps too. See
   [Approve with a touch](/docs/use/touch/).
 - **On a [bench build](/docs/contribute/build-firmware/#release-and-bench-builds)** of the firmware, it can
@@ -44,7 +45,7 @@ It runs on the Dabao, with a valid manifest of its own.
 - **It can** use its own keys and records, and talk to its own program on the computer.
 - **It can't** read another app's keys, records or memory; map the key store, crypto engines, DMA, the
   store or app data; change its own code; end or start other processes; fake a touch; or take the FIDO
-  interface or touch waits without the permissions. See [Malicious app](/docs/concepts/malicious-app/).
+  interface or touch waits without the permissions; or claim a wallet path another app uses. See [Malicious app](/docs/concepts/malicious-app/).
 
 ### An impostor app
 
@@ -56,7 +57,8 @@ Someone publishes an app with the same app ID, signed by their own key.
 
 ### The app's developer, or a thief of their key
 
-- **They can** publish an update that you install, which gets the app's keys.
+- **They can** publish an update that you install, which gets the app's keys. An update that asks for
+  more permissions or wallets needs your hold.
 - **They can't** install it without a paired computer, or reach other developers' apps.
 
 ### A mirror, download host or app index
@@ -67,7 +69,7 @@ Someone publishes an app with the same app ID, signed by their own key.
 
 ### Someone holding the Dabao
 
-- **They can** pair their own computer with a hold, then install and remove apps.
+- **They can** pair their own computer with a hold, then install apps with a hold each, and remove apps.
 - **They can't** read keys or records with it, or erase or restore without a hold.
 
 ### Someone who can flash the board
@@ -83,8 +85,8 @@ with a hold of PB1. Production needs a bootloader that accepts only Tiffin-signe
 - **Touch windows are per app, not per program.** While age or SSH is unlocked, any program on the computer
   can use it.
 - **No screen.** A touch approves without the Dabao saying what for.
-- **New code for an identity needs no touch**, and loading an older signed version into RAM isn't refused
-  on the Dabao: a program on the computer could run an old, vulnerable version until restart.
+- **New code for an identity needs no touch** when it asks for nothing new: an update signed by the
+  app's developer gets its keys. An older version needs a hold, then runs until restart.
 - **App data and the store can be rolled back** by someone who writes RRAM directly.
 - **Apps loaded into RAM** run read-write-execute; kept apps' code is read-only.
 - **Denial of service.** An app can spin; there are no CPU quotas.

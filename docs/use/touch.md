@@ -14,7 +14,7 @@ is pin 12 on the left. A short wire or a piece of foil on each makes them easier
 | Gesture | What it does |
 | --- | --- |
 | **Tap PB1** | Approves the one request that waits |
-| **Hold PB1 for 2 seconds** | Approves the most important things: pairing a computer, erasing, restoring a backup. For an age decryption or an SSH signature, it also unlocks that app for 5 minutes |
+| **Hold PB1 for 2 seconds** | Approves the most important things: pairing a computer, installing an app, removing an app with wallets, erasing, restoring a backup. For an age decryption or an SSH signature, it also unlocks that app for 5 minutes |
 | **Touch PC1** | Refuses the request that waits, at once. With nothing waiting, it locks every unlocked app. It never approves anything |
 
 - A tap approves as soon as the touch registers, after about 120 ms. For requests that a hold can

@@ -23,6 +23,9 @@ wallets = ["m/84'/0'/0'", "ed25519:m/44'/501'"]
   public key can compute the parent's private key. Derive non-hardened steps yourself, inside your
   branch.
 - Up to 8 paths, none equal to or below another on the same curve.
+- **One app per path.** The Dabao won't install or start an app whose path is the same as, above or
+  below another app's on the same curve. Other versions of the same app (same developer key and app
+  ID) share it. An update that adds a path needs a hold of PB1, like a new install.
 - Any purpose and coin. The firmware has no list of coins, so an app for a chain Tiffin doesn't know
   needs no firmware change.
 

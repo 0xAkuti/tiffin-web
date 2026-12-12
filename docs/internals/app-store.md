@@ -109,6 +109,15 @@ service's reserved range, which `AppKeyOp` refuses to every caller).
 4. Commit: the hash must equal the signed one, and the developer manifest must verify against
    the code hash. Then the header is written, and an older entry of the same app is cleared.
 
+**Holds.** A store install of a new identity waits for a hold of PB1 before its first chunk, and so
+does an update that adds a permission or a wallet path the stored version doesn't cover. A RAM load
+waits at its start (op `0x2d`) on the same rule, and also for an older version than the stored one.
+Removing an app with wallet paths waits too. Op `0x2e` (the request it would send) answers 0 (no
+touch), 1 (a touch) or 2 (a hold), so the computer can ask the owner first.
+
+**Wallet paths** belong to one identity: an install, or a start, whose path is the same as, above or
+below another identity's on the same curve fails with status 17 (store) or 11 (manager).
+
 **Remove** signs `… ‖ 2 ‖ challenge ‖ SHA-512(identity)`; **unpair** `… ‖ 7 ‖ challenge ‖
 SHA-512(key)`.
 
@@ -148,5 +157,6 @@ bss, the start page; [RAM limits](/docs/internals/ram/)). The store (format 6, d
   visible to the app; they are public parts of the store entry. The padding is zeroed.
 - **Boot start is three seconds after usb-bao1x**, by timer; frames time out while the stored
   apps are being started (a few seconds).
-- **Installs need no touch:** a paired computer's signature is the approval. Pairing, erasing
-  and restoring need a hold.
+- **Updates need no touch** when they ask for nothing new. A new app, an update with more
+  permissions or wallet paths, and removing an app with wallet paths need a hold, as do pairing,
+  erasing and restoring.
