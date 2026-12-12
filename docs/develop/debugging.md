@@ -22,9 +22,15 @@ tiffin dev send com.example.notes 01       # one request, as hex; prints the ans
 
 ## Read logs
 
-`log::info!` and the other `log` macros write to the Dabao's console. Only a
-[bench build](/docs/contribute/build-firmware/#release-and-bench-builds) of the firmware has one, as a
-USB serial port next to the Tiffin interface. Open it with any serial terminal:
+`log::info!` and the other `log` macros write to the Dabao's log. A paired computer reads its last 8 KiB
+on any build:
+
+```sh
+tiffin doctor --log
+```
+
+A [bench build](/docs/contribute/build-firmware/#release-and-bench-builds) of the firmware also shows the
+log live on its console, a USB serial port next to the Tiffin interface. Open it with any serial terminal:
 
 ```sh
 picocom /dev/ttyACM0

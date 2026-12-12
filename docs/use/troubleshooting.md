@@ -73,4 +73,5 @@ that pin the app's identity aren't affected. Remove the app you don't trust.
 ## Get help
 
 Open an issue on [GitHub](https://github.com/0xAkuti/tiffin/issues) with the output of
-`tiffin doctor --json` and the firmware version from `tiffin firmware`.
+`tiffin doctor --json`, the firmware version from `tiffin firmware`, and the Dabao's recent log from
+`tiffin doctor --log` (read it first: it names your apps).

@@ -18,7 +18,8 @@ image, so you need no Rust toolchain on your computer, and the same source gives
 
 There are two kinds of build:
 
-- **Release**: what users install. It has no serial port and no console.
+- **Release**: what users install. It has no serial port and no console. A paired computer reads its
+  recent log with `tiffin doctor --log`.
 - **Bench**: for a development board. It adds the console on a USB serial port, with logs and the
   `press` command, which acts as a touch of the Dabao. Anyone who can open that port can approve any
   request: a passkey, an install, pairing, erasing the Dabao. A build is a bench build exactly when it

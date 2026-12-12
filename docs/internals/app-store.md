@@ -123,7 +123,9 @@ SHA-512(key)`.
 
 **App manager ops** (`usb-bao1x` `manager.rs`): `0x18` pair (key, then an optional 32-byte name;
 touch, hold), `0x19` the paired keys then their names, `0x29` rename (key, name, signature),
-`0x2a` delete an app's data and `0x2b` usage ([App data](/docs/internals/app-data/)), `0x25` unpair
+`0x2a` delete an app's data and `0x2b` usage ([App data](/docs/internals/app-data/)), `0x2f` the
+diagnostics log (from u32, signature over `… ‖ 12 ‖ challenge ‖ SHA-512("tiffin.log.v1" ‖ from)`; replies
+start u32, end u32 and up to 2000 bytes of the last 8 KiB of log lines), `0x25` unpair
 (key, signature), `0x26` read a stored host part (slot, offset; up to 1 KiB a call), and the
 store list (from a slot on, per entry: app id, version, identity, developer key, image and host
 part sizes; a last line `+` when more didn't fit in the frame).
