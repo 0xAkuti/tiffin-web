@@ -42,7 +42,12 @@ it, install the apps it attacks, and run the driver:
 ```sh
 tools/tiffin-evil-demo              # every attack; the last crashes tiffin-evil
 tools/tiffin-evil-demo --no-crash   # everything except the MMU fault
+tools/tiffin-evil-demo --scoreboard # the same run on one screen: a box per attack
 ```
+
+The scoreboard fills in a box for each attack as its result comes in, green if stopped and red if not,
+and shows the latest results and the count. Many results come in one reply, so it waits 0.4 seconds
+after each box; `--pace=0` doesn't wait.
 
 The code is in the [tiffin](https://github.com/0xAkuti/tiffin) repository (`tools/tiffin-evil-demo`) and
 the xous-core `tiffin` branch (`apps-dabao/tiffin-evil`).
