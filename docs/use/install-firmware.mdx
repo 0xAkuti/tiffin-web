@@ -22,6 +22,10 @@ and it can't be undone.
 In developer mode, anyone who can put new firmware on the board can read its keys. See
 [Security model](/docs/concepts/security-model/).
 
+Before the first install, the manager and the CLI ask the bootloader whether the Dabao is in developer
+mode already. If it isn't, or doesn't say, the manager asks you to tick a box, and the CLI asks you to type
+`developer`. `--yes` doesn't answer that question.
+
 ## Install Tiffin
 
 <Tabs syncKey="client">
