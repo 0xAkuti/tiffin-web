@@ -21,17 +21,19 @@ part, so `2026.12.10.10` comes after `2026.12.10.9`.
 
 1. Set `FIRMWARE_VERSION` in xous-core's `services/usb-bao1x/src/manager.rs`, and commit.
 
-2. Build both variants, and bundle each straight after its build:
+2. Build both variants as release builds, without `dabao-console`, and bundle each straight after its
+   build:
 
    ```sh
-   tools/xous-build dabao dabao-console --no-timestamp --kernel-feature debug-proc
+   tools/xous-build dabao --no-timestamp --kernel-feature debug-proc
    tools/firmware-release default
-   tools/xous-build dabao dabao-console --no-timestamp --kernel-feature debug-proc --feature usb-bao1x/ledger-compat
+   tools/xous-build dabao --no-timestamp --kernel-feature debug-proc --feature usb-bao1x/ledger-compat
    tools/firmware-release ledger
    ```
 
-   Each run adds its file to `dist/firmware/index.json`. `firmware-release` refuses a version already
-   listed with other bytes. Use `--replace` only for a build nobody has installed yet.
+   Each run adds its file to `dist/firmware/index.json`. `firmware-release` takes the version from the
+   firmware, checks the build, and refuses a bench build. It also refuses a version already listed with
+   other bytes. Use `--replace` only for a build nobody has installed yet.
 
 3. Install both on a Dabao and check them. See [Build the firmware](/docs/contribute/build-firmware/#install-it).
 

@@ -57,7 +57,9 @@ Apps loaded until restart run from RAM, read-write-execute. That is a known gap.
 ## Touches
 
 The touch pads are the only approval. A BIO core reads both pads, and only the USB service talks to it.
-No app can fake a touch (only the system console can), and one request waits at a time. See
+No app can fake a touch, and one request waits at a time. Only the console of a
+[bench build](/docs/contribute/build-firmware/#release-and-bench-builds) can, and release builds don't have
+it. See
 [Approve with a touch](/docs/use/touch/).
 
 ## Memory

@@ -14,7 +14,7 @@ USB service, a service of the signed firmware, and has its own USB interface.
 | --- | --- |
 | 0 | **Tiffin frames**: a vendor HID interface, usage page `0xFF42`, 64-byte reports both ways |
 | 1 | FIDO HID, for the one app with `fido` |
-| 2 and 3 | The console's serial port |
+| 2 and 3 | The console's serial port, on [bench builds](/docs/contribute/build-firmware/#release-and-bench-builds) only |
 
 On the `ledger` firmware build, interface 0 carries a Ledger's report descriptor, and the USB service
 sends each report either to the Ledger app or to the router.

@@ -22,12 +22,15 @@ tiffin dev send com.example.notes 01       # one request, as hex; prints the ans
 
 ## Read logs
 
-`log::info!` and the other `log` macros write to the Dabao's console, the USB serial port next to the
-Tiffin interface. Open it with any serial terminal:
+`log::info!` and the other `log` macros write to the Dabao's console. Only a
+[bench build](/docs/contribute/build-firmware/#release-and-bench-builds) of the firmware has one, as a
+USB serial port next to the Tiffin interface. Open it with any serial terminal:
 
 ```sh
 picocom /dev/ttyACM0
 ```
+
+Use a bench build only on a Dabao you keep for development: its console can approve anything.
 
 `tiffin_app::init()` logs your app's verified identity at start, which tells you the manifest checked
 out.

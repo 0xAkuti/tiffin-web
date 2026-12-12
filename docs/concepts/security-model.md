@@ -30,6 +30,8 @@ It can talk to the Dabao over USB.
   signature without your touch; keep an app across restarts; pair itself; or erase or restore.
 - **Exception:** for 5 minutes after you unlock age or SSH with a hold, it can use those apps too. See
   [Approve with a touch](/docs/use/touch/).
+- **On a [bench build](/docs/contribute/build-firmware/#release-and-bench-builds)** of the firmware, it can
+  do everything that needs a touch, through the console's serial port. Release builds have no console.
 - **While the Dabao waits in its bootloader**, it can install any firmware signed with the public
   developer key, and so read everything. Tiffin's default is to start straight away, so the bootloader
   waits only when someone holds PROG while plugging in, or a paired computer restarts it there after a

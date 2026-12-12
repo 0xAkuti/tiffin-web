@@ -14,9 +14,33 @@ image, so you need no Rust toolchain on your computer, and the same source gives
 - The `tiffin` and `xous-core` repositories side by side. See [Repositories](/docs/contribute/).
 - For installing: the `tiffin` CLI and a Dabao. See [Requirements](/docs/get-started/requirements/).
 
+## Release and bench builds
+
+There are two kinds of build:
+
+- **Release**: what users install. It has no serial port and no console.
+- **Bench**: for a development board. It adds the console on a USB serial port, with logs and the
+  `press` command, which acts as a touch of the Dabao. Anyone who can open that port can approve any
+  request: a passkey, an install, pairing, erasing the Dabao. A build is a bench build exactly when it
+  includes `dabao-console`.
+
+:::danger
+Never use a bench build with real keys. A computer paired while the Dabao ran a bench build stays paired
+after you install a release, so erase the Dabao (`tiffin reset`) before you use it for real.
+:::
+
+The CLI and the manager say when a Dabao runs a bench build, and `tools/firmware-release` refuses to
+bundle one.
+
 ## Build
 
-1. In the `tiffin` repository, build the firmware:
+1. In the `tiffin` repository, build the firmware. For a release:
+
+   ```sh
+   tools/xous-build dabao --no-timestamp --kernel-feature debug-proc
+   ```
+
+   For a bench build, add `dabao-console`:
 
    ```sh
    tools/xous-build dabao dabao-console --no-timestamp --kernel-feature debug-proc
@@ -37,7 +61,9 @@ image, so you need no Rust toolchain on your computer, and the same source gives
    tools/firmware-release default --replace
    ```
 
-   This writes `dist/firmware/tiffin-dabao-VERSION.uf2` and checks every block.
+   This writes `dist/firmware/tiffin-dabao-VERSION.uf2` and checks every block. It reads the version,
+   build and profile from the firmware itself, and refuses a bench build. To install a bench build, join
+   the three files yourself: `cat loader.uf2 xous.uf2 apps.uf2 > bench.uf2`.
 
 `tools/xous-build` passes its arguments to xous-core's `cargo xtask`. `XOUS_CORE` overrides where
 xous-core is, and `JOBS` the number of parallel jobs (default 4).
@@ -66,7 +92,7 @@ Update the pins together.
 
 ## Test with the malicious app
 
-The isolation tests are apps too. Build their ELFs with the firmware, then package and load them:
+The isolation tests are apps too. Build their ELFs with a bench build, then package and load them:
 
 ```sh
 tools/xous-build dabao dabao-console tiffin-probe tiffin-evil --no-timestamp --kernel-feature debug-proc
@@ -80,4 +106,5 @@ The second build stops after the ELFs, because they don't fit in the firmware's 
 
 The firmware's version is `FIRMWARE_VERSION` in `services/usb-bao1x/src/manager.rs`: `YYYY.MM.DD.N`.
 Bump `N` for every change in what the firmware does, even on the same day. The CLI and the manager decide
-what a Dabao can do from this version. See [Firmware releases](/docs/contribute/firmware-releases/).
+what a Dabao can do from this version. The firmware also carries it as `tiffin-firmware VERSION BUILD
+PROFILE` (`FIRMWARE_ID`), which `tools/firmware-release` reads. See [Firmware releases](/docs/contribute/firmware-releases/).
