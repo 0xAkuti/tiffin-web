@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // The core against the tiffin CLI's fake Dabao: the same device model the CLI's tests use.
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
 import { Encrypter, Decrypter } from "age-encryption";
@@ -11,7 +11,15 @@ import { resetPrefs } from "../src/lib/tiffin/prefs";
 import { AgeApp } from "../src/lib/tiffin/age";
 import { APPS, HAVE_APPS, HAVE_TIFFIN, fakeAge, fakeDabao, memoryKeys } from "./fake";
 
-const pkg = (name: string) => new Package(readFileSync(join(APPS, name)), name);
+// The newest build of a package, so app version bumps don't break these tests.
+const pkg = (name: string) => {
+  const file = readdirSync(APPS)
+    .filter((f) => f.endsWith(".tfn") && /^\d/.test(f.slice(name.length + 1)) && f.startsWith(`${name}-`))
+    .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
+    .pop();
+  if (!file) throw new Error(`no ${name} package in ${APPS}`);
+  return new Package(readFileSync(join(APPS, file)), file);
+};
 
 describe.skipIf(!HAVE_APPS || !HAVE_TIFFIN)("the core against the fake Dabao", () => {
   let tf: Tiffin;
@@ -41,7 +49,7 @@ describe.skipIf(!HAVE_APPS || !HAVE_TIFFIN)("the core against the fake Dabao", (
   it("pairs with a hold, installs, learns the app back from the Dabao, runs its commands, removes it", async () => {
     await tf.pair();
     expect(touches).toEqual([{ what: "Pair this browser", hold: true }, null]);
-    const p = pkg("tiffin-hello-2.1.1.tfn");
+    const p = pkg("tiffin-hello");
     const plan = await tf.plan(p, p.developerHex());
     expect(plan).toMatchObject({ what: "Install", blocked: null, warnings: [] });
     let progressed = 0;
@@ -72,7 +80,7 @@ describe.skipIf(!HAVE_APPS || !HAVE_TIFFIN)("the core against the fake Dabao", (
     await tf.rename(s.thisComputer, "Home desk");
     expect((await tf.snapshot()).computerNames[s.thisComputer]).toBe("Home desk");
 
-    const p = pkg("tiffin-hello-2.1.1.tfn");
+    const p = pkg("tiffin-hello");
     await tf.install(p, { keep: true, source: null });
     const ident = hex(p.identity);
     const withData = (n: number) => {
@@ -122,7 +130,7 @@ describe.skipIf(!HAVE_APPS || !HAVE_TIFFIN)("the core against the fake Dabao", (
 
   it("asks for a hold to install an app and to remove one with wallet paths", async () => {
     await tf.pair();
-    const eth = pkg("tiffin-eth-2.2.0.tfn");
+    const eth = pkg("tiffin-eth");
     touches = [];
     await tf.install(eth, { keep: true, source: null });
     expect(touches).toEqual([{ what: `Install ${eth.title}`, hold: true }, null, null]);
@@ -145,7 +153,7 @@ describe.skipIf(!HAVE_APPS || !HAVE_TIFFIN)("the core against the fake Dabao", (
 
   it("says an installed app that isn't running is not running", async () => {
     await tf.pair();
-    const p = pkg("tiffin-totp-2.2.1.tfn");
+    const p = pkg("tiffin-totp");
     const { pid } = await tf.install(p, { keep: true, source: null });
     await tf.stop(pid);
     const a = (await tf.snapshot()).apps.find((x) => x.appId === p.appId)!;
@@ -153,7 +161,7 @@ describe.skipIf(!HAVE_APPS || !HAVE_TIFFIN)("the core against the fake Dabao", (
   });
 
   it("installs until restart without pairing", async () => {
-    const p = pkg("tiffin-totp-2.2.1.tfn");
+    const p = pkg("tiffin-totp");
     await tf.install(p, { keep: false, source: null });
     const s = await tf.snapshot();
     expect(s.apps.map((a) => [a.title, a.place, a.status])).toEqual([["Authenticator", "ram", "Until restart"]]);
@@ -161,11 +169,11 @@ describe.skipIf(!HAVE_APPS || !HAVE_TIFFIN)("the core against the fake Dabao", (
   });
 
   it("refuses to keep an app for a browser that isn't paired", async () => {
-    await expect(tf.install(pkg("tiffin-totp-2.2.1.tfn"), { keep: true, source: null })).rejects.toThrow(/isn't paired/);
+    await expect(tf.install(pkg("tiffin-totp"), { keep: true, source: null })).rejects.toThrow(/isn't paired/);
   });
 
   it("warns when the developer differs from the index's", async () => {
-    const p = pkg("tiffin-hello-2.1.1.tfn");
+    const p = pkg("tiffin-hello");
     const plan = await tf.plan(p, "00".repeat(32));
     expect(plan.needsForce).toBe(true);
     expect(plan.warnings[0]).toMatch(/impersonating/);
