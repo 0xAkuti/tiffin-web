@@ -40,7 +40,7 @@ it started the app (from the developer-signed manifest). No request carries cred
 | 8203 | P-256 sign | `keys` |
 | 8204 | random | verified identity |
 | 8205 | app data | `storage` |
-| 8206 | wallet node | a wallet path in the manifest |
+| 8207 | wallet key | a wallet path in the manifest |
 
 Result word (first 4 bytes of key operations): 0 ok, 1 no verified identity, 2 no permission,
 3 bad input, 4 not ready (no master secret), `0xffffffff` no answer (client's initial value).
@@ -104,19 +104,22 @@ header (owner identity, id, length, sequence number) is the associated data. A w
 new version in a free slot and clears the old one only then, so after a power cut a record is
 its old or its new version. See [Storage](/docs/develop/storage/).
 
-Wallet node page (8206):
+Wallet key page (8207):
 
 | Offset | Size | Field |
 | --- | --- | --- |
 | 0 | 4 | result: as above |
-| 4 | 1 | curve: 1 secp256k1 (BIP32), 2 ed25519 (SLIP-10), 3 NIST P-256 (SLIP-10) |
+| 4 | 1 | curve: 1 secp256k1 (BIP32); others `BadInput` for now |
 | 5 | 1 | depth: 0 to 10 |
-| 6 | 2 | zero |
-| 8 | 40 | the path: 10 indexes u32, with the hardened bit, zero past the depth |
-| 48 | 64 | out: the node, private key \|\| chain code |
+| 6 | 1 | op: 1 public key, 2 ECDSA, 3 BIP340, 4 ECDH |
+| 7 | 1 | input length |
+| 8 | 40 | the path: 10 indexes u32, with the hardened bit where hardened, zero past the depth |
+| 48 | 65 | in: ECDSA the hash (32); BIP340 the message (32) and aux random (32); ECDH the peer key (32 x-only, 33 or 65 SEC1) |
+| 113 | 97 | out: public key (65, uncompressed) and chain code (32); ECDSA r \|\| s (64) and recovery id (1); BIP340 the signature (64); ECDH x of the shared point (32) |
 
-Every step must be hardened (`BadInput` otherwise). Answered only if the manifest names the
-path or one above it on the same curve (`NoPermission` otherwise).
+Answered only if the path starts with one the manifest names on the same curve, those steps
+hardened (`NoPermission` otherwise). The private key never leaves the key service. Firmware before
+2026.12.12.4 had op 8206, which gave the app the node itself.
 
 ## USB service
 

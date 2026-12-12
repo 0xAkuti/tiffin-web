@@ -43,7 +43,7 @@ key = HKDF-SHA256(ikm  = master,
 | P-256 public key and signature | For a purpose and a 32-byte input; the private key stays inside |
 | Seal and unseal | Up to 256 bytes, AES-256-GCM-SIV, for this identity and purpose only |
 | Random | 32 bytes from the TRNG |
-| Wallet node | A BIP32 or SLIP-10 node at a path the manifest names |
+| Wallet keys | Public keys, ECDSA and BIP340 signatures and ECDH at a path the manifest names, never the private key |
 | App data | Records sealed for this identity |
 
 Every operation needs a verified identity and the matching permission. Before setup, they answer

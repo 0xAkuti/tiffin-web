@@ -20,7 +20,10 @@ Apps reach the Dabao through the [`tiffin-app`](https://crates.io/crates/tiffin-
 | `app.seal(purpose, secret)` | `keys` | A blob of `secret.len() + 29` bytes; secrets up to 256 bytes |
 | `app.unseal(purpose, blob)` | `keys` | The secret, zeroed on drop |
 | `app.random()` | | 32 bytes from the TRNG; needs a verified identity |
-| `app.wallet_node(curve, &path)` | A wallet path in the manifest | Key ‖ chain code, 64 bytes, zeroed on drop |
+| `app.wallet_public(curve, &path)` | A wallet path in the manifest | Public key (65) and chain code (32) |
+| `app.wallet_sign(curve, &path, &hash)` | A wallet path in the manifest | ECDSA r ‖ s and recovery id |
+| `app.wallet_sign_schnorr(curve, &path, &msg, &aux)` | A wallet path in the manifest | BIP340 signature |
+| `app.wallet_ecdh(curve, &path, &peer)` | A wallet path in the manifest | x of the shared point, zeroed on drop |
 | `app.data_read(id)` | `storage` | `Option` of the record |
 | `app.data_write(id, bytes)` | `storage` | Up to 432 bytes, all or nothing |
 | `app.data_delete(id)`, `data_list()`, `data_room()` | `storage` | |

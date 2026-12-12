@@ -215,8 +215,9 @@ Board results: the console keeps its USB console and `reboot` (from its manifest
 An app may use branches of the recovery phrase's BIP39 seed, so its accounts are the ones other
 wallets make from the same words ([Ethereum](/docs/internals/apps/eth/), [Nostr](/docs/internals/apps/nostr/)). The manifest names them, the
 developer signs them with the rest, and the owner sees them before installing; the key service
-hands out a node (`TiffinWalletNode` 8206, `keystore_api::tiffin::WalletOp`) only at a path the
-caller's verified manifest names on the same curve, or below one. `cargo tiffin` reads them from
+uses a key (`TiffinWallet` 8207, `keystore_api::tiffin::WalletOp`: public key, ECDSA, BIP340, ECDH)
+only at a path the caller's verified manifest names on the same curve, or below one. The private
+key never leaves it. `cargo tiffin` reads them from
 `wallets = ["m/44'/60'", "ed25519:m/44'/501'"]` in the package metadata.
 
 A path is a curve and its steps. The curve says how keys are made from the seed
@@ -234,8 +235,8 @@ the app manager, the store and the host tools alike):
 - 2 to 6 steps. Never shorter: `m/44'` would give every coin's keys.
 - Every step hardened. With a non-hardened child's private key and its parent's extended public
   key (wallets share these for watch-only accounts), anyone gets the parent's private key, and
-  every account below it. The app derives non-hardened steps itself, inside its own branch;
-  the key service derives hardened ones only (up to 10 steps).
+  every account below it. Below the named path, the key service derives hardened and normal
+  steps (up to 10 in all), and keeps the keys.
 - Any purpose and coin. The firmware has no list of them, so an app for a chain or a standard
   Tiffin doesn't know (BIP-87 multisig, BIP-352 silent payments, BIP-85 child phrases, EIP-2645,
   SLIP-44's thousands of coins) needs no firmware change. Which keys a path reaches is for the

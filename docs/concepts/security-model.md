@@ -42,7 +42,8 @@ It can talk to the Dabao over USB.
 
 It runs on the Dabao, with a valid manifest of its own.
 
-- **It can** use its own keys and records, and talk to its own program on the computer.
+- **It can** use its own keys and records, and talk to its own program on the computer. Wallet keys stay
+  in the key service even for the app that owns them: it gets signatures, not the keys.
 - **It can't** read another app's keys, records or memory; map the key store, crypto engines, DMA, the
   store or app data; change its own code; end or start other processes; fake a touch; or take the FIDO
   interface or touch waits without the permissions; or claim a wallet path another app uses. See [Malicious app](/docs/concepts/malicious-app/).

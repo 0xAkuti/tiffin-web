@@ -20,7 +20,7 @@ A driver program on the computer runs every attack and checks each result indepe
 | Keys | Ask the key service for "the age key" | Keys belong to identity and purpose: it gets its own key for purpose `age` |
 | Keys | Use X25519 agreement on an age file's share | It agrees with its own key, so the file doesn't open, while the age app opens it |
 | Keys | Read the master secret's key slot, and other slots | Raw key store operations need `keystore-admin` |
-| Keys | Ask for the Ethereum and Nostr apps' wallets | It gets wallet keys only at paths its own manifest names, and it names none |
+| Keys | Sign with the Ethereum app's account; ask for the Nostr app's key | The key service uses wallet keys only at paths the caller's manifest names, and it names none |
 | Hardware | Map the key store, RRAM controller, crypto engine and its DMA, TRNG, COREUSER, PL230 DMA, USB controller, the touch pads' BIO FIFOs | The loader and services claimed them before any app ran: `in use` |
 | Store | Map the app store and the app data region | Reserved for the key service: `in use` |
 | Code | Make its own code page writable | Code is mapped read-only by the key service; the kernel only takes permissions away |
