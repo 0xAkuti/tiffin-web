@@ -446,8 +446,14 @@ export class Tiffin {
     const ident = hex(p.identity).slice(0, 16);
     // the old version stops; the new one starts with the same identity and keys
     for (const a of table.apps) if (a.appId === p.appId && a.identity === ident && a.runtime) await dev.unloadApp(this.t, a.pid);
-    if (key) await dev.uploadKept(this.t, p.image, p.manifestBytes, key.sign, p.hostPart(), opts.progress);
-    else await dev.upload(this.t, p.image, opts.progress);
+    // a new app, or new rights: the Dabao waits for a hold (it says so first, `touchNeeded`)
+    const hold: dev.TouchFirst = (h) => this.onTouch({ what: `Install ${p.title}`, hold: h });
+    try {
+      if (key) await dev.uploadKept(this.t, p.image, p.manifestBytes, key.sign, p.hostPart(), opts.progress, hold);
+      else await dev.upload(this.t, p.image, opts.progress);
+    } finally {
+      this.onTouch(null);
+    }
     const remember = (place: "kept" | "ram") => {
       prefs.trust(p.appId, p.developerHex());
       prefs.record(p.appId, {
@@ -461,7 +467,12 @@ export class Tiffin {
       });
     };
     if (key) remember("kept"); // stored now, even if starting fails: it starts at boot
-    const started = await dev.startUploaded(this.t, p.manifestBytes);
+    let started: { pid: number; identity: Uint8Array };
+    try {
+      started = await dev.startUploaded(this.t, p.manifestBytes, key ? undefined : hold);
+    } finally {
+      this.onTouch(null);
+    }
     if (hex(started.identity) !== hex(p.identity)) throw new TiffinError(`The Dabao started another app than ${p.title}`);
     remember(key ? "kept" : "ram");
     await keepPage(p);
@@ -494,7 +505,13 @@ export class Tiffin {
     }
     const toWipe = keepData ? [] : ((await this.dataOf(appId)) ?? []);
     const key = stored.length || toWipe.length ? await this.pairedKey() : null;
-    for (const s of stored) await dev.forgetApp(this.t, s.identity, key!.sign);
+    const title = prefs.installed()[appId]?.host?.title ?? appId;
+    try {
+      for (const s of stored)
+        await dev.forgetApp(this.t, s.identity, key!.sign, (h) => this.onTouch({ what: `Remove ${title}`, hold: h }));
+    } finally {
+      this.onTouch(null);
+    }
     for (const a of running) if (a.runtime) await dev.unloadApp(this.t, a.pid);
     prefs.forget(appId);
     try {

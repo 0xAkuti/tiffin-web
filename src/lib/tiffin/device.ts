@@ -134,6 +134,7 @@ const MGR_STATUS: Record<number, string> = {
   8: "Nobody touched the Dabao",
   9: "The Dabao is already waiting for a touch",
   10: "Refused on the Dabao",
+  11: "Another app on the Dabao already uses this wallet",
 };
 export const CHUNK = 2043; // frame payload 2048 minus op and offset
 
@@ -147,6 +148,25 @@ export async function unloadApp(t: Transport, pid: number): Promise<void> {
 }
 
 const MGR_START = 0x2d;
+const MGR_TOUCH_CHECK = 0x2e;
+
+/** What the Dabao would wait for before it runs `request` (a manager request): 0 nothing, 1 a
+ *  touch, 2 a hold of PB1 (firmware 2026.12.12.2 on: installing an app it doesn't have, an update
+ *  with new rights, removing an app with wallet paths). Older firmware: 0. */
+export async function touchNeeded(t: Transport, request: Uint8Array): Promise<number> {
+  const r = await t.request(ROUTER, bytes([MGR_TOUCH_CHECK], request));
+  return r.length === 2 && r[0] === 0 ? r[1] : 0;
+}
+
+/** Called before a request the Dabao waits for a touch on (`hold`: a hold of PB1). */
+export type TouchFirst = (hold: boolean) => void;
+
+/** Tells `touch` if the Dabao will wait for a touch before `request`; the timeout for it. */
+async function touchFirst(t: Transport, request: Uint8Array, touch?: TouchFirst): Promise<number> {
+  const need = touch ? await touchNeeded(t, request) : 0;
+  if (need) touch!(need === 2);
+  return need ? TOUCH_TIMEOUT : TIMEOUT;
+}
 
 /** Starts a kept app that isn't running (firmware 2026.12.03.3 on): its whole identity (32).
  *  Returns its PID. Older firmware doesn't know the request. */
@@ -197,6 +217,7 @@ const STORE_STATUS: Record<number, string> = {
   14: "The Dabao isn't set up yet",
   15: "This backup belongs to another Dabao, or is damaged",
   16: "That isn't this Dabao's recovery phrase",
+  17: "Another app on the Dabao already uses this wallet",
 };
 /** Store answer to `SETUP_VERIFY`: not the device's phrase. */
 const WRONG_PHRASE = 16;
@@ -373,7 +394,8 @@ export async function upload(t: Transport, image: Uint8Array, progress?: Progres
   await sendChunks(t, image, mgrReply, progress);
 }
 
-/** Uploads an app straight into the Dabao's store, signed by this browser's owner key. */
+/** Uploads an app straight into the Dabao's store, signed by this browser's owner key. `touch`:
+ *  told first if the Dabao waits for a hold (a new app, or new rights). */
 export async function uploadKept(
   t: Transport,
   image: Uint8Array,
@@ -381,27 +403,34 @@ export async function uploadKept(
   sign: Signer,
   host: Uint8Array,
   progress?: Progress,
+  touch?: TouchFirst,
 ): Promise<void> {
   const data = bytes(image, host);
   const c = await challenge(t);
   const digest = sha512(bytes(manifest, data));
   const sig = await sign(ownerMessage(OWNER_PERSIST, c, digest));
-  storeReply(
-    await t.request(ROUTER, bytes([MGR_PERSIST_STREAM], sig, digest, manifest, u32(data.length), u32(image.length))),
-  );
+  const req = bytes([MGR_PERSIST_STREAM], sig, digest, manifest, u32(data.length), u32(image.length));
+  storeReply(await t.request(ROUTER, req, await touchFirst(t, req, touch)));
   await sendChunks(t, data, storeReply, progress);
 }
 
-/** Starts the uploaded app: (pid, identity). */
-export async function startUploaded(t: Transport, manifest: Uint8Array): Promise<{ pid: number; identity: Bytes }> {
-  const r = mgrReply(await t.request(ROUTER, bytes([MGR_COMMIT], manifest)));
+/** Starts the uploaded app: (pid, identity). `touch`: as in `uploadKept`, for an app loaded into RAM. */
+export async function startUploaded(
+  t: Transport,
+  manifest: Uint8Array,
+  touch?: TouchFirst,
+): Promise<{ pid: number; identity: Bytes }> {
+  const req = bytes([MGR_COMMIT], manifest);
+  const r = mgrReply(await t.request(ROUTER, req, await touchFirst(t, req, touch)));
   return { pid: r[0], identity: r.slice(1, 33) };
 }
 
-export async function forgetApp(t: Transport, identity: Uint8Array, sign: Signer): Promise<void> {
+/** Removes an app from the store. `touch`: as in `uploadKept` (an app with wallet paths). */
+export async function forgetApp(t: Transport, identity: Uint8Array, sign: Signer, touch?: TouchFirst): Promise<void> {
   const c = await challenge(t);
   const sig = await sign(ownerMessage(OWNER_REMOVE, c, sha512(identity)));
-  await store(t, bytes([MGR_FORGET], identity, sig));
+  const req = bytes([MGR_FORGET], identity, sig);
+  await store(t, req, await touchFirst(t, req, touch));
 }
 
 export interface StoredApp {

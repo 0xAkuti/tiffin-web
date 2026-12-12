@@ -120,6 +120,21 @@ describe.skipIf(!HAVE_APPS || !HAVE_TIFFIN)("the core against the fake Dabao", (
     expect(JSON.parse(readFileSync(state, "utf8")).restarted_into_boot1).toBe(true);
   });
 
+  it("asks for a hold to install an app and to remove one with wallet paths", async () => {
+    await tf.pair();
+    const eth = pkg("tiffin-eth-2.2.0.tfn");
+    touches = [];
+    await tf.install(eth, { keep: true, source: null });
+    expect(touches).toEqual([{ what: `Install ${eth.title}`, hold: true }, null, null]);
+    // the same app again, nothing new: no touch
+    touches = [];
+    await tf.install(eth, { keep: true, source: null });
+    expect(touches.filter((t) => t)).toEqual([]);
+    touches = [];
+    await tf.remove(eth.appId, true);
+    expect(touches).toEqual([{ what: `Remove ${eth.title}`, hold: true }, null]);
+  });
+
   it("says when the firmware is a bench build", async () => {
     expect((await tf.snapshot()).release?.bench).toBe(false);
     const st = JSON.parse(readFileSync(state, "utf8"));
