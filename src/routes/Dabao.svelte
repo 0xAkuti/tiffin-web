@@ -154,6 +154,10 @@
   {/snippet}
 </PageHeader>
 
+{#if s?.release?.bench}
+  <div class="callout danger gap" role="alert"><Icon name="alert" /><span>Bench firmware. Don't use it for real keys.</span></div>
+{/if}
+
 {#if s}
   {#if !s.paired}
     <div class="notices">

@@ -47,6 +47,10 @@
   <div class="callout danger gap" role="alert"><Icon name="alert" /><span>{session.error}</span></div>
 {/if}
 
+{#if s?.release?.bench}
+  <div class="callout danger gap" role="alert"><Icon name="alert" /><span>Bench firmware. Don't use it for real keys.</span></div>
+{/if}
+
 {#if s}
   <div class="notices">
     {#if s.origin === 0}

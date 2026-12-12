@@ -67,7 +67,7 @@ export interface Snapshot {
   paired: boolean;
   origin: number;
   /** Tiffin's firmware version and build, if the firmware says */
-  release: { version: string; build: string } | null;
+  release: { version: string; build: string; bench: boolean } | null;
   /** whether the bootloader waits at every start, if the firmware says */
   bootWait: boolean | null;
 }

@@ -46,8 +46,9 @@ export interface StoppedApp {
 export interface AppTable {
   apps: DeviceApp[];
   stopped: StoppedApp[];
-  /** Tiffin's firmware version (a date) and build, if it says */
-  firmware: { version: string; build: string } | null;
+  /** Tiffin's firmware version (a date) and build, if it says; `bench`: a development build whose
+   *  serial console can fake touches (docs: Build the firmware) */
+  firmware: { version: string; build: string; bench: boolean } | null;
   /** whether the bootloader waits at every start, if the firmware says */
   bootWait: boolean | null;
   /** RAM a new app could be given now (bytes), if the device says */
@@ -59,8 +60,8 @@ export async function deviceApps(t: Transport): Promise<AppTable> {
   const out: AppTable = { apps: [], stopped: [], room: null, firmware: null, bootWait: null };
   for (const line of text.split(/\r?\n/)) {
     const f = line.split(" ");
-    if (f[0] === "-" && f[1] === "firmware" && f.length === 4) {
-      out.firmware = { version: f[2], build: f[3] };
+    if (f[0] === "-" && f[1] === "firmware" && (f.length === 4 || f.length === 5)) {
+      out.firmware = { version: f[2], build: f[3], bench: f[4] === "bench" };
       continue;
     }
     if (f[0] === "-" && f[1] === "bootwait" && f.length === 3) {

@@ -110,7 +110,7 @@ describe.skipIf(!HAVE_APPS || !HAVE_TIFFIN)("the core against the fake Dabao", (
   it("says its firmware and changes how it starts with a hold", async () => {
     await tf.pair();
     let s = await tf.snapshot();
-    expect([s.release, s.bootWait]).toEqual([{ version: "2026.12.03", build: "ledger" }, true]);
+    expect([s.release, s.bootWait]).toEqual([{ version: "2026.12.03", build: "ledger", bench: false }, true]);
     touches = [];
     expect(await tf.setBootWait(false)).toBe(false);
     expect(touches).toEqual([{ what: "Start Tiffin straight away", hold: true }, null]);
@@ -118,6 +118,14 @@ describe.skipIf(!HAVE_APPS || !HAVE_TIFFIN)("the core against the fake Dabao", (
     expect(s.bootWait).toBe(false);
     await tf.restartIntoBootloader();
     expect(JSON.parse(readFileSync(state, "utf8")).restarted_into_boot1).toBe(true);
+  });
+
+  it("says when the firmware is a bench build", async () => {
+    expect((await tf.snapshot()).release?.bench).toBe(false);
+    const st = JSON.parse(readFileSync(state, "utf8"));
+    st.bench = true;
+    writeFileSync(state, JSON.stringify(st));
+    expect((await tf.snapshot()).release?.bench).toBe(true);
   });
 
   it("says an installed app that isn't running is not running", async () => {
