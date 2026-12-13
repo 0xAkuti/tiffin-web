@@ -26,7 +26,6 @@
     {/each}
   </div>
   <div class="text">
-    <p class="caption">How isolation works</p>
     <h2>Every app in its own tin.</h2>
     <p class="muted">Like the compartments of a tiffin, apps share one board while keeping their memory, data and keys separate.</p>
     {#each layers as layer,i}
@@ -40,7 +39,7 @@
 
 <style>
   .isolation { display: grid; grid-template-columns: 1fr 1fr; gap: 8%; align-items: center; }
-  h2 { font-size: clamp(34px, 3.6vw, 52px); letter-spacing: -.055em; line-height: 1.06; margin: 16px 0; }
+  h2 { font-size: clamp(34px, 3.6vw, 52px); letter-spacing: -.055em; line-height: 1.06; margin: 0 0 16px; }
   h2 + p { font-size: 17px; line-height: 1.6; margin-bottom: 28px; }
   button {
     display: flex; align-items: center; gap: 18px; text-align: left;

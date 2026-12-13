@@ -16,7 +16,6 @@
 <section class="demo" id="demo" aria-label="Interactive demo">
   <div class="wrap layout">
     <div class="copy">
-      <p class="caption"><span></span> Interactive demo</p>
       <h2>A touch decides.</h2>
       <p>On a real Dabao, you touch a pin to answer a request. Try the highlighted pins in this simulation.</p>
       <div class="options" role="group" aria-label="Example request">
@@ -59,9 +58,7 @@
   }
   .layout { display: grid; align-items: center; grid-template-columns: 1fr 1.1fr; gap: 7%; }
   .copy { max-width: 470px; }
-  .caption { color: #bfdbd3; display: flex; align-items: center; gap: 10px; }
-  .caption span { display: block; width: 7px; height: 7px; background: #ff7441; border-radius: 50%; }
-  h2 { font-size: clamp(36px,4vw,54px); letter-spacing: -.05em; margin: 14px 0; }
+  h2 { font-size: clamp(36px,4vw,54px); letter-spacing: -.05em; margin: 0 0 14px; }
   h2 + p { color: #d3ded8; font-size: 17px; line-height: 1.6; }
   button { background: none; border: 0; color: inherit; font: inherit; cursor: pointer; }
   button:focus-visible { outline-color: white; }

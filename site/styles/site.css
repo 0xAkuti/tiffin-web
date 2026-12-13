@@ -17,14 +17,6 @@ code {
   padding: 0.05em 0.35em;
 }
 
-.eyebrow {
-  font: 600 12px/1.5 var(--mono);
-  letter-spacing: 0.065em;
-  text-transform: uppercase;
-  color: var(--brand);
-  margin: 0 0 12px;
-}
-
 /* header and footer */
 
 .site-header {
@@ -169,23 +161,13 @@ section {
   align-items: center;
   padding-block: clamp(46px,4.7vw,84px);
 }
-.hero .caption { display: flex; align-items: center; gap: 12px; color: var(--ink-2); }
-.hero .caption span { color: var(--line-strong); }
-.signal {
-  display: inline-block;
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: var(--signal);
-  box-shadow: 0 0 0 4px color-mix(in srgb, var(--signal) 12%, transparent);
-}
 .hero h1 {
   font-size: clamp(43px, 5.2vw, 74px);
   line-height: 1.015;
   letter-spacing: -.054em;
   word-spacing: .018em;
   font-weight: 620;
-  margin: 24px 0;
+  margin: 0 0 24px;
   text-wrap: initial;
 }
 .hero h1 span { color: var(--signal); }
@@ -230,14 +212,13 @@ section {
   font-size: clamp(32px, 3.25vw, 46px);
   line-height: 1.1;
   letter-spacing: -.05em;
-  margin: 12px 0 16px;
+  margin: 0 0 16px;
 }
 .split p.muted { font-size: 17px; line-height: 1.6; margin-bottom: 24px; }
 .proof { background: var(--bg-sunk); border-block: 1px solid var(--line); }
 .stat { font-size: clamp(86px,11vw,148px); font-weight: 580; line-height: 1; letter-spacing: -.08em; text-align: center; }
 .stat span { color: var(--signal); }
 .start { text-align: center; background: var(--brand-soft); }
-.start .caption { color: var(--brand); }
 .start ol {
   margin: 28px 0 34px;
   list-style: none;
@@ -257,9 +238,9 @@ body:has(.start) .site-footer { margin-top: 0; }
 @media (max-width: 860px) {
   .hero, .split { grid-template-columns: minmax(0,1fr); gap: 38px; }
   .hero { text-align: center; padding-bottom: 34px; }
-  .hero h1 { font-size: clamp(36px,10.45vw,66px); margin-block: 18px; }
+  .hero h1 { font-size: clamp(36px,10.45vw,66px); margin-bottom: 18px; }
   .hero .lead { margin: 0 auto 24px; text-wrap: balance; }
-  .hero .caption, .hero .cta { justify-content: center; }
+  .hero .cta { justify-content: center; }
   .hero figure { width: min(100%,490px); justify-self: center; }
   .proof .stat { text-align: left; }
 }
@@ -268,7 +249,6 @@ body:has(.start) .site-footer { margin-top: 0; }
   .shelf-apps { gap: 24px 4px; }
   .shelf-apps a { font-size: clamp(11px,3vw,14px); gap: 9px; overflow-wrap: anywhere; }
   .shelf-apps a .tin { width: min(14vw,62px); height: min(14vw,62px); }
-  .hero .caption { font-size: 10px; gap: 8px; }
   .hero .lead { font-size: 16px; }
   .compat { font-size: 12px; }
   .cta { gap: 8px; }
@@ -306,15 +286,11 @@ pre.code .c {
 
 /* app pages */
 
-.crumbs {
-  font-size: 14px;
-  margin: 32px 0 0;
-}
 .app-hero {
   display: flex;
   gap: 24px;
   align-items: flex-start;
-  padding: 28px 0 40px;
+  padding: clamp(36px, 5vw, 64px) 0 40px;
 }
 .app-hero h1 {
   font-size: clamp(30px, 4vw, 42px);
@@ -437,7 +413,6 @@ pre.code .c {
 
 .site-header a,
 .site-footer a,
-.crumbs a,
 .facts a {
   text-decoration: none;
 }
