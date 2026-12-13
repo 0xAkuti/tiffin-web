@@ -30,7 +30,7 @@
     <h2>Every app in its own tin.</h2>
     <p class="muted">Like the compartments of a tiffin, apps share one board while keeping their memory, data and keys separate.</p>
     {#each layers as layer,i}
-      <button onclick={() => active = i} aria-expanded={active === i} aria-controls={"tin-"+layer.id}>
+      <button onclick={() => active = active === i ? -1 : i} aria-expanded={active === i} aria-controls={"tin-"+layer.id}>
         <span class="caption">0{i+1}</span> {layer.name} <Icon name={active === i ? "chevron-down" : "next"} />
       </button>
       <p hidden={active !== i} id={"tin-"+layer.id} class="muted description">{layer.text}</p>
