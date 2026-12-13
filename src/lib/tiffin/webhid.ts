@@ -13,9 +13,14 @@ export const USAGE_PAGE = 0xff42;
 // with a Ledger's usage page; told from a real Ledger by its product name
 const LEDGER_COMPAT = { vendorId: 0x2c97, productId: 0x5011, usagePage: 0xffa0 };
 const LEDGER_COMPAT_PRODUCT = "Tiffin Dabao";
+// with a smart card reader: ids the CCID driver lists (pid.codes, the USB armory Mk II's
+// token), told apart by the product name and the frames usage page
+const READER = { vendorId: 0x1209, productId: 0x2702, usagePage: USAGE_PAGE };
+const READER_PRODUCT = "Dabao";
 
 export const FILTERS: HIDDeviceFilter[] = [
   { vendorId: VENDOR_ID, productId: PRODUCT_ID, usagePage: USAGE_PAGE },
+  READER,
   LEDGER_COMPAT,
 ];
 
@@ -26,6 +31,8 @@ export function webHidSupported(): boolean {
 function isFramesInterface(d: HIDDevice): boolean {
   const pages = d.collections.map((c) => c.usagePage);
   if (d.vendorId === VENDOR_ID && d.productId === PRODUCT_ID) return pages.includes(USAGE_PAGE);
+  if (d.vendorId === READER.vendorId && d.productId === READER.productId)
+    return d.productName === READER_PRODUCT && pages.includes(USAGE_PAGE);
   return (
     d.vendorId === LEDGER_COMPAT.vendorId &&
     d.productId === LEDGER_COMPAT.productId &&

@@ -18,6 +18,7 @@ export function isLinux(): boolean {
 export const UDEV_COMMAND =
   "printf '%s\\n' " +
   `'SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1d50", ATTRS{idProduct}=="6197", TAG+="uaccess"' ` +
+  `'SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1209", ATTRS{idProduct}=="2702", ATTRS{product}=="Dabao", TAG+="uaccess"' ` +
   `'SUBSYSTEM=="hidraw", ATTRS{idVendor}=="2c97", ATTRS{idProduct}=="5011", ATTRS{product}=="Tiffin Dabao*", TAG+="uaccess"' ` +
   `'SUBSYSTEM=="tty", ATTRS{idVendor}=="1d50", ATTRS{idProduct}=="6196", TAG+="uaccess", ENV{ID_MM_DEVICE_IGNORE}="1"' ` +
   "| sudo tee /etc/udev/rules.d/70-dabao.rules && sudo udevadm control --reload && sudo udevadm trigger";
