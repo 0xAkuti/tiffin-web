@@ -1,5 +1,6 @@
 <script lang="ts">
   import AppIcon from "../../src/lib/ui/AppIcon.svelte";
+  import { pb1, pc1 } from "../../src/lib/ui/boardView";
   import Board from "../../src/lib/ui/Board.svelte";
   import Icon from "../../src/lib/ui/Icon.svelte";
   import { TIFFIN_DEVELOPER } from "../../src/lib/tiffin/official";
@@ -119,7 +120,8 @@
           <Board />
           {#each ["yes","no"] as response}
             {@const approve = response === "yes"}
-            <button class="pin" class:approve class:selected={answer === response}
+            {@const pin = approve ? pb1 : pc1}
+            <button style:left={pin.left} style:top={pin.top} class="pin" class:approve class:selected={answer === response}
               disabled={answer !== null} onclick={() => respond(approve)}>
               <span>{approve ? "PB1 · Approve" : "PC1 · Refuse"}</span>
             </button>
@@ -186,14 +188,12 @@
   .device { width: 82%; position: relative; margin: 86px 0; }
   .pin {
     position: absolute;
-    top: 89.3%;
-    left: 70.1%;
     transform: translate(-50%, -50%);
     width: 44px;
     height: 44px;
     --pin: #f5f4ed;
   }
-  .approve { --pin: #ff7847; top: 11%; }
+  .approve { --pin: #ff7847; }
   .pin::before, .pin::after, .pin span { position: absolute; content: ""; left: 50%; }
   .pin::before {
     width: 19px; height: 19px; top: 50%;
@@ -201,12 +201,12 @@
     background: var(--pin); box-shadow: 0 0 0 5px #11201c77;
   }
   .pin::after { top: calc(50% + 10px); height: 43px; width: 2px; margin-left: -1px; background: var(--pin); }
-  .approve::after { top: auto; bottom: calc(50% + 10px); }
+  .pin:not(.approve)::after { top: auto; bottom: calc(50% + 10px); }
   .pin span {
     top: calc(50% + 51px); transform: translateX(-50%); white-space: nowrap;
     padding: 10px 18px; border-radius: 30px; background: var(--pin); color: #142422; font-weight: 640;
   }
-  .approve span { top: auto; bottom: calc(50% + 51px); }
+  .pin:not(.approve) span { top: auto; bottom: calc(50% + 51px); }
   .pin:disabled { cursor: default; }
   .pin:disabled:not(.selected) { opacity: .42; }
   .pin:is(:hover,:focus-visible):enabled span { box-shadow: 0 0 0 5px #ffffff42; }

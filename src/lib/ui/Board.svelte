@@ -2,7 +2,8 @@
   import front from "../../assets/dabao-pins.webp?url";
   import perspective from "../../assets/dabao-hero.webp?url";
 
-  // Pin positions on the overhead render, with the USB connector on the left.
+  import { pb1, pc1, pinView } from "./boardView";
+
   let { labels = false, focus = false, angled = false }: {
     labels?: boolean;
     focus?: boolean;
@@ -11,10 +12,10 @@
 </script>
 
 <div class="board">
-  <img src={angled ? perspective : front} alt="Baochip Dabao with USB-C connector on the left" width={angled ? 1680 : 1536} height={angled ? 1200 : 773} />
+  <img src={angled ? perspective : front} alt="Baochip Dabao with USB-C connector at the upper right" width={angled ? 1680 : pinView.width * 1.5} height={angled ? 1200 : pinView.height * 1.5} />
   {#if !angled && (labels || focus)}
-    <div class="pin pb" class:focus><span>PB1 · Approve</span></div>
-    <div class="pin pc"><span>PC1 · Refuse</span></div>
+    <div class="pin pb" style:left={pb1.left} style:top={pb1.top} class:focus><span>PB1 · Approve</span></div>
+    <div class="pin pc" style:left={pc1.left} style:top={pc1.top}><span>PC1 · Refuse</span></div>
   {/if}
 </div>
 
@@ -32,7 +33,6 @@
   }
   .pin {
     position: absolute;
-    left: 70.1%;
     width: max(5.2%, 15px);
     aspect-ratio: 1;
     transform: translate(-50%, -50%);
@@ -41,8 +41,7 @@
     box-shadow: 0 0 0 2px #29140180;
     border-radius: 50%;
   }
-  .pb { top: 11%; }
-  .pc { top: 89.3%; background: #394b4b; }
+  .pc { background: #394b4b; }
   .pin span {
     position: absolute;
     left: 50%;
@@ -51,8 +50,8 @@
     font: 600 12px var(--mono);
     white-space: nowrap;
   }
-  .pb span { bottom: calc(100% + 1.65rem); }
-  .pc span { top: calc(100% + 1.65rem); }
+  .pc span { bottom: calc(100% + 1.65rem); }
+  .pb span { top: calc(100% + 1.65rem); }
   .pin::after {
     content: "";
     position: absolute;
@@ -61,8 +60,8 @@
     width: 1px;
     background: var(--ink);
   }
-  .pb::after { bottom: 100%; }
-  .pc::after { top: 100%; }
+  .pc::after { bottom: 100%; }
+  .pb::after { top: 100%; }
   .focus {
     animation: pulse 1.7s ease-out infinite;
   }

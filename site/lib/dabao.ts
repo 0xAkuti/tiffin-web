@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+import { heroView } from "../../src/lib/ui/boardView";
 import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 
@@ -53,7 +54,7 @@ export function studio(canvas: HTMLCanvasElement, model: T.Object3D) {
     camera.bottom = -camera.top;
     camera.updateProjectionMatrix();
   }
-  function draw(flip: number, pitch = -.69, yaw = 0, roll = .47) {
+  function draw(flip: number, pitch = heroView.pitch, yaw = 0, roll = heroView.roll) {
     // Roll in the board plane before tilting, flip about the local long axis.
     model.rotation.set(pitch,yaw,roll);
     model.rotateX(flip);
