@@ -4,8 +4,8 @@ Tiffin's website, **https://tiffin.akuti.xyz/**:
 
 | Path | What | Source |
 | --- | --- | --- |
-| `/` | What Tiffin is, its apps, and how it compares with plain Xous | `site/pages/index.astro` |
-| `/apps/` | A page for each Tiffin app, from the published catalog | `site/pages/apps/` |
+| `/` | The Dabao viewer, simulated touch approvals, app isolation and getting started | `site/pages/index.astro` |
+| `/apps/` | A searchable catalog with setup guides and permissions for each app | `site/pages/apps/` |
 | `/docs/` | The documentation: users, app developers, reference, internals | `docs/` (Starlight) |
 | `/manage/` | The manager: install and use apps on a Dabao, from the browser | `src/` (Svelte) |
 | `/catalog/`, `/firmware/` | Mirrors of the Tiffin apps and the newest firmware release | `npm run catalog`, `npm run firmware` |
@@ -70,6 +70,10 @@ npm run e2e                # every page in Chromium against the fake Dabao, desk
 TIFFIN_LIVE=1 npx vitest run tests/live.test.ts   # read only, a real Dabao through ../tiffin/tools/board
 npm run check && npm run build   # dist/: Astro builds the site and docs, Vite the manager into dist/manage
 ```
+
+To preview the site and manager together, run `npm run build` and then `npm run preview`.
+Open the printed URL for the landing page, `/apps/` for the catalog and `/manage/` for the manager.
+If Astro reports an existing preview server, open its URL after the build.
 
 The dev relay (`scripts/relay.ts`, dev server only) hands frames to the CLI's fake Dabao
 (`TIFFIN_RELAY=fake`, with fake age and Authenticator apps) or to a Dabao on the board bridge
