@@ -2,7 +2,9 @@
 // An illustrated Dabao, laid out on a 1024 x 515 drawing with USB-C on the left.
 // Part locations use drawing coordinates. Z measures height above the PCB.
 import * as T from "three";
+import { OBB } from "three/addons/math/OBB.js";
 import { mergeVertices } from "three/addons/utils/BufferGeometryUtils.js";
+import { placements, mm } from "./layers.js";
 import { artwork } from "./silk.js";
 
 function finish(name, color, metalness = 0, roughness = .62) {
@@ -17,7 +19,7 @@ const nickel = finish("Shield", 0x83989d, .46, .33);
 const black = finish("Moulded plastic", 0x142127);
 const epoxy = finish("Package", 0x293238, .2, .44);
 const ceramic = finish("Ceramic", 0xb9885a);
-const ink = finish("Silk", 0xe2f3e9);
+const solder = finish("Solder pad",0xf3e7c7,.38,.35);
 
 // Reuse identical geometries in the GLB for all the repeated components.
 const cache = new Map();
@@ -78,7 +80,7 @@ function group(parent, name, x, y) {
 
 const pins = Array.from({length:16}, (_,i) => 80 + i * 58);
 const holes = [[94,118],[941,118],[94,402],[941,402]];
-function laminate(root) {
+function laminate(root,layers,pads) {
   const board = new T.Shape();
   board.moveTo(50,-17);
   for (const x of pins) {
@@ -104,7 +106,7 @@ function laminate(root) {
     const uv = surface.attributes.uv;
     for (let i=0; i<uv.count; i++) uv.setXY(i, uv.getX(i)/1024, 1 + uv.getY(i)/515);
     const paint = finish(back ? "Back" : "Front", 0xffffff);
-    paint.map = artwork(back, pins, holes);
+    paint.map = artwork(layers,back,pads);
     if (back) {
       // Reverse the triangles so the back also faces out in other GLB viewers.
       const indices = surface.index.array;
@@ -138,7 +140,7 @@ function laminate(root) {
 
 function button(root, name, x, y) {
   const g = group(root,name,x,y);
-  for (const dx of [-41,41]) for (const dy of [-52,52]) block(g,steel,dx,dy,0,17,29,9,2);
+  if (name === "PROG") g.rotation.z = Math.PI/2;
   block(g,black,0,0,2,114,106,21,3,17);
   block(g,steel,0,0,20,110,101,21,4,19);
   block(g,nickel,0,0,40,90,83,4,1,16);
@@ -153,7 +155,8 @@ function button(root, name, x, y) {
 }
 
 function usb(root) {
-  const g = group(root,"USB-C",10,260);
+  const g = group(root,"USB-C",9,258);
+  g.scale.x = .95;
   // A hollow capsule extruded along X. The raised tongue sits inside the mouth.
   function capsule(radius) {
     const path = new T.Shape();
@@ -175,7 +178,7 @@ function usb(root) {
   for (let i=0;i<12;i++) {
     const y = i*11-60.5;
     block(g,gold,68,y,48,68,6,2);
-    block(g,steel,199,y,0,28,6,6,1);
+
   }
   // Brushed finish across the flat crown of the folded steel shell.
   const crown = new T.PlaneGeometry(179,122,1,16);
@@ -200,66 +203,120 @@ function usb(root) {
   block(g,nickel,21,0,83,3,105,1);
 }
 
-function components(root) {
-  const cpu = group(root,"Baochip",544,262);
-  cpu.rotation.z = Math.PI/4;
-  block(cpu,black,0,0,1,134,134,10,2);
-  block(cpu,epoxy,0,0,11,132,132,22,3);
-  round(cpu,nickel,-52,-52,33,5,1);
-  // Laser lettering on the chip package.
+function components(root, layout, pads) {
+  const cpu = group(root,"Baochip",...layout.U1.center);
+  cpu.rotation.z = layout.U1.angle;
+  const w = 4.062*mm, h = 3.762*mm;
+  block(cpu,black,0,0,1,w,h,7,1);
+  block(cpu,epoxy,0,0,8,w-1,h-1,15,2);
+  round(cpu,nickel,-w/2+9,-h/2+9,23,3,1);
+
   const canvas = document.createElement("canvas");
-  canvas.width = 256; canvas.height = 128;
+  canvas.width = canvas.height = 256;
   const ctx = canvas.getContext("2d");
-  ctx.fillStyle = "#f0f3e7"; ctx.textAlign = "center";
-  ctx.font = "bold 48px monospace"; ctx.fillText("BAOCHIP",128,58);
-  ctx.font = "bold 32px monospace"; ctx.fillText("1x",128,103);
+  ctx.scale(1,4/3);
+  ctx.fillStyle = "#e7f0eb"; ctx.textAlign = "center";
+  ctx.font = "bold 46px monospace"; ctx.fillText("BAOCHIP",128,78);
+  ctx.font = "bold 37px monospace"; ctx.fillText("1x",128,138);
   const print = finish("Marking",0xffffff);
   print.map = new T.CanvasTexture(canvas);
   print.transparent = true;
-  part(cpu,"Marking",new T.PlaneGeometry(124,62),print,0,0,33.2);
+  part(cpu,"Marking",new T.PlaneGeometry(85,64),print,0,0,23.2);
 
-  const chip = (x,y,w,h,n) => {
-    const g = group(root,"IC",x,y);
-    for(let i=0;i<n;i++) {
-      const px = (i-(n-1)/2)*(w-14)/(n-1);
-      for(const sign of [-1,1]) block(g,steel,px,sign*h/2,1,7,24,9,1);
+  for (const [name,contacts] of Object.entries(pads)) {
+    if (name === "U3" || name === "U1") continue; // Header and BGA.
+    const [x,y] = layout[name].center;
+    const g = group(root,name,x,y);
+    // Keep the entire footprint visible beyond the component's end caps.
+    for (const pad of contacts) {
+      const {w,h,angle} = pad;
+      const land = block(g,solder,pad.x-x,pad.y-y,.2,w,h,1.8,.4,Math.min(w,h)*.12);
+      land.rotation.z = -angle;
     }
-    block(g,black,0,0,4,w,h,22,3);
-    round(g,nickel,-w/2+9,-h/2+10,26,3,1);
-  };
-  chip(298,170,76,52,5);
-  chip(690,276,66,74,3);
-  block(root,steel,518,390,0,63,38,19,4,4);
-  block(root,nickel,518,390,19,52,29,2,.5,3);
-  block(root,ink,404,164,1,32,47,13,2);
-  block(root,gold,404,164,14,24,25,4,1);
+    if (name === "J1") {
+      for (const pad of contacts.filter(p=>p.w<30))
+        block(g,steel,pad.x-x+3,pad.y-y,2,18,5,5,.8);
+    } else if (name.startsWith("SW")) {
+      for (const pad of contacts) {
+        const dx = pad.x-x, dy = pad.y-y;
+        const horizontal = Math.abs(dx)>Math.abs(dy);
+        block(g,steel,.85*dx,.85*dy,2,horizontal?32:13,horizontal?13:32,8,1);
+      }
+    } else if (name === "Y2") {
+      block(g,black,0,0,2,74,57,6,1);
+      block(g,steel,0,0,8,71,55,14,3,4);
+      block(g,nickel,0,0,22,61,44,2,.5,3);
+    } else if (name === "U4" || name === "U6" || name === "U5") {
+      const qfn = name === "U5";
+      const wide = name === "U4";
+      const width = qfn ? 31 : wide ? 66 : 36;
+      const height = qfn ? 39 : wide ? 36 : 66;
+      for (const pad of contacts) {
+        const dx = pad.x-x, dy = pad.y-y;
+        const horizontal = pad.w>pad.h;
+        const length = qfn ? 13 : 25;
+        const thickness = qfn ? 4 : 8;
+        block(g,steel,dx*.85,dy*.85,2,horizontal?length:thickness,horizontal?thickness:length,8,.6);
+      }
+      block(g,epoxy,0,0,6,width,height,18,2);
+      round(g,nickel,-width/2+6,-height/2+7,24,2.4,1);
+    } else {
+      const [a,b] = contacts;
+      const distance = Math.hypot(b.x-a.x,b.y-a.y);
+      const body = group(g,name+" body",0,0);
+      body.rotation.z = Math.atan2(a.y-b.y,b.x-a.x);
+      const type = name[0];
+      // Body length, width, height and terminal length in mm.
+      const dims = type === "L" ? [2,1.25,1, .26]
+        : type === "D" ? [1.65,1.18,.88,.25]
+        : distance>26 ? [1.6,.8,.78,.28]
+        : distance>17 ? [1,.5,.4,.19] : [.6,.3,.28,.13];
+      const [length,width,height,end] = dims.map(n => n*mm);
+      block(body,type === "C" ? ceramic : epoxy,0,0,2,length,width,height,.8);
+      for (const dx of [-1,1]) {
+        const offset = (length-end)/2;
+        block(body,steel,dx*offset,0,2,end,width+.6,height+.6,.5);
+        // Low solder fillet between the package end and the land.
+        block(body,steel,dx*(offset+distance/2)/2,0,1.7,Math.abs(distance/2-offset)+end,width,3,.6);
+      }
+    }
+  }
 
-  const pieces = [
-    [240,159,1],[259,129],[297,111],[340,119],[355,166,1],[377,166,1],[420,112],
-    [276,238],[318,237],[237,310,1],[237,350,1],[387,247],[406,307,1],[434,303,1],
-    [424,210,1],[456,167,1],[490,134],[533,147],[578,153],[611,196,1],
-    [461,369],[463,401],[534,355],[574,382,1],[620,349,1],[630,261,1],
-    [674,186],[714,185],[672,220],[714,220],[671,340],[713,340],[653,384,1],
-  ];
-  for (const [i,[x,y,vertical]] of pieces.entries()) {
-    const g = group(root,"SMD",x,y);
-    if (vertical) g.rotation.z = Math.PI/2;
-    block(g, i%3 ? ceramic : epoxy,0,0,1,28,14,12,1);
-    for(const dx of [-12,12]) block(g,steel,dx,0,0,7,16,14,1);
+  // Check pads, terminals and packages in the rotated chip's coordinate
+  // frame. Stop export if another footprint intrudes into the Baochip.
+  root.updateMatrixWorld(true);
+  const inverse = cpu.matrixWorld.clone().invert();
+  const bounds = new T.Box3(new T.Vector3(-w/2,-h/2,1), new T.Vector3(w/2,h/2,23));
+  for (const component of root.children) {
+    if (!component.isGroup || component === cpu) continue;
+    component.traverse(mesh => {
+      if (!mesh.isMesh) return;
+      mesh.geometry.computeBoundingBox();
+      const local = new T.Matrix4().multiplyMatrices(inverse,mesh.matrixWorld);
+      const box = new OBB().fromBox3(mesh.geometry.boundingBox).applyMatrix4(local);
+      mesh.geometry.boundingBox.getCenter(box.center).applyMatrix4(local);
+      if (box.intersectsBox3(bounds)) throw Error(component.name+" intersects the Baochip");
+    });
   }
 }
 
-export function dabao() {
+export function dabao(layers) {
   const model = new T.Group();
   model.name = "Dabao";
+  model.userData = {
+    source: "https://github.com/baochip/dabao/tree/f1957a9f21be79f1a6c26d6807d0411eed38d357/production",
+    hardwareLicense: "CERN-OHL-W-2.0",
+    description: "Stylized illustration with custom Devcon back artwork, not for fabrication.",
+  };
   const root = group(model,"Assembly",-512,-257.5);
   root.position.z = 16;
-  laminate(root);
-  button(root,"PROG",320,354);
-  button(root,"RESET",911,260);
+  const pads = {};
+  const layout = placements(layers.positions);
+  laminate(root,layers,pads);
+  button(root,"PROG",...layout.SW2.center);
+  button(root,"RESET",...layout.SW1.center);
   usb(root);
-  components(root);
-  // glTF uses metres. The header pitch is 2.54 mm.
-  model.scale.setScalar(.00254/58);
+  components(root,layout,pads);
+  model.scale.setScalar(.001/mm);
   return model;
 }

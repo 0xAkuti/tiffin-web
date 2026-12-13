@@ -3,8 +3,8 @@ import { GLTFExporter } from "three/addons/exporters/GLTFExporter.js";
 import { dabao } from "./model.js";
 import { loadBoard } from "../../site/lib/dabao.ts";
 
-export async function buildModel() {
-  const model = dabao();
+export async function buildModel(layers) {
+  const model = dabao(layers);
   const glb = await new GLTFExporter().parseAsync(model, { binary: true });
   const blob = new Blob([glb]);
   const data = await new Promise(resolve => {

@@ -106,7 +106,13 @@ Apache-2.0, as Tiffin.
 [`src/assets/dabao.glb`](src/assets/dabao.glb) is a stylized 3D illustration of the Dabao.
 The layout follows Crossbar’s [front](https://crossbar-inc.com/cdn/shop/files/dabao-front.webp)
 and [back](https://crossbar-inc.com/cdn/shop/files/dabao-back.webp) reference views.
-The teal finish, traces and component heights are illustrative.
+The copper, solder lands, front silkscreen and component positions come from the
+[Dabao production files](https://github.com/baochip/dabao/tree/f1957a9f21be79f1a6c26d6807d0411eed38d357/production)
+([CERN-OHL-W-2.0](scripts/dabao/CERN-OHL-W-2.0.txt)). The teal finish, package shapes
+and Devcon edition lettering on the reverse are illustrative.
+
+To regenerate, check out that hardware revision at `../dabao`. The generator reads
+`production/dabao_v3c.zip` and `production/positions.csv` from that checkout.
 
 Edit the geometry and silkscreen in `scripts/dabao/`. With Playwright Chromium installed,
 run `npm run model` to rebuild the GLB and the three WebP renders from it. Commit the
