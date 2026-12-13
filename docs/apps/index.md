@@ -22,6 +22,11 @@ has a page on the site under [Apps](/apps/).
 | [Nostr](/docs/apps/nostr/) | `nostr` | Your Nostr key and a remote signer | Nostr apps, manager, `tiffin nostr` |
 | [Dice](/docs/apps/dice/) | `dice` | Signed dice rolls | Manager, `tiffin dice` |
 | [Blackjack](/docs/apps/blackjack/) | `blackjack` | Blackjack from a committed deck | Manager, `tiffin blackjack` |
+| [OpenPGP card](/docs/apps/openpgp-card/) | `openpgp` | An OpenPGP card: sign, decrypt, SSH | GnuPG, `gpg-agent` |
+| [PIV card](/docs/apps/piv-card/) | `piv` | A PIV smart card with P-256 keys | OpenSC, SSH |
+| [Typer](/docs/apps/typer/) | `typer` | Types text or a new password, after a touch | `tiffin typer` |
+| [Mouse](/docs/apps/mouse/) | `mouse` | Draws shapes, keeps the computer awake | `tiffin mouse` |
+| [Media keys](/docs/apps/media-keys/) | `media` | Play, pause, skip, volume | `tiffin media` |
 | [Hello](/docs/apps/hello/) | `hello` | The SDK's example app | `tiffin hello` |
 
 ## How apps reach the computer
