@@ -5,7 +5,17 @@ import AppIcon from "../../src/lib/ui/AppIcon.svelte";
 import Icon from "../../src/lib/ui/Icon.svelte";
 import { catalogApps } from "../lib/catalog";
 
-const apps = catalogApps().filter((a) => a.show.group !== "more");
+const featured = new Map([
+  ["fido", "Sign in with passkeys and FIDO2."],
+  ["ssh", "Access servers and sign commits."],
+  ["totp", "Get two-factor codes with a touch."],
+  ["passwords", "Generate and store your logins."],
+  ["age", "Decrypt files with your Dabao."],
+  ["eth", "Sign Ethereum transactions."],
+  ["ethpq", "Use a post-quantum signing key."],
+  ["nostr", "Sign Nostr events on the device."],
+]);
+const apps = catalogApps().filter((a) => featured.has(a.name));
 
 const compare: [string, string, string][] = [
   ["Adding an app", "Build it into the firmware image and reflash the board", "Install a signed package while the Dabao runs, from the browser or the command line"],
@@ -22,7 +32,7 @@ const compare: [string, string, string][] = [
 ---
 <Site
   title="Tiffin: isolated security apps for the Dabao"
-  description="Tiffin turns a Baochip Dabao into a security key, an authenticator, an SSH key and a hardware wallet. Install signed apps without reflashing; each runs isolated, with its own keys."
+  description="Tiffin turns a Baochip Dabao into a security key, an authenticator, an SSH key and a hardware wallet. Install signed apps without reflashing. Each app has its own memory and keys."
   current="home"
 >
   <script is:inline slot="head">
@@ -33,47 +43,37 @@ const compare: [string, string, string][] = [
 
   <section class="hero wrap">
     <div class="hero-text">
-      <p class="eyebrow">Open source · For the Baochip Dabao</p>
-      <h1>Security apps for the Dabao, each in a tin of its own</h1>
+      <p class="eyebrow"><Icon name="branch" size={16} /> Open source for Baochip Dabao</p>
+      <h1>Security apps for <span>your Dabao.</span></h1>
       <p class="lead">
-        Tiffin turns a Dabao into a security key, an authenticator, an SSH key and a hardware wallet.
-        Install signed apps in seconds, without reflashing. Each app runs in its own memory with its
-        own keys, and nothing secret is used without a touch.
+        Turn one board into a security key, authenticator, and hardware wallet. Tiffin lets you install signed apps
+        without reflashing. Each app has its own memory and keys.
       </p>
       <div class="cta">
-        <a class="btn primary lg" href="/manage/"><Icon name="usb" /> Open the manager</a>
-        <a class="btn lg" href="/docs/get-started/quickstart-browser/">Get started <Icon name="next" /></a>
+        <a class="btn primary lg" href="/manage/"><Icon name="usb" size={19} /> Open manager</a>
+        <a class="btn lg" href="/docs/get-started/quickstart-browser/">Get started <Icon name="arrow" size={17} /></a>
       </div>
-      <p class="small muted">In Chrome or Edge, nothing to install. Or from a terminal: <code>uv tool install tiffin</code></p>
+      <p class="compat">Use Chrome or Edge on desktop, or <a href="/docs/get-started/quickstart-cli/">install the CLI</a>.</p>
     </div>
-    <div class="hero-art" aria-hidden="true">
-      <div class="board-wrap"><Board /></div>
-      <div class="tins">
-        {apps.slice(0, 6).map((a, i) => (
-          <span class={`tin t${i}`}><AppIcon appId={a.appId} devKey={a.developer} title={a.title} size={52} /></span>
-        ))}
-      </div>
-    </div>
+    <div class="hero-art"><Board /></div>
   </section>
 
-  <section class="band">
+  <section class="band catalog">
     <div class="wrap">
       <div class="section-head">
         <h2>Apps for your Dabao</h2>
-        <p class="muted">Each one installs in seconds and keeps its keys to itself.</p>
+        <a href="/apps/">View all apps <Icon name="arrow" size={16} /></a>
       </div>
       <div class="app-grid">
         {apps.map((a) => (
           <a class="app-card card" href={`/apps/${a.name}/`}>
-            <AppIcon appId={a.appId} devKey={a.developer} title={a.title} size={44} />
-            <div>
-              <h3>{a.title}</h3>
-              <p class="muted small">{a.show.tagline}</p>
-            </div>
+            <AppIcon appId={a.appId} devKey={a.developer} title={a.title} size={46} />
+            <Icon name="up-right" size={18} />
+            <h3>{a.title}</h3>
+            <p class="muted">{featured.get(a.name)}</p>
           </a>
         ))}
       </div>
-      <p class="more"><a href="/apps/">All apps <Icon name="next" size={16} /></a></p>
     </div>
   </section>
 
@@ -107,22 +107,25 @@ const compare: [string, string, string][] = [
         <h2>What Tiffin adds to Xous</h2>
         <p class="muted">
           The Dabao runs <a href="https://github.com/betrusted-io/xous-core">Xous</a>, a microkernel OS.
-          Tiffin adds an app platform on top: identities, keys, permissions and installs at runtime.
+          Tiffin adds app identities, keys, permissions and the ability to install apps at runtime.
         </p>
       </div>
-      <div class="compare card">
-        <table>
-          <thead>
-            <tr><th scope="col"></th><th scope="col">Apps on stock Xous</th><th scope="col" class="us">Tiffin apps</th></tr>
-          </thead>
-          <tbody>
-            {compare.map(([what, xous, tiffin]) => (
-              <tr><th scope="row">{what}</th><td class="muted">{xous}</td><td class="us">{tiffin}</td></tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      <p class="small faint note">Stock Xous: xous-core for the Dabao as of November 2026. <a href="/docs/get-started/tiffin-and-xous/">How Tiffin compares</a></p>
+      <details>
+        <summary>Compare all features <Icon name="chevron-down" size={18} /></summary>
+        <div class="compare card">
+          <table>
+            <thead>
+              <tr><th scope="col"></th><th scope="col">Apps on stock Xous</th><th scope="col" class="us">Tiffin apps</th></tr>
+            </thead>
+            <tbody>
+              {compare.map(([what, xous, tiffin]) => (
+                <tr><th scope="row">{what}</th><td class="muted">{xous}</td><td class="us">{tiffin}</td></tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </details>
+      <p class="small faint note">Compared with xous-core for the Dabao as of November 2026. <a href="/docs/get-started/tiffin-and-xous/">How Tiffin compares</a></p>
     </div>
   </section>
 
@@ -159,6 +162,7 @@ const compare: [string, string, string][] = [
         <Icon name="terminal" />
         <h3>From a terminal</h3>
         <p class="muted">The <code>tiffin</code> command and its full-screen interface do everything the manager does, and run an SSH agent.</p>
+        <code>uv tool install tiffin</code>
         <a href="/docs/get-started/quickstart-cli/">Install the CLI</a>
       </div>
       <div class="way card">
