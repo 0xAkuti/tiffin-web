@@ -6,7 +6,7 @@
   import { defaultName, type UsageView } from "../lib/tiffin/core";
   import UsageBars from "../lib/ui/UsageBars.svelte";
   import { firmwareFlow } from "../lib/firmware.svelte";
-  import { isNewer, latest, loadFirmware, type Build, type FirmwareRelease } from "../lib/tiffin/firmware";
+  import { candidate, isNewer, loadFirmware, type FirmwareRelease } from "../lib/tiffin/firmware";
   import Dialog from "../lib/ui/Dialog.svelte";
   import Icon from "../lib/ui/Icon.svelte";
   import InfoTip from "../lib/ui/InfoTip.svelte";
@@ -88,7 +88,7 @@
   $effect(() => {
     loadFirmware().then((l) => (published = l.releases), () => (published = []));
   });
-  const newest = $derived(s?.release ? latest(published, s.release.build as Build) : null);
+  const newest = $derived(s?.release ? candidate(published, s.release.build) : null);
   const update = $derived(newest && s?.release && isNewer(newest, s.release.version) ? newest : null);
 
   async function setStraight(straight: boolean) {
@@ -153,6 +153,10 @@
     <button class="btn quiet" onclick={() => session.disconnect()}><Icon name="logout" size={16} /><span class="hide-sm">Disconnect</span></button>
   {/snippet}
 </PageHeader>
+
+{#if s?.usb?.reconnect}
+  <div class="callout gap" role="status"><Icon name="board" /><span>Unplug your Dabao and plug it back in to apply USB changes.</span></div>
+{/if}
 
 {#if s?.release?.bench}
   <div class="callout danger gap" role="alert"><Icon name="alert" /><span>Bench firmware. Don't use it for real keys.</span></div>
@@ -259,6 +263,9 @@
       <span class="row-ico"><Icon name="board" /></span>
       <span class="row-text">
         <span>Tiffin {s.release?.version ?? ""}</span>
+        {#if s.usb}
+          <span class="sub">Connected as Tiffin{s.usb.active & 1 ? ", security key" : ""}{s.usb.active & 2 ? ", wallet" : ""}</span>
+        {/if}
         <span class="sub">
           {#if !s.release}Older version
           {:else if update}{update.version} is out

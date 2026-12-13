@@ -9,7 +9,7 @@
   import { session, message } from "../session.svelte";
   import { size } from "../format";
   import { defaultStart, openBoot1, type Boot1, type Boot1Audit } from "../tiffin/boot1";
-  import { downloadFirmware, isNewer, latest, loadFirmware, type Build, type FirmwareRelease } from "../tiffin/firmware";
+  import { downloadFirmware, appUsb, candidate, isNewer, loadFirmware, type FirmwareRelease } from "../tiffin/firmware";
   import { isLinux, UDEV_COMMAND } from "../platform";
   import CopyField from "./CopyField.svelte";
   import Dialog from "./Dialog.svelte";
@@ -22,9 +22,9 @@
   type Phase = "loading" | "intro" | "restarting" | "connect" | "port" | "checking" | "confirm" | "flashing" | "starting" | "done" | "error";
   let phase = $state<Phase>("loading");
   let error = $state("");
-  let releases = $state<FirmwareRelease[]>([]);
+  // Keep the selected image through the disconnect into boot1, even on a legacy wallet build.
+  let release = $state<FirmwareRelease | null>(null);
   let indexUrl = $state("");
-  let build = $state<Build>("default");
   let consent = $state(false);
   let straight = $state(true);
   /** the wait setting is known before connecting (shown on the intro), else asked of boot1 */
@@ -39,8 +39,6 @@
   const FIRMWARE = { none: "None", developer: "Developer firmware", factory: "Factory firmware" };
 
   const running = $derived(fresh ? null : (session.snapshot?.release ?? null));
-  const builds = $derived([...new Set(releases.map((r) => r.build))] as Build[]);
-  const release = $derived(latest(releases, build));
   // a running Tiffin can restart itself into the bootloader (a hold); else the person does it.
   // Decided when the dialog opens: the Dabao leaves USB on the way, and the page with it.
   let canRestart = $state(false);
@@ -60,6 +58,7 @@
 
   async function prepare() {
     phase = "loading";
+    release = null;
     error = "";
     consent = false;
     board = null;
@@ -72,12 +71,9 @@
     keepWait = false;
     try {
       const l = await loadFirmware();
-      releases = l.releases;
+      release = candidate(l.releases, running?.build);
       indexUrl = l.url;
-      const have = [...new Set(l.releases.map((r) => r.build))];
-      const runningBuild = session.snapshot?.release?.build;
-      build = (!fresh && runningBuild && have.includes(runningBuild as Build) ? runningBuild : have.includes("default") ? "default" : have[0]) as Build;
-      if (!have.length) throw new Error("No firmware has been published here yet");
+      if (!release) throw new Error("No compatible firmware has been published here yet");
       phase = "intro";
     } catch (e) {
       error = message(e);
@@ -183,7 +179,7 @@
   </label>
 {/snippet}
 
-<Dialog bind:open title={fresh ? "Install Tiffin" : "Update the firmware"} subtitle={release ? `Tiffin ${release.version}${builds.length > 1 || build !== "default" ? ` (${build === "ledger" ? "wallet" : "standard"} build)` : ""}` : ""}>
+<Dialog bind:open title={fresh ? "Install Tiffin" : "Update the firmware"} subtitle={release ? `Tiffin ${release.version}` : ""}>
   {#if phase === "loading"}
     <div class="center"><span class="spinner"></span><span class="muted">Looking for firmware…</span></div>
   {:else if phase === "error"}
@@ -199,12 +195,8 @@
         <span class="muted">Your apps, data and keys stay.</span>
       </p>
     {/if}
-    {#if builds.length > 1}
-      <fieldset class="builds">
-        <legend class="label">Build</legend>
-        <label><input type="radio" bind:group={build} value="default" /> Standard</label>
-        <label><input type="radio" bind:group={build} value="ledger" /> Wallet <InfoTip>Adds Ledger support, so wallet apps and websites can use the Dabao.</InfoTip></label>
-      </fieldset>
+    {#if appUsb(release.version)}
+      <p class="small">Installed apps choose the USB connection. With Ethereum installed, your computer sees a Ledger. You may need to select your Dabao again.</p>
     {/if}
     {#if straightKnown}{@render straightAway()}{/if}
     <p class="faint small">{size(release.size)}</p>
@@ -286,7 +278,7 @@
       <button class="btn primary" onclick={finish}>{session.connected ? "Done" : "Connect"}</button>
     {:else if phase === "error"}
       <button class="btn" onclick={() => (open = false)}>Close</button>
-      <button class="btn primary" onclick={() => (release && releases.length ? (phase = "connect") : prepare())}>Try again</button>
+      <button class="btn primary" onclick={() => (release ? (phase = "connect") : prepare())}>Try again</button>
     {/if}
   {/snippet}
 </Dialog>
@@ -321,24 +313,6 @@
     display: flex;
     align-items: center;
     gap: 6px;
-  }
-  .builds {
-    border: 0;
-    margin: 0;
-    padding: 0;
-    display: grid;
-    gap: 6px;
-  }
-  .builds label {
-    display: flex;
-    gap: 8px;
-    align-items: center;
-  }
-  .label {
-    font-size: 0.78rem;
-    font-weight: 600;
-    color: var(--ink-3);
-    margin-bottom: 4px;
   }
   .steps {
     margin: 0;

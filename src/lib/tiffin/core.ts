@@ -56,6 +56,7 @@ export interface AppView {
 }
 
 export interface Snapshot {
+  usb: dev.UsbStatus | null;
   apps: AppView[];
   firmware: AppView[];
   storedCount: number;
@@ -279,6 +280,7 @@ export class Tiffin {
       paired: !!mineHex && owners.includes(mineHex),
       origin,
       release: table.firmware,
+      usb: table.usb,
       bootWait: table.bootWait,
     };
   }

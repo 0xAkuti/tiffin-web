@@ -9,7 +9,7 @@ import { DeviceGone, NoAnswer, type Link, type OutFrame } from "./transport";
 export const VENDOR_ID = 0x1d50;
 export const PRODUCT_ID = 0x6197; // Xous on a Dabao (bootloader: 0x6196)
 export const USAGE_PAGE = 0xff42;
-// firmware built with ledger-compat (tiffin docs/eth.md): Ledger's ids, the frames interface
+// wallet mode (tiffin docs/eth.md): Ledger's ids, the frames interface
 // with a Ledger's usage page; told from a real Ledger by its product name
 const LEDGER_COMPAT = { vendorId: 0x2c97, productId: 0x5011, usagePage: 0xffa0 };
 const LEDGER_COMPAT_PRODUCT = "Tiffin Dabao";

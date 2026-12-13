@@ -43,7 +43,15 @@ export interface StoppedApp {
   restartIn: number | null;
 }
 
+/** Mask bits 1 and 2 mean security key and wallet. An owner swap can keep the mask. */
+export interface UsbStatus {
+  active: number;
+  next: number;
+  reconnect: boolean;
+}
+
 export interface AppTable {
+  usb: UsbStatus | null;
   apps: DeviceApp[];
   stopped: StoppedApp[];
   /** Tiffin's firmware version (a date) and build, if it says; `bench`: a development build whose
@@ -57,11 +65,15 @@ export interface AppTable {
 
 export async function deviceApps(t: Transport): Promise<AppTable> {
   const text = fromAscii(await t.request(ROUTER, utf8("apps")));
-  const out: AppTable = { apps: [], stopped: [], room: null, firmware: null, bootWait: null };
+  const out: AppTable = { usb: null, apps: [], stopped: [], room: null, firmware: null, bootWait: null };
   for (const line of text.split(/\r?\n/)) {
     const f = line.split(" ");
     if (f[0] === "-" && f[1] === "firmware" && (f.length === 4 || f.length === 5)) {
       out.firmware = { version: f[2], build: f[3], bench: f[4] === "bench" };
+      continue;
+    }
+    if (/^- usb [0-3] [0-3] [01]$/.test(line)) {
+      out.usb = { active: Number(f[2]), next: Number(f[3]), reconnect: f[4] === "1" };
       continue;
     }
     if (f[0] === "-" && f[1] === "bootwait" && f.length === 3) {
@@ -218,6 +230,7 @@ const STORE_STATUS: Record<number, string> = {
   15: "This backup belongs to another Dabao, or is damaged",
   16: "That isn't this Dabao's recovery phrase",
   17: "Another app on the Dabao already uses this wallet",
+  18: "Another installed app already provides this USB connection",
 };
 /** Store answer to `SETUP_VERIFY`: not the device's phrase. */
 const WRONG_PHRASE = 16;

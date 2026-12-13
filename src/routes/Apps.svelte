@@ -47,6 +47,10 @@
   <div class="callout danger gap" role="alert"><Icon name="alert" /><span>{session.error}</span></div>
 {/if}
 
+{#if s?.usb?.reconnect}
+  <div class="callout gap" role="status"><Icon name="board" /><span>Unplug your Dabao and plug it back in to apply USB changes.</span></div>
+{/if}
+
 {#if s?.release?.bench}
   <div class="callout danger gap" role="alert"><Icon name="alert" /><span>Bench firmware. Don't use it for real keys.</span></div>
 {/if}

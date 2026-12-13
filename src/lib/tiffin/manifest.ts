@@ -48,7 +48,7 @@ export const PERM_INFO: Record<string, PermInfo> = {
   "user-presence": { title: "Touch approval", line: "Can ask you to touch the Dabao to approve something", icon: "pointer" },
   fido: { title: "Security key", line: "Signs you in to websites with passkeys", icon: "fingerprint" },
   storage: { title: "Storage", line: "Keeps private data on the Dabao", icon: "database" },
-  "ledger-hid": { title: "Wallet connection", line: "Wallet apps and websites can use it as a hardware wallet", icon: "wallet" },
+  "ledger-hid": { title: "Wallet connection", line: "The whole Dabao appears as a Ledger to your computer after you plug it back in", icon: "wallet" },
   "host-console": { title: "Console", line: "Uses the Dabao's console (built-in apps only)", icon: "terminal" },
   reset: { title: "Restart", line: "Can restart the Dabao (built-in apps only)", icon: "power" },
   "keystore-admin": { title: "All keys", line: "Raw access to the Dabao's keys (built-in apps only)", icon: "key", sensitive: true },

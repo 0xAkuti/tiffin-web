@@ -4,6 +4,7 @@
   import { session, message } from "../session.svelte";
   import { downloadEntry, type CatalogApp } from "../tiffin/catalog";
   import type { InstallPlan } from "../tiffin/core";
+  import { permNames } from "../tiffin/manifest";
   import { Package, linkText } from "../tiffin/package";
   import { catalog } from "../catalog.svelte";
   import { go } from "../router.svelte";
@@ -142,6 +143,12 @@
         <div class="callout warn"><Icon name="alert" /><span>{w}</span></div>
       {/each}
       <Permissions bits={p.permissions} wallets={p.wallets} />
+      {#if session.snapshot?.usb && permNames(p.permissions).includes("ledger-hid")}
+        <p class="small">Install this app and reconnect to make the whole Dabao appear as a Ledger. A temporary install cannot do this.</p>
+      {/if}
+      {#if session.snapshot?.usb && permNames(p.permissions).includes("fido")}
+        <p class="small">Install this app and reconnect to use it as a security key. A temporary install cannot do this.</p>
+      {/if}
       <dl class="facts">
         {#if fp}
           <div><dt><Icon name="memory" size={15} /> Memory</dt><dd>{kib(fp.keptRam)}</dd></div>
@@ -163,7 +170,10 @@
     {:else if phase === "done"}
       <div class="done">
         <span class="big"><Icon name="check" size={26} /></span>
-        <p><strong>{title} is ready</strong></p>
+        <p><strong>{title} {keptIt ? "is installed" : "is running"}</strong></p>
+        {#if session.snapshot?.usb?.reconnect}
+          <p>Unplug your Dabao and plug it back in to apply USB changes.</p>
+        {/if}
         <p class="muted small">{keptIt ? "It starts with your Dabao." : "It runs until the Dabao restarts."}</p>
       </div>
     {/if}

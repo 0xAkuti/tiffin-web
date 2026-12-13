@@ -7,7 +7,7 @@
 import { FirmwareError, uf2Blocks, type Uf2Block } from "./boot1";
 import { SITE_ROOT } from "../site";
 
-/** `default`: the frames interface; `ledger`: also answers wallets as a Ledger (docs/eth.md) */
+/** New releases use default. Older lists may include a separate wallet build. */
 export type Build = "default" | "ledger";
 
 export interface FirmwareRelease {
@@ -50,6 +50,16 @@ export async function loadFirmware(url = FIRMWARE_INDEX): Promise<{ url: string;
 /** The newest release of a build. */
 export function latest(releases: FirmwareRelease[], build: Build): FirmwareRelease | null {
   return releases.filter((r) => r.build === build).sort((a, b) => compareVersions(b.version, a.version))[0] ?? null;
+}
+
+export const appUsb = (version: string) => compareVersions(version, "2026.12.13.2") >= 0;
+
+/** Stay on the running build on old mirrors. Both upgrade to the same image. */
+export function candidate(releases: FirmwareRelease[], runningBuild?: string): FirmwareRelease | null {
+  const legacy = runningBuild === "ledger" ? "ledger" : "default";
+  return releases
+    .filter((r) => r.build === (appUsb(r.version) ? "default" : legacy))
+    .sort((a, b) => compareVersions(b.version, a.version))[0] ?? null;
 }
 
 /** Whether `r` is newer than what the Dabao runs (`null`: firmware that doesn't say: older). */
