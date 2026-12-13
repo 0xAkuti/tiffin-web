@@ -6,6 +6,7 @@
   import { Package, linkText } from "../lib/tiffin/package";
   import { AGE_APP_ID } from "../lib/tiffin/age";
   import { readFile, kib, minutes } from "../lib/format";
+  import { appArt } from "../lib/ui/appArt";
   import AppIcon from "../lib/ui/AppIcon.svelte";
   import Icon from "../lib/ui/Icon.svelte";
   import Dialog from "../lib/ui/Dialog.svelte";
@@ -162,11 +163,11 @@
     <p class="muted">This app isn’t on your Dabao any more.</p>
   {/if}
 {:else}
-  <PageHeader title={a.title} back={href("")}>
-    {#snippet lead()}<AppIcon appId={a.appId} devKey={a.devKey} title={a.title} size={44} />{/snippet}
+  <PageHeader title={a.title} back={href("")} accent={appArt(a.appId, a.devKey)?.color ?? "var(--brand)"}>
+    {#snippet lead()}<AppIcon appId={a.appId} devKey={a.devKey} title={a.title} size={56} />{/snippet}
     {#snippet actions()}
       {#if update}
-        <button class="btn brand" onclick={() => (installing = true)}><Icon name="update" size={16} /> Update</button>
+        <button class="btn brand" aria-label="Update" onclick={() => (installing = true)}><Icon name="update" size={16} /><span class="update-label">Update</span></button>
       {/if}
       {#if guide}
         <a class="btn quiet icon guide" href={guide} target="_blank" rel="noopener" aria-label="Guide for {a.title}" title="Guide"><Icon name="book" size={18} /></a>
@@ -175,7 +176,7 @@
     {/snippet}
     {#snippet below()}
       <span class="badge {a.state === 'running' ? 'ok' : 'warn'}"><span class="dot"></span>{session.isStarting(a) ? "Starting…" : a.status}</span>
-      <span class="faint small">{a.version}</span>
+      <span class="faint small mono">{a.version}</span>
       {#if a.touchLeft}<span class="badge brand"><Icon name="unlock" size={12} /> Unlocked · {minutes(a.touchLeft)}</span>{/if}
     {/snippet}
   </PageHeader>
@@ -285,6 +286,9 @@
 {/if}
 
 <style>
+  @media (max-width: 660px) {
+    .update-label { display: none; }
+  }
   .spinner {
     width: 14px;
     height: 14px;

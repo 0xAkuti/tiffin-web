@@ -566,9 +566,6 @@ input[type="radio"] {
   gap: 12px;
   min-height: 56px;
   padding: 10px 14px;
-  border: 0;
-  border-top: 1px solid var(--line);
-  background: none;
   color: inherit;
   font: inherit;
   text-align: left;
@@ -576,8 +573,13 @@ input[type="radio"] {
   width: 100%;
 }
 
-.row:first-child {
-  border-top: 0;
+.row:not(.card) {
+  border: 0;
+  background: none;
+}
+
+.row:not(.card, :first-child) {
+  border-top: 1px solid var(--line);
 }
 
 button.row,

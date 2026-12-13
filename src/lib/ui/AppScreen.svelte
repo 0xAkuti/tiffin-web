@@ -258,17 +258,19 @@
   const extra = $derived(screen.columns.filter((c) => c !== nameCol && c !== codeCol && !c.countdown));
 </script>
 
-<div class="toolbar">
-  <span class="count faint small">{loaded && rows.length ? `${rows.length} ${(listCmd.label ?? "items").toLowerCase()}` : ""}</span>
-  {#if addCmd}
-    <button class="btn" onclick={() => (adding = true)}><Icon name="plus" size={16} /> {addCmd.label ?? "Add"}</button>
-  {/if}
-  {#if refreshCmd && rows.length}
-    <button class="btn primary" onclick={refresh} disabled={busy}>
-      <Icon name={refreshCmd.touch ? "hand" : "refresh"} size={16} /> {screen.refresh?.label ?? refreshCmd.label ?? "Refresh"}
-    </button>
-  {/if}
-</div>
+{#if rows.length}
+  <div class="toolbar">
+    <span class="count faint small">{loaded && rows.length ? `${rows.length} ${(listCmd.label ?? "items").toLowerCase()}` : ""}</span>
+    {#if addCmd}
+      <button class="btn" onclick={() => (adding = true)}><Icon name="plus" size={16} /> {addCmd.label ?? "Add"}</button>
+    {/if}
+    {#if refreshCmd && rows.length}
+      <button class="btn primary" onclick={refresh} disabled={busy}>
+        <Icon name={refreshCmd.touch ? "hand" : "refresh"} size={16} /> {screen.refresh?.label ?? refreshCmd.label ?? "Refresh"}
+      </button>
+    {/if}
+  </div>
+{/if}
 
 {#if error}
   <div class="callout danger"><Icon name="alert" /><span>{error}</span></div>
@@ -281,11 +283,11 @@
     {#if addCmd}<button class="btn primary" onclick={() => (adding = true)}><Icon name="plus" size={16} /> {addCmd.label ?? "Add"}</button>{/if}
   </div>
 {:else}
-  <ul class="group list">
+  <ul class="list" class:codes={!!codeCol && (screen.actions?.length ?? 0) <= 1}>
     {#each rows as row (String(row[screen.key]))}
       {@const k = String(row[screen.key])}
       {@const code = value(row, codeCol)}
-      <li class="row" class:live={!!fresh[k]}>
+      <li class="row card" class:live={!!fresh[k]}>
         <span class="row-text">
           <span class="nm">{value(row, nameCol)}</span>
           {#if extra.length}<span class="sub">{extra.map((c) => value(row, c)).filter(Boolean).join(" · ")}</span>{/if}
@@ -293,7 +295,7 @@
         {#if codeCol}
           {#if code}
             <button class="code" onclick={() => copy(row)} title="Copy" aria-label="Copy code for {k}">
-              {copiedKey === k ? "Copied" : grouped(code)}
+              {copiedKey === k ? "Copied" : grouped(code)}<Icon name={copiedKey === k ? "check" : "copy"} size={16} />
             </button>
           {:else}
             <span class="code hidden" aria-label="Hidden">••• •••</span>
@@ -369,42 +371,62 @@
 <style>
   .toolbar {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 8px;
     margin-bottom: 12px;
   }
   .count {
     flex: 1;
+    font-weight: 550;
   }
   .list {
+    display: grid;
+    gap: 14px;
     list-style: none;
     margin: 0;
     padding: 0;
   }
+  .codes { grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); }
   .list .row {
     min-height: 64px;
     padding: 8px 8px 8px 16px;
   }
+  .codes .row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 10px 6px;
+    padding: 13px 18px 18px;
+  }
+  .codes .nm { font-size: 1rem; font-weight: 620; }
+  .codes .act { grid-row: 1; grid-column: 2; }
+  .codes .code { grid-row: 2; grid-column: 1; }
+  .codes .ring { grid-row: 2; grid-column: 2; justify-self: center; }
   .nm {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+  .codes .nm { white-space: normal; overflow-wrap: anywhere; }
   .code {
     border: 0;
     background: none;
-    padding: 4px 8px;
+    display: flex;
+    align-items: center;
+    justify-self: start;
+    gap: 10px;
+    padding: 6px 0;
     border-radius: var(--r-sm);
     color: var(--ink);
-    font: 600 1.5rem/1 var(--mono);
+    font: 600 clamp(1.5rem, 3vw, 1.95rem)/1 var(--mono);
     letter-spacing: 0.02em;
     font-variant-numeric: tabular-nums;
     cursor: pointer;
     min-width: 6.2ch;
     text-align: right;
   }
-  .code:hover {
-    background: var(--surface-2);
+  button.code:hover {
+    background: var(--brand-soft);
   }
   .live .code {
     color: var(--brand);
@@ -417,13 +439,13 @@
   .ring {
     --p: 0;
     position: relative;
-    width: 26px;
-    height: 26px;
+    width: 36px;
+    height: 36px;
     flex: none;
     border-radius: 50%;
     display: grid;
     place-items: center;
-    background: conic-gradient(var(--brand) calc(var(--p) * 1%), var(--surface-3) 0);
+    background: conic-gradient(var(--signal) calc(var(--p) * 1%), var(--surface-3) 0);
     opacity: 0.25;
     transition: opacity 0.2s;
   }
@@ -439,8 +461,7 @@
   }
   .ring span {
     position: relative;
-    font-size: 0.68rem;
-    font-weight: 650;
+    font: 650 .8rem var(--mono);
     color: var(--ink-2);
     font-variant-numeric: tabular-nums;
   }
@@ -463,6 +484,7 @@
     margin: 10px 4px 0;
   }
   .empty {
+    background: var(--surface);
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -482,8 +504,8 @@
     width: 52px;
     height: 52px;
     border-radius: 15px;
-    background: var(--surface-2);
-    color: var(--ink-3);
+    background: color-mix(in srgb, var(--signal) 12%, var(--surface));
+    color: var(--signal-ink);
   }
   .sk {
     height: 14px;
