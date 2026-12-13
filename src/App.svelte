@@ -71,7 +71,7 @@
 {#if session.connected}
   <div class="frame">
     <aside class="side" aria-label="Tiffin">
-      <a class="brand" href={href("")}><Logo size={24} /><span>Tiffin</span></a>
+      <a class="wordmark" href={href("")}><Logo size={30} /><span>Tiffin</span></a>
       <nav class="nav" aria-label="Main">
         <a href={href("")} class:on={r.name === "apps"} aria-current={r.name === "apps" ? "page" : undefined}><Icon name="grid" /> Apps</a>
         <a href={href("get")} class:on={r.name === "get"} aria-current={r.name === "get" ? "page" : undefined}><Icon name="bag" /> Get apps</a>
@@ -107,7 +107,7 @@
     </aside>
 
     <header class="mbar">
-      <a class="brand" href={href("")}><Logo size={22} /><span>Tiffin</span></a>
+      <a class="wordmark" href={href("")}><Logo size={27} /><span>Tiffin</span></a>
       <HelpLink page="" label="Docs" />
     </header>
 
@@ -137,7 +137,7 @@
 {:else}
   <div class="plain">
     <header class="pbar">
-      <a class="brand" href={href("")}><Logo size={22} /><span>Tiffin</span></a>
+      <a class="wordmark" href={href("")}><Logo /><span>Tiffin</span><span class="manager">Manager</span></a>
       <span class="pbar-end">
         <a class="btn sm quiet" href={docsUrl()} target="_blank" rel="noopener"><Icon name="book" size={15} /> Docs</a>
         {#if open && session.status !== "unsupported"}
@@ -181,17 +181,6 @@
 <Toasts />
 
 <style>
-  .brand {
-    display: inline-flex;
-    align-items: center;
-    gap: 9px;
-    color: var(--ink);
-    text-decoration: none;
-    font-weight: 650;
-    font-size: 1.02rem;
-    letter-spacing: -0.01em;
-  }
-
   /* --- connected: sidebar + main --- */
   .frame {
     min-height: 100dvh;
@@ -241,7 +230,7 @@
     font-weight: 550;
   }
   .tabs a.on {
-    color: var(--ink);
+    color: var(--brand);
   }
   .ti {
     position: relative;
@@ -256,7 +245,7 @@
   @media (min-width: 960px) {
     .frame {
       display: grid;
-      grid-template-columns: 252px 1fr;
+      grid-template-columns: 252px minmax(0, 1fr);
     }
     .mbar,
     .tabs {
@@ -274,8 +263,8 @@
       background: var(--bg-sunk);
       overflow-y: auto;
     }
-    .side .brand {
-      padding: 4px 10px 18px;
+    .side .wordmark {
+      padding: 4px 10px 24px;
     }
     .main {
       padding: 40px var(--gutter) 64px;
@@ -295,7 +284,7 @@
     display: flex;
     align-items: center;
     gap: 10px;
-    height: 34px;
+    height: 40px;
     padding: 0 10px;
     border-radius: var(--r-sm);
     color: var(--ink-2);
@@ -312,18 +301,16 @@
   .nav a.on,
   .applist a.on,
   .device.on {
-    background: var(--surface);
-    color: var(--ink);
-    box-shadow:
-      var(--shadow-sm),
-      0 0 0 1px var(--line);
+    background: var(--brand-soft);
+    color: var(--brand);
+    font-weight: 620;
   }
   .label {
     margin: 18px 10px 6px;
     color: var(--ink-3);
-    font-size: 0.75rem;
-    font-weight: 600;
-    letter-spacing: 0.02em;
+    font: 600 0.7rem var(--mono);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
   }
   .name {
     flex: 1;
@@ -338,7 +325,10 @@
   }
   .device {
     height: auto;
-    padding: 10px;
+    padding: 12px;
+    border: 1px solid var(--line);
+    border-radius: var(--r);
+    background: var(--surface);
   }
   .dev-ico {
     display: grid;
@@ -396,11 +386,33 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    height: calc(60px + env(safe-area-inset-top, 0px));
-    padding: env(safe-area-inset-top, 0px) var(--gutter) 0;
-    max-width: 1080px;
+    height: calc(74px + env(safe-area-inset-top, 0px));
+    padding: env(safe-area-inset-top, 0px) max(var(--gutter), 50% - 576px) 0;
+    border-bottom: 1px solid var(--line);
+    background: var(--surface);
     width: 100%;
     margin: 0 auto;
+  }
+  .manager {
+    font-size: 1rem;
+    letter-spacing: -0.02em;
+    font-weight: 500;
+    color: var(--ink-2);
+    margin-left: 5px;
+    padding-left: 14px;
+    border-left: 1px solid var(--line-strong);
+  }
+  @media (max-width: 540px) {
+    .pbar {
+      height: calc(62px + env(safe-area-inset-top, 0px));
+    }
+    .pbar .wordmark, .mbar .wordmark {
+      font-size: 1.2rem;
+      gap: 6px;
+    }
+    .pbar:has(.pbar-end button) .manager {
+      display: none;
+    }
   }
   .plain .main {
     flex: 1;

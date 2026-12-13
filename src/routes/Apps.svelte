@@ -35,7 +35,7 @@
   }
 </script>
 
-<PageHeader title="Apps">
+<PageHeader title="Apps" subtitle={s ? `${apps.length} ${apps.length === 1 ? "app" : "apps"} on your Dabao` : ""}>
   {#snippet actions()}
     <button class="btn quiet icon" aria-label="Refresh" title="Refresh" onclick={() => session.refresh()} disabled={session.loading}>
       <span class="spin" class:on={session.loading}><Icon name="refresh" size={17} /></span>
@@ -132,23 +132,38 @@
     margin: 0;
     padding: 0;
     display: grid;
-    gap: 8px;
-    grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+    gap: 14px;
+    grid-template-columns: repeat(auto-fill, minmax(148px, 1fr));
   }
   .tile {
     display: flex;
     flex-direction: column;
     align-items: center;
     gap: 3px;
-    padding: 16px 8px 14px;
+    padding: 22px 10px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow-sm);
     border-radius: var(--r-lg);
     color: var(--ink);
     text-decoration: none;
     text-align: center;
-    transition: background 0.15s;
+    transition: border-color .15s, box-shadow .15s;
+  }
+  @media (max-width: 520px) {
+    .grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+  }
+  .tile.add {
+    background: transparent;
+    border: 1px dashed var(--line-strong);
+    box-shadow: none;
   }
   a.tile:hover {
-    background: var(--surface-2);
+    border-color: var(--brand);
+    box-shadow: var(--shadow);
   }
   a.tile:active .icon {
     transform: scale(0.95);
@@ -191,12 +206,8 @@
     width: 56px;
     height: 56px;
     border-radius: 16px;
-    border: 1.5px dashed var(--line-strong);
-    color: var(--ink-3);
-  }
-  .add:hover .plus {
-    border-color: var(--ink-3);
-    color: var(--ink);
+    background: var(--brand-soft);
+    color: var(--brand);
   }
   .add .title {
     color: var(--ink-2);

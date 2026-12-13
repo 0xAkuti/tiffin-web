@@ -19,32 +19,30 @@
   </div>
 {/snippet}
 
-<section class="hero">
-  <div class="art"><Board /></div>
-  <h1>Your Dabao, in the browser</h1>
-  <p class="lead muted">Install apps, use them, and keep your keys safe. Nothing to install.</p>
-
-  {#if session.status === "unsupported"}
-    <div class="callout warn note">
-      <Icon name="alert" />
-      <span>This browser doesn’t support USB devices. Use Chrome or Edge on a computer, or <a href={href("encrypt")}>encrypt a file</a> for a Dabao.</span>
+<section class="welcome">
+  <div class="connect card">
+    <div class="art"><Board labels={false} /></div>
+    <div class="intro">
+      <p class="status" role="status">
+        <span class="dot"></span>
+        {session.status === "unsupported" ? "USB unavailable" : session.status === "connecting" ? "Connecting…" : "Not connected"}
+      </p>
+      <h1>Your Dabao, in the browser</h1>
+      {#if session.status === "unsupported"}
+        <div class="callout warn">
+          <Icon name="alert" />
+          <span>This browser doesn’t support USB devices. Use Chrome or Edge on a computer to connect your Dabao.</span>
+        </div>
+      {:else}
+        <p class="lead muted">Plug in your Dabao with a USB data cable, then select it in the browser to manage your apps and keys.</p>
+        <button class="btn primary lg" onclick={() => session.connect()} disabled={session.status === "connecting"}>
+          <Icon name="usb" size={20} />
+          {session.status === "connecting" ? "Connecting…" : "Connect Dabao"}
+        </button>
+        <button class="link install" onclick={() => firmwareFlow.start(true)}>Install Tiffin on a Dabao <Icon name="arrow" size={16} /></button>
+      {/if}
     </div>
-  {:else}
-    <div class="cta">
-      <button class="btn primary lg" onclick={() => session.connect()} disabled={session.status === "connecting"}>
-        <Icon name="usb" />
-        {session.status === "connecting" ? "Connecting…" : "Connect Dabao"}
-      </button>
-    </div>
-    <p class="links small">
-      <button class="link" onclick={() => firmwareFlow.start(true)}>Install Tiffin on a Dabao</button>
-      <span aria-hidden="true">·</span>
-      <a href={href("get")}>Browse apps</a>
-      <span aria-hidden="true">·</span>
-      <a href={href("encrypt")}>Encrypt a file</a>
-      {#if RELAY}<span aria-hidden="true">·</span><button class="link" onclick={() => session.connectRelay()}>Dev relay</button>{/if}
-    </p>
-  {/if}
+  </div>
 
   {#if session.problem === "open"}
     <div class="help card" role="alert">
@@ -70,44 +68,171 @@
   {:else if session.error}
     <div class="callout danger note" role="alert"><Icon name="alert" /><span>{session.error}</span></div>
   {/if}
+
+  <nav class="links" aria-label="Without a device">
+    <a class="card" href={href("get")}>
+      <span class="ico"><Icon name="grid" size={20} /></span>
+      <span><strong>Browse apps</strong><span class="muted">Explore the app catalog</span></span>
+      <Icon name="next" size={18} />
+    </a>
+    <a class="card" href={href("encrypt")}>
+      <span class="ico"><Icon name="lock" size={20} /></span>
+      <span><strong>Encrypt a file</strong><span class="muted">Use a recipient’s public key</span></span>
+      <Icon name="next" size={18} />
+    </a>
+  </nav>
+
+  {#if RELAY && session.status !== "unsupported"}
+    <button class="link relay" onclick={() => session.connectRelay()}>Dev relay</button>
+  {/if}
 </section>
 
 <style>
-  .hero {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    text-align: center;
-    gap: 14px;
-    max-width: 560px;
-    margin: 6vh auto 0;
+  .welcome {
+    max-width: 880px;
+    margin: clamp(0px, 13vh - 60px, 90px) auto 0;
+  }
+  .connect {
+    display: grid;
+    grid-template-columns: 46% 1fr;
+    overflow: clip;
+    border-radius: var(--r-xl);
+    box-shadow: var(--shadow);
   }
   .art {
-    margin-bottom: 8px;
+    display: grid;
+    align-content: center;
+    background: var(--bg-sunk);
+    border-right: 1px solid var(--line);
+    padding: 18px;
+    overflow: clip;
   }
-  .art :global(svg) {
-    width: min(220px, 56vw);
+  .intro {
+    padding: clamp(28px, 4vw, 52px);
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 18px;
+  }
+  .status {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: var(--ink-3);
+    font: 550 12px var(--mono);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
+  .dot {
+    box-shadow: 0 0 0 4px var(--surface-2);
+    margin-left: 4px;
   }
   h1 {
-    font-size: clamp(1.9rem, 5vw, 2.6rem);
-    letter-spacing: -0.03em;
+    font-size: clamp(2rem, 3.2vw, 2.6rem);
+    letter-spacing: -0.05em;
+    font-weight: 680;
+    line-height: 1.08;
+    max-width: 14ch;
   }
   .lead {
-    text-wrap: balance;
-    font-size: 1.06rem;
-    max-width: 30em;
+    font-size: 1rem;
+    line-height: 1.6;
   }
-  .cta {
-    margin-top: 10px;
+  .btn {
+    margin-top: 8px;
+    --h: 48px;
+    width: 100%;
+    border-radius: 10px;
+    gap: 10px;
+  }
+  .install {
+    align-self: center;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+  .install:hover {
+    text-decoration: underline;
+    text-underline-offset: 4px;
   }
   .links {
-    display: flex;
-    gap: 8px;
-    align-items: center;
-    color: var(--ink-3);
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 18px;
+    margin-top: 20px;
   }
   .links a {
-    color: var(--ink-2);
+    display: flex;
+    align-items: center;
+    gap: 15px;
+    text-decoration: none;
+    padding: 20px 24px;
+    transition: border-color .15s, box-shadow .15s;
+  }
+  .links a:hover {
+    border-color: var(--brand);
+    box-shadow: var(--shadow);
+  }
+  .links strong {
+    display: block;
+    font-size: 1rem;
+    letter-spacing: -0.02em;
+    font-weight: 620;
+  }
+  .links .ico {
+    display: grid;
+    place-items: center;
+    width: 42px;
+    height: 42px;
+    flex: none;
+    border-radius: var(--r);
+    background: var(--brand-soft);
+    color: var(--brand);
+  }
+  .links a > :global(svg) {
+    margin-left: auto;
+    flex: none;
+    color: var(--ink-3);
+  }
+  .relay {
+    display: block;
+    margin: 20px auto;
+  }
+  @media (max-width: 760px) {
+    .welcome {
+      max-width: 500px;
+      margin-top: 0;
+    }
+    .connect, .links {
+      grid-template-columns: 1fr;
+    }
+    .art {
+      padding: 6px max(16px, 50% - 115px);
+      border-right: 0;
+      border-bottom: 1px solid var(--line);
+    }
+    .intro {
+      padding: 24px 20px;
+      align-items: center;
+      text-align: center;
+      gap: 14px;
+    }
+    h1 {
+      font-size: 1.9rem;
+      max-width: none;
+    }
+    .lead {
+      font-size: .94rem;
+    }
+    .links {
+      gap: 12px;
+      margin-top: 14px;
+    }
+    .links a {
+      gap: 12px;
+      font-size: .86rem;
+      padding: 14px;
+    }
   }
   .note {
     text-align: left;
