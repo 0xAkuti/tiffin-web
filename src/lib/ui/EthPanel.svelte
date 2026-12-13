@@ -95,9 +95,9 @@
 {#if error}
   <div class="callout danger"><Icon name="alert" /><span>{error}</span></div>
 {:else}
-  <div class="group">
+  <div class="accounts">
     {#each accounts as a (a.path)}
-      <div class="row">
+      <div class="row card">
         <span class="row-ico num">{a.n}</span>
         <span class="row-text">
           <code class="addr">{a.address}</code>
@@ -154,13 +154,16 @@
     color: var(--ink);
     box-shadow: var(--shadow-sm, 0 1px 2px oklch(0 0 0 / 0.1));
   }
+  .accounts { display: grid; gap: 10px; }
+  .accounts .row { padding: 16px; }
   .num {
-    font-variant-numeric: tabular-nums;
-    font-weight: 600;
-    color: var(--ink-3);
+    border-radius: 50%;
+    font: 600 .88rem var(--mono);
+    color: light-dark(#2247a8, #acc6ff);
+    background: light-dark(#e4ecff, #233151);
   }
   .addr {
-    font-size: 0.85rem;
+    font-size: 0.9rem;
     overflow-wrap: anywhere;
   }
   .more {

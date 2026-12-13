@@ -97,7 +97,7 @@
 {/if}
 
 <h2 class="group-title">Sign in to Nostr apps</h2>
-<div class="group">
+<div class="group signer">
   <div class="row">
     <span class="row-ico"><Icon name="broadcast" /></span>
     <span class="row-text">
@@ -204,6 +204,14 @@
 </details>
 
 <style>
+  .signer .row { padding: 20px 16px; }
+  .signer .row-ico {
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    color: light-dark(#812790, #e1a3ef);
+    background: light-dark(#f5e5fb, #40234c);
+  }
   .sk {
     height: 64px;
     border-radius: var(--r);

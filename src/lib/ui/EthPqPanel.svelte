@@ -706,7 +706,7 @@
     padding: 18px;
     border: 1px solid var(--line);
     border-radius: var(--r-xl, 18px);
-    background: var(--surface);
+    background: linear-gradient(120deg, var(--surface) 44%, light-dark(#ebebfc, #242441));
     box-shadow: var(--shadow-sm);
   }
   .hero p {
@@ -904,9 +904,6 @@
     font-size: 0.9rem;
     font-weight: 550;
     margin-bottom: 10px;
-  }
-  .more p {
-    margin: 10px 2px 0;
   }
   .spinner {
     width: 14px;

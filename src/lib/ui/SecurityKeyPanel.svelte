@@ -15,8 +15,8 @@
   }
 </script>
 
-<div class="group">
-  <div class="row">
+<div class="key">
+  <div class="row card">
     <span class="row-ico ok"><Icon name="shield" /></span>
     <span class="row-text">
       <span>Ready for websites</span>
@@ -24,17 +24,22 @@
     </span>
     <span class="row-end"><a class="btn sm" href="https://webauthn.io" target="_blank" rel="noopener">Try it <Icon name="external" size={14} /></a></span>
   </div>
-  <button class="row" onclick={copy}>
+  <button class="row card" onclick={copy}>
     <span class="row-ico"><Icon name="key" /></span>
     <span class="row-text">
       <span>Passkeys and PIN</span>
       <span class="sub">Manage in Chrome settings</span>
     </span>
-    <span class="row-end"><Icon name="copy" size={16} /></span>
+    <span class="row-end">Copy settings link <Icon name="copy" size={16} /></span>
   </button>
 </div>
 
 <style>
+  .key { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); }
+  .key .row { align-items: flex-start; flex-direction: column; padding: 24px; gap: 16px; }
+  .key .row-ico { width: 44px; height: 44px; border-radius: 14px; }
+  .key .row-text { font-size: 1.1rem; gap: 4px; }
+  .key .row-end { min-height: 32px; color: var(--brand); font-size: .88rem; }
   .ok {
     background: var(--ok-soft);
     color: var(--ok);

@@ -28,10 +28,11 @@
     display: flex;
     align-items: center;
     gap: 10px;
-    padding: 8px 8px 8px 12px;
+    padding: 12px 12px 12px 16px;
     border: 1px solid var(--line);
     border-radius: var(--r);
-    background: var(--bg-sunk);
+    background: var(--surface);
+    box-shadow: var(--shadow-sm);
     min-width: 0;
   }
   code {
@@ -49,7 +50,7 @@
   .wrap code {
     white-space: pre-wrap;
     word-break: break-all;
-    line-height: 1.55;
+    line-height: 1.65;
     padding: 3px 0;
   }
   .done {

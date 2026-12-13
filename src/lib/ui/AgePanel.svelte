@@ -184,8 +184,14 @@
 
 <style>
   .tabs {
-    margin-bottom: 16px;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 4px;
+    margin-bottom: 20px;
+    padding: 5px;
   }
+  .tabs button { justify-content: center; padding: 0 4px; height: 38px; }
+  .tabs button[aria-selected="true"] { color: light-dark(#6032b0, #c8b3ff); }
   .pane {
     display: flex;
     flex-direction: column;

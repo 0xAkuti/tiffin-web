@@ -31,6 +31,7 @@
       <button role="tab" aria-selected={!pq} onclick={() => (pq = false)}>Classic</button>
     </div>
   {/if}
+  <h2 class="caption">Public key</h2>
   <CopyField value={key} label="Public key" wrap />
   <p class="faint small hint">
     {#if pq && keys.pq}
@@ -47,7 +48,7 @@
 {/if}
 
 <h2 class="group-title">Sign in</h2>
-<div class="group">
+<div class="terminal">
   <div class="row">
     <span class="row-ico"><Icon name="terminal" /></span>
     <span class="row-text">
@@ -58,6 +59,11 @@
 </div>
 
 <style>
+  .caption { margin: 0 0 8px; }
+  .terminal { background: #192e32; color: #fff; padding: 12px; border-radius: var(--r-lg); }
+  .terminal .row-ico { color: #7de8cd; background: #28444b; }
+  .terminal .sub { color: #b4ccc9; }
+  .terminal code { color: #7de8cd; }
   .hint {
     margin: 8px 4px 0;
   }

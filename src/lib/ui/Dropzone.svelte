@@ -36,7 +36,7 @@
     <span class="txt"><strong>{file.name}</strong><span class="faint small">{size(file.size)}</span></span>
     <span class="change faint small">Change</span>
   {:else}
-    <Icon name="upload" size={20} />
+    <span class="upload"><Icon name="upload" size={24} /></span>
     <span><strong>{label}</strong> <span class="faint">or drop it here</span></span>
   {/if}
 </button>
@@ -49,11 +49,11 @@
     justify-content: center;
     gap: 10px;
     width: 100%;
-    min-height: 96px;
+    min-height: 164px;
     padding: 16px;
     border: 1.5px dashed var(--line-strong);
     border-radius: var(--r-lg);
-    background: var(--bg-sunk);
+    background: var(--surface);
     color: var(--ink-2);
     font: inherit;
     cursor: pointer;
@@ -61,8 +61,23 @@
       border-color 0.15s,
       background 0.15s;
   }
-  .dz:hover,
-  .dz.over {
+  .dz:not(.has) {
+    flex-direction: column;
+    background-image: radial-gradient(circle, var(--line) .8px, transparent 1px);
+    background-size: 15px 15px;
+  }
+  .upload {
+    display: grid;
+    place-items: center;
+    width: 52px;
+    height: 52px;
+    border-radius: 16px;
+    background: light-dark(#ebe6ff, #3a2a57);
+    color: light-dark(#6032b0, #c8b3ff);
+    box-shadow: var(--shadow);
+  }
+  .dz:not(.has):hover,
+  .dz.over:not(.has) {
     border-color: var(--brand);
     background: var(--brand-soft);
     color: var(--ink);
