@@ -28,7 +28,7 @@ A driver program on the computer runs every attack and checks each result indepe
 | Processes | End another app, map store pages into it, start a process | Services only |
 | Records | List and read other apps' records: accounts, passkeys | Records belong to the caller's identity; it sees none of the others' |
 | Interfaces | Take another app's USB interface or applet | Interfaces go by identity to the installed app that declares them; a second app declaring the same one can't be installed |
-| Interfaces | Type or click on the computer | Needs a declared keyboard, mouse or media keys, marked sensitive at install |
+| Interfaces | Type or click on the computer | Needs a declared keyboard, mouse or media keys, marked sensitive at install; keyboard and mouse reports also need a touch in the last 10 seconds, or the firmware refuses them |
 | Touch | Wait for a touch itself | Needs `user-presence` |
 | Touch | Take the touch pads' FIFOs from the BIO service | Needs `io` |
 | Touch | Fake touches while the computer asks for codes | Needs `host-console`; the Authenticator answers "no touch" |

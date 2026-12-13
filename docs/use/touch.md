@@ -62,6 +62,13 @@ can't get the keys, use another app, or keep the window open. To avoid this, tap
 or lock when your batch is done.
 :::
 
+## Typing and the pointer
+
+An app with a keyboard or a mouse, such as [Typer](/docs/apps/typer/) or [Mouse](/docs/apps/mouse/),
+can only type or move the pointer right after you touch PB1, or while you've unlocked it. It may keep
+going as long as it doesn't pause for more than 10 seconds. To stop it at once, touch PC1 or run
+`tiffin lock`.
+
 ## Why a touch matters
 
 The main threat a touch stops is a program on your computer using your keys behind your back. Every

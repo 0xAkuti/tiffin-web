@@ -29,6 +29,34 @@ match app.wait_for_press(20_000) {            // up to 30 s
 - **A PROG press disconnects USB** while held, so your reply after it is usually lost. The computer
   repeats the request, and the next wait within 10 seconds returns at once. With PB1, USB stays up.
 
+## Keyboard and mouse
+
+The firmware itself makes keyboard and mouse reports wait for the user. A report that presses a key
+or button, or moves the pointer or wheel, goes to the computer only:
+
+- within **10 seconds** of a touch your app waited for and got, or
+- within 10 seconds of your last such report, or
+- while your app is [unlocked](#let-a-hold-unlock-your-app).
+
+Otherwise `usb_send` returns `HidError::NeedsTouch` and nothing is sent. A report of all zeros, which
+releases everything, always goes. So ask for the touch first, then send without long pauses:
+
+```rust
+app.wait_for_press(20_000)?;                  // the user starts it
+for r in &reports {
+    loop {
+        match app.usb_send(0, r) {
+            Err(HidError::Busy) => std::thread::sleep(Duration::from_millis(5)),
+            other => { other?; break }
+        }
+    }
+}
+```
+
+`tiffin lock`, **Lock now** in the manager and any touch of PC1 end it at once: the next report gets
+`NeedsTouch`. Media keys don't need a touch. Without `user-presence`, a keyboard or mouse app can only
+release keys.
+
 ## Let a hold unlock your app
 
 For work the user starts in batches, such as decrypting a folder or signing a run of commits, let a

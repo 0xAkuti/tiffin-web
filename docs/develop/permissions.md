@@ -59,7 +59,9 @@ the firmware builds them. The app reaches each interface by the position of its 
 ([App API](/docs/reference/app-api/#usb-interfaces)).
 
 The install screen names each interface. Keyboard, mouse and media keys are marked sensitive:
-they act on the computer as the user would.
+they act on the computer as the user would. Keyboard and mouse reports also need a recent touch
+([Keyboard and mouse](/docs/develop/touch/#keyboard-and-mouse)), so such an app also asks for
+`user-presence`.
 
 - **One owner.** Only one installed app may be the security key, the Ledger, or an applet with a
   given AID (or one that starts it). Installing a second one is refused.

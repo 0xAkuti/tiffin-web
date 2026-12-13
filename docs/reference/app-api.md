@@ -44,11 +44,12 @@ Purposes are 1 to 32 characters of `[a-z0-9._-]`. Paths use `tiffin_app::h(i)` f
 | --- | --- |
 | `KeyError` | `NoIdentity`, `NoPermission`, `BadInput`, `NotReady`, `NoAnswer` |
 | `DataError` | `NoIdentity`, `NoPermission`, `BadInput`, `NotReady`, `NotFound`, `Full`, `WriteFailed`, `NoAnswer` |
-| `HidError` | `Timeout`, `Denied`, `TooLong`, `Hangup`, `Busy`, `Refused`, `NoAnswer` |
+| `HidError` | `Timeout`, `Denied`, `TooLong`, `Hangup`, `Busy`, `Refused`, `NeedsTouch`, `NoAnswer` |
 | `FrameError` | `Refused`, `Busy` |
 
 `HidError::Refused` means the user touched PC1. `Hangup` means USB was disconnected, as during a PROG
-press; the computer repeats its request.
+press; the computer repeats its request. `NeedsTouch` is a keyboard or mouse report sent without a
+recent touch ([Keyboard and mouse](/docs/develop/touch/#keyboard-and-mouse)).
 
 ## USB interfaces
 
@@ -71,7 +72,9 @@ loop {
 ```
 
 Answer every APDU: the reader waits up to 60 s for the reply, asking the computer for more time
-meanwhile. `TooLong` is a report longer than the interface's or a response over 258 bytes.
+meanwhile. A keyboard or mouse report that presses or moves anything needs a recent touch, or
+`usb_send` returns `NeedsTouch`; `usb_send` returns `Busy` while the computer hasn't taken the last
+report, so wait a few milliseconds and send it again. `TooLong` is a report longer than the interface's or a response over 258 bytes.
 
 ## Below the crate
 

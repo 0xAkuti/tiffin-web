@@ -40,6 +40,12 @@ checks that the caller runs from the store, its verified manifest has `usb`, and
 that declaration; the first such caller holds the interface until it is unloaded. A receive waits
 in usb-bao1x until a report arrives; unloading answers it `Denied`.
 
+A keyboard or mouse report that isn't all zeros (after the report ID) goes only if the app acts
+(`FidoPort::acting` in `fido.rs`): its last approved touch wait, or its last such report, was within
+`ACTING_MS` (10 s), or its touch window is open. Each one sent starts the 10 s again; otherwise the
+send answers `NEEDS_TOUCH` (8). The class comes from the declared report descriptor. `tiffin lock`
+and any refusal clear it for every app; unloading clears it for that app.
+
 The smart card reader (`ccid.rs`, `ccid_class.rs`) is CCID with short APDUs, one slot and a fixed
 ATR (`3B 86 80 01` "Tiffin" `3D`). A `SELECT` by name picks the applet by AID (a partial AID too)
 and goes to its app, which answers it; other APDUs go to the selected app; while the app works the

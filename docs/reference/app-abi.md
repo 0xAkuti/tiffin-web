@@ -160,7 +160,7 @@ Opcodes 1291 to 1294 use one page layout, 524 bytes:
 
 | Offset | Size | Field |
 | --- | --- | --- |
-| 0 | 4 | Code, as below; 7 Too long: a report longer than the interface's, or a response over 258 bytes |
+| 0 | 4 | Code, as below; 7 Too long: a report longer than the interface's, or a response over 258 bytes; 8 Needs touch: a keyboard or mouse report without a recent touch ([Keyboard and mouse](/docs/develop/touch/#keyboard-and-mouse)) |
 | 4 | 4 | In: the timeout in ms (0: don't wait, `0xFFFFFFFF`: for ever) |
 | 8 | 2 | The declaration index: in, which interface (receive, send); out, which one it came on, for an APDU the applet the computer selected |
 | 10 | 2 | Data length |
