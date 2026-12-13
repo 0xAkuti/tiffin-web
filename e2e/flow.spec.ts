@@ -256,7 +256,10 @@ test("pair, set up, install, use apps", async ({ page }) => {
 
   // remove age keys: it keeps no data here, so nothing to delete
   await page.goto("/?relay#/");
-  await page.locator(".grid .tile", { hasText: "age keys" }).click();
+  await expect(page.locator(".grid .tile", { hasText: "age keys" })).toBeVisible();
+  await page.keyboard.press("Control+k");
+  await page.getByRole("combobox", { name: "Find an app or page" }).fill("age keys");
+  await page.keyboard.press("Enter");
   await page.getByRole("button", { name: "More for age keys" }).click();
   await page.getByRole("menuitem", { name: /Remove/ }).click();
   await expect(page.getByText("It has no data on the Dabao.")).toBeVisible();
@@ -439,7 +442,9 @@ test("tour", async ({ page }) => {
   await page.goto("/?relay");
   await expect(page.locator(".grid .tile", { hasText: "Authenticator" })).toBeVisible();
   await shot(page, "11-apps");
-  await page.locator(".grid .tile", { hasText: "Authenticator" }).click();
+  await page.getByRole("button", { name: "Quick open" }).click();
+  await page.getByRole("combobox", { name: "Find an app or page" }).fill("auth");
+  await page.keyboard.press("Enter");
   await page.getByRole("button", { name: "Show codes" }).click();
   await expect(page.locator(".code").first()).toHaveText(/^\d{3} \d{3}$/);
   await shot(page, "08-totp-codes");
