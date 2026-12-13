@@ -13,10 +13,63 @@
 
 <div class="isolation wrap">
   <div class="tins" aria-hidden="true">
+    <svg class="materials" aria-hidden="true" width="0" height="0">
+      <defs>
+        <linearGradient id="enamel">
+          <stop stop-color="#021511" stop-opacity=".46"/>
+          <stop offset=".09" stop-color="#fff" stop-opacity=".04"/>
+          <stop offset=".17" stop-color="#fff" stop-opacity=".16"/>
+          <stop offset=".36" stop-color="#fff" stop-opacity=".03"/>
+          <stop offset=".65" stop-color="#001614" stop-opacity=".03"/>
+          <stop offset=".94" stop-color="#001614" stop-opacity=".38"/>
+          <stop offset="1" stop-color="#001614" stop-opacity=".53"/>
+        </linearGradient>
+        <linearGradient id="steel">
+          <stop stop-color="#5a726e"/><stop offset=".08" stop-color="#bdcdc5"/>
+          <stop offset=".16" stop-color="#f8fff8"/><stop offset=".32" stop-color="#92a9a4"/>
+          <stop offset=".62" stop-color="#e0eae5"/><stop offset=".83" stop-color="#849c96"/>
+          <stop offset=".96" stop-color="#546a68"/><stop offset="1" stop-color="#9daea7"/>
+        </linearGradient>
+        <linearGradient id="lid" x1="0" y1="0" x2=".6" y2="1">
+          <stop stop-color="#3eac95"/><stop offset="1" stop-color="#14826e"/>
+        </linearGradient>
+        <linearGradient id="inside" x2="0" y2="1">
+          <stop stop-color="#0e2625" stop-opacity=".6"/><stop offset="1" stop-color="#0e2625" stop-opacity=".14"/>
+        </linearGradient>
+      </defs>
+    </svg>
     {#each layers as layer,i}
-      <div class="tray" class:out={i===active} style:--paint={layer.color} style:z-index={3-i}>
-        {#if !i}<span class="handle"></span>{/if}
-        <div class="rim"></div>
+      <div class="tray" class:out={i===active} style:z-index={3-i}>
+        <!-- All rims share a 160 × 25 radius with the body. The barrel
+             follows the front half of each ellipse, including at the base. -->
+        <svg class="shell" viewBox="0 0 340 142" fill={layer.color}>
+          <path d="M10 28a160 25 0 0 0 320 0v77q0 11-13 15c-54 24-240 24-294 0q-13-4-13-15Z"/>
+          <path d="M10 28a160 25 0 0 0 320 0v77q0 11-13 15c-54 24-240 24-294 0q-13-4-13-15Z" fill="url(#enamel)"/>
+          <path d="M10 101a160 25 0 0 0 320 0v6a160 25 0 0 1-320 0Z" fill="url(#steel)"/>
+          <path d="M10 99a160 25 0 0 0 320 0" fill="none" stroke="#001615" stroke-opacity=".22" stroke-width="3"/>
+          <path d="M10 28a160 25 0 0 0 320 0v12a160 25 0 0 1-320 0Z" fill="#001815" opacity=".23"/>
+          <path d="M8 28a162 25 0 0 0 324 0v7a162 25 0 0 1-324 0Z" fill="url(#steel)"/>
+          <ellipse cx="170" cy="28" rx="162" ry="25" fill="#cedcd7" stroke="#f7fcf6" stroke-width="1.5"/>
+          {#if i === 0}
+            <ellipse cx="170" cy="27" rx="154" ry="22" fill="url(#lid)"/>
+            <ellipse cx="170" cy="27" rx="136" ry="17" fill="none" stroke="#0a534a" stroke-opacity=".45" stroke-width="2"/>
+            <path d="M34 28a136 17 0 0 0 272 0" stroke="#effffb" stroke-opacity=".32" fill="none"/>
+            <ellipse cx="181" cy="31" rx="73" ry="6" fill="#08362f" opacity=".27"/>
+            {#each [114,226] as x}
+              <ellipse cx={x} cy="27" rx="18" ry="5" fill="#124b40"/>
+              <ellipse cx={x} cy="25" rx="18" ry="5" fill="url(#steel)"/>
+            {/each}
+            <path d="M114 24V-6Q114-24 132-24H208Q226-24 226-6V24" fill="none" stroke="#142f2d" stroke-width="15"/>
+            <path d="M109 19V-7Q109-29 132-29H208Q229-29 229-7V19" fill="none" stroke="#54716c" stroke-width="3"/>
+            {#each [114,226] as x}
+              <rect x={x-11} y="14" width="22" height="12" rx="3" fill="url(#steel)"/>
+              <circle cx={x} cy="20" r="2.7" fill="#465f58"/>
+            {/each}
+          {:else}
+            <ellipse cx="170" cy="28" rx="153" ry="21"/>
+            <ellipse cx="170" cy="28" rx="153" ry="21" fill="url(#inside)"/>
+          {/if}
+        </svg>
         <div class="face">
           <AppIcon appId={"io.github.0xakuti.tiffin."+layer.id} devKey={TIFFIN_DEVELOPER} title={layer.name} size={44} />
           <span>{layer.detail}</span>
@@ -49,39 +102,39 @@
   button :global(svg) { margin-left: auto; }
   button:hover,button[aria-expanded=true] .caption { color: var(--signal-ink); }
   .description { padding: 0 15px 20px 34px; font-size: 16px; }
-  .tins { position: relative; padding-top: 48px; }
+  .tins { position: relative; padding: 46px 0 16px; }
+  .materials { position: absolute; }
   .tins::after {
-    content: ""; display: block; height: 38px; width: 66%; margin: -18px auto 0;
-    background: #06120f44; filter: blur(15px); border-radius: 100%;
+    content: ""; position: absolute; left: 18%; bottom: 1%; height: 7%; width: 64%;
+    background: #051d1952; filter: blur(13px); border-radius: 50%;
   }
   .tray {
-    position: relative; width: min(74%, 312px); margin: auto;
-    color: white; transition: transform .42s var(--ease);
-    filter: drop-shadow(0 13px 10px #02141338);
+    position: relative;
+    width: min(85%, 340px);
+    margin-inline: auto;
+    container-type: inline-size;
+    color: white;
+    transition: transform .42s var(--ease);
+    filter: drop-shadow(0 10px 6px #02141335);
   }
-  .tray + .tray { margin-top: 18px; }
-  .tray.out { transform: translate(10%, -8px); }
-  .tray.out + .tray { transform: translateY(8px); }
-  .handle {
-    position: absolute; left: 30%; top: -55px; width: 40%; height: 54px;
-    border: 14px solid #213936; border-radius: 24px 24px 0 0; box-shadow: inset 0 3px #8f9e96;
-  }
-  .rim {
-    position: absolute; inset: -18px 0 auto; height: 50px; border-radius: 50%;
-    background: radial-gradient(ellipse, #ffffff1c 61%, #0003 63%, #ffffff38 65%,transparent 68%),var(--paint);
-    border: 2px solid #fff7;
-  }
+  .tray + .tray { margin-top: 6px; }
+  .tray.out { transform: translate(8%, -6%); }
+  .shell { display: block; width: 100%; overflow: visible; }
   .face {
-    position: relative; display: flex; align-items: center; justify-content: center; gap: 12px; font-size: clamp(14px,1.3vw,17px); font-weight: 560;
-    border-radius: 50% / 18%; height: 102px; padding-top: 9px;
-    background: linear-gradient(90deg, #0005, #fff2 14%, transparent 33%, #0001 68%, #0005 98%), var(--paint);
-    box-shadow: inset 0 4px #fff3, inset 0 -7px #0003, inset 0 -10px #fff3, 0 2px 0 #08161445;
+    position: absolute;
+    inset: 41% 15% 13%;
+    display: grid;
+    grid-template-columns: 13cqw 1fr 5cqw;
+    align-items: center;
+    gap: 4cqw;
+    font-size: 4.9cqw;
+    font-weight: 560;
   }
-
+  .face :global(.tin) { width: 13cqw; height: 13cqw; }
+  .face :global(svg:last-child) { width: 100%; }
   @media(max-width: 820px) {
     .isolation { grid-template-columns: 1fr; gap: 32px; }
     .tins { order: 2; }
-    .tray { width: min(85%, 290px); }
-    .face { height: 86px; }
+    .tray { width: min(85%, 286px); }
   }
 </style>
