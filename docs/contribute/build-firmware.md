@@ -47,8 +47,10 @@ bundle one.
    tools/xous-build dabao dabao-console --no-timestamp --kernel-feature debug-proc
    ```
 
-   For the Ledger-compatible build, which the [Ethereum app](/docs/apps/ethereum/) needs to work with
-   wallets that expect a Ledger, add `--feature usb-bao1x/ledger-compat`.
+   Both profiles use the USB functions declared by installed apps. Install
+   [Ethereum](/docs/apps/ethereum/) and reconnect to test Ledger support. On a bridge host
+   update `bridge/99-dabao.rules` before testing a bench build without a security key. Its
+   console moves to interface 1 when FIDO is absent.
 
    The first run builds the image `tiffin-xous-build` from `docker/xous-build.Dockerfile`, which takes a
    while. Cargo's downloads are cached in the Docker volume `tiffin-xous-cargo-home`.

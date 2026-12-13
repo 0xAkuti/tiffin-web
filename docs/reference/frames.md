@@ -12,9 +12,9 @@ on the Dabao's Tiffin HID interface.
 
 | | Value |
 | --- | --- |
-| USB ID | `1d50:6197`; `2c97:5011` in the Ledger-compatible build |
+| USB ID | `1d50:6197`; `2c97:5011` in wallet mode |
 | Interface | 0 |
-| HID usage page | `0xFF42`; `0xFFA0` in the Ledger-compatible build |
+| HID usage page | `0xFF42`; `0xFFA0` in wallet mode |
 | Reports | 64 bytes, both ways, no report IDs |
 
 On Linux, the interface is a hidraw node. Writes start with report number 0. Open it exclusively, so two
@@ -83,6 +83,7 @@ Further lines start with `-`:
 | Line | Meaning |
 | --- | --- |
 | `- firmware VERSION BUILD` | The firmware version and build |
+| `- usb ACTIVE NEXT RECONNECT` | Current and next USB masks (1 for FIDO, 2 for Ledger) and 1 if either provider changes. See [USB layouts](/docs/internals/router/) |
 | `- bootwait 0\|1` | Whether the bootloader waits for an update at power-on |
 | `- room BYTES` | RAM a new app could be given |
 | `- stopped ...` | An app that ended by itself: app ID, version, why, and its identity |

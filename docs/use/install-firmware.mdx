@@ -94,15 +94,18 @@ computer. Otherwise, use **PROG** while you plug the Dabao in.
 
 ### Firmware builds
 
-Each release comes in two builds:
+From firmware `2026.12.13.2`, one release works for both previous builds. Run
+`tiffin firmware update`. Existing signed apps stay installed and take effect on the next boot.
 
-| Build | USB identity | Use it for |
-| --- | --- | --- |
-| `default` | Tiffin (`1d50:6197`) | Everything except Ledger-compatible wallets |
-| `ledger` | Ledger (`2c97:5011`), named "Tiffin Dabao" | Wallets that support a Ledger, through the [Ethereum app](/docs/apps/ethereum/) |
+- Without a wallet provider, the Dabao uses `1d50:6197`.
+- With the [Ethereum app](/docs/apps/ethereum/) installed, the **whole device** uses
+  `2c97:5011` and appears as **Tiffin Dabao**. This can change the device you see after upgrading.
+  Select it again in the browser if asked.
+- The [Security key app](/docs/apps/security-key/) adds FIDO to either layout.
 
-Both builds have the same features otherwise. The CLI installs the build the Dabao runs; choose
-another with `tiffin firmware update --build ledger`.
+After installing or removing either provider, unplug the Dabao and plug it back in when prompted.
+Stopping an app leaves the USB layout in place. `tiffin firmware` shows the current connections.
+On older firmware only the separate wallet build provides Ledger support.
 
 ### Versions
 

@@ -5,7 +5,7 @@ sidebar:
   order: 2
 ---
 
-`tiffin install fido` turns the Dabao into a FIDO2 security key (CTAP 2.1). Browsers use it
+Installing `fido` and reconnecting turns the Dabao into a FIDO2 security key (CTAP 2.1). Browsers use it
 directly, with nothing to install on the computer:
 
 - **As a second factor** ("security key") on sites like GitHub and Google.
@@ -22,7 +22,7 @@ see below). Try it on webauthn.io.
 | `tiffin-fido` | tiffin-apps `apps/fido` (`io.github.0xakuti.tiffin.fido`, permissions `keys,fido,user-presence,storage`) | The app. Reads and writes CTAPHID reports, waits for touches, keeps its records. |
 | `tiffin-ctap` | tiffin-apps `libs/tiffin-ctap` | CTAPHID, CTAP 2.1, PIN protocols 1 and 2, and CBOR, with no syscalls (host tests: `cargo test -p tiffin-ctap`; `examples/sim.rs` runs it on a computer). |
 | Key service | keystore, `TiffinP256Public` / `TiffinP256Sign` / `TiffinRandom` (8202-8204) | Derives one P-256 key per credential and signs with it. The private key never leaves the key service. |
-| FIDO port | usb-bao1x `fido.rs` | Gives the FIDO HID interface (interface 1) to the one running app with `fido`. |
+| FIDO port | usb-bao1x `fido.rs` | Gives the FIDO HID interface (interface 1) to the verified installed provider selected at boot. |
 | Presence | usb-bao1x `presence.rs`, `touch.rs` | Turns a touch of PB1 (or a PROG press) into an approval for apps with `user-presence`. |
 | App data | keystore `appdata.rs` (8205) | The app's sealed records on the device: passkeys and the PIN ([App data](/docs/internals/app-data/)). |
 

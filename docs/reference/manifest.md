@@ -53,9 +53,9 @@ code_hash = SHA-512("tiffin.code.v1\0" || u32le(entry_point) || u32le(n_sections
 | 0 | `keys` | Keys, sealing and random bytes from the key service |
 | 1 | `usb-frames` | Frames from the USB router |
 | 2 | `user-presence` | Touch waits |
-| 3 | `fido` | The FIDO HID interface, one app at a time |
+| 3 | `fido` | Signed `fido-hid` declaration, one installed provider |
 | 4 | `storage` | App data records |
-| 5 | `ledger-hid` | The Ledger-compatible HID interface, one app at a time |
+| 5 | `ledger-hid` | Signed wallet declaration, one installed provider. Selects device-wide wallet IDs |
 | 6, 7 | | Unused; refused |
 | 8 | `host-console` | System only: the serial console, keystrokes |
 | 9 | `reset` | System only: restart the chip |

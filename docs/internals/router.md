@@ -13,17 +13,21 @@ had to be reached through the console, and the console saw its file keys.
 
 ## Transport: a vendor HID interface
 
-The Dabao's USB controller has 8 endpoint slots (EP1-EP4, each IN and OUT), and the image
-already used 6-7: keyboard HID, FIDO HID, console serial port. A second serial port needs 3
-and does not fit (tried: usb-bao1x failed at startup and the board had to be replugged).
-So on dabao the router has its own vendor HID interface, "Tiffin frames", in place of the boot
-keyboard, which nothing in Tiffin uses. It takes the keyboard's two slots.
+The controller provides four IN and four OUT endpoints. The router always takes one pair.
+A verified FIDO provider adds a second pair. Ledger shares the router's pair and selects its
+report descriptor and device IDs. A bench console takes two IN and one OUT. See the
+[layout table](/docs/concepts/usb-router/#usb-interfaces).
 
-| Interface | What |
-| --- | --- |
-| 0 | Tiffin frames (vendor usage page `0xFF42`), 64-byte reports both ways |
-| 1 | FIDO (unchanged, unused so far) |
-| 2-3 | console serial port (unchanged) |
+Before USB attaches, the router asks the key service for `store_op::USB`. It checks the developer
+signature and stored code hash for each provider. Each role belongs to one full 32-byte identity.
+A store with competing identities disables the affected role. A store read error leaves only the
+router and any bench console. The service checks that the caller started from the store, holds
+the permission and matches the selected identity. Unloading releases the PID.
+
+The `apps` reply includes `- usb ACTIVE NEXT RECONNECT`. The masks use 1 for FIDO and 2 for
+Ledger. `RECONNECT` is 1 if either owner changes, even when both masks are equal. A store
+change invalidates the cached next layout. The active layout lasts until the next boot.
+Hosts reading earlier firmware can omit this status.
 
 Why this over the alternatives:
 
@@ -31,7 +35,7 @@ Why this over the alternatives:
   stream (in-band `~` prefix, shared with log output, about 1 KiB at most, 256 bytes through
   the bridge).
 - Vendor commands on the FIDO interface would mix the router into traffic that browsers
-  and a later FIDO2 app own.
+  and the security key app own.
 - A bigger endpoint table in the controller driver is an unknown hardware limit and the
   riskiest change.
 
@@ -109,7 +113,7 @@ This is what the `tiffin` CLI will list.
 - **Bridge:** `tools/board frame < request.bin` → the gate's `frame` verb (`bridge/gate`). It
   checks the frame header and length, only runs in Xous mode, and writes only to
   `/dev/dabao-frames` if that node is on the same USB device as the console and its HID
-  report descriptor declares the Tiffin usage page (never the keyboard or FIDO interface). It
+  report descriptor declares the Tiffin or wallet usage page. It
   prints the reply with the same seq as `FRAME <hex>`. The gate log has no frame contents.
 - **Direct:** `age-plugin-tiffin` opens the hidraw node itself (`hid:/dev/dabao-frames`), with
   an exclusive `flock` so two host programs don't take each other's replies.

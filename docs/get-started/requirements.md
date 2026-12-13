@@ -47,12 +47,12 @@ user can use the Dabao, then unplug it and plug it back in:
 ```sh
 printf '%s\n' \
   'SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1d50", ATTRS{idProduct}=="6197", TAG+="uaccess"' \
-  'SUBSYSTEM=="hidraw", ATTRS{idVendor}=="2c97", ATTRS{idProduct}=="5011", TAG+="uaccess"' \
+  'SUBSYSTEM=="hidraw", ATTRS{idVendor}=="2c97", ATTRS{idProduct}=="5011", ATTRS{product}=="Tiffin Dabao*", TAG+="uaccess"' \
   'SUBSYSTEM=="tty", ATTRS{idVendor}=="1d50", ATTRS{idProduct}=="6196", TAG+="uaccess", ENV{ID_MM_DEVICE_IGNORE}="1"' \
   | sudo tee /etc/udev/rules.d/70-dabao.rules && sudo udevadm control --reload && sudo udevadm trigger
 ```
 
-The three lines cover Tiffin's USB interfaces (`1d50:6197`), the Ledger-compatible firmware build
+The three lines cover Tiffin's USB interfaces (`1d50:6197`), wallet mode
 (`2c97:5011`) and the Dabao's bootloader (`1d50:6196`), which the manager uses to install firmware.
 `tiffin doctor --udev-rule` prints the same rule.
 

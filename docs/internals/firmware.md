@@ -16,7 +16,7 @@ the file to the bridge's `flash` verb.
 
 ```sh
 tiffin firmware                      # version, build, whether a newer one is out, how it starts
-tiffin firmware update               # the newest of the build it runs; --from LIST|FILE.uf2, --build, --wait
+tiffin firmware update               # newest compatible image, optionally --from LIST|FILE.uf2 or --wait
 tiffin firmware start straight|wait  # whether the bootloader waits at every start (a hold of PB1)
 tiffin firmware boot                 # a Dabao waiting in its bootloader: start the firmware (as PROG does)
 ```
@@ -55,7 +55,7 @@ Changing it while Tiffin runs: manager op `0x2c` with mode 0 (no wait) or 1 (wai
 paired computer (`… ‖ 10 ‖ challenge ‖ SHA-512("tiffin.boot.v1" ‖ mode)`) after a 2-second hold;
 the key service turns only this counter (keystore op `BOOT`), never the others. Op `0x2c` alone
 answers whether the bootloader waits; the app list says it too (`- bootwait 0|1`), with the
-firmware's version and build (`- firmware 2026.12.10.1 ledger`).
+firmware's version and build (`- firmware 2026.12.13.2 default`).
 
 The bridge's board keeps waiting: the bridge reflashes it by restarting it into the bootloader.
 

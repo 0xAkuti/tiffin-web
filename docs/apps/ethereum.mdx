@@ -8,7 +8,7 @@ sidebar:
 import { Steps } from "@astrojs/starlight/components";
 
 The Ethereum app (`eth`) holds the Ethereum accounts of your recovery phrase and speaks Ledger's
-Ethereum app protocol. With the `ledger` build of the firmware, the Dabao shows up as a Ledger named
+Ethereum app protocol. After you install the app and reconnect, the Dabao shows up as a Ledger named
 "Tiffin Dabao", and wallets that support a Ledger use it without knowing it's a Dabao: MetaMask,
 Rabby, Ambire, Frame and Foundry's `cast --ledger`.
 
@@ -17,7 +17,7 @@ the device".
 
 ## Before you begin
 
-- Install the `ledger` firmware build: `tiffin firmware update --build ledger`. See
+- Update to firmware `2026.12.13.2` or newer with `tiffin firmware update`. See
   [Firmware builds](/docs/use/install-firmware/#firmware-builds).
 - On Linux, add the [udev rule](/docs/get-started/requirements/#linux-add-the-udev-rule). It covers the
   Ledger USB IDs.
@@ -27,6 +27,10 @@ the device".
 ```sh
 tiffin install eth
 ```
+
+Unplug your Dabao and plug it back in. The whole device now appears as **Tiffin Dabao**
+with Ledger USB IDs. Your browser may ask you to select it again. Removing Ethereum and
+reconnecting restores the usual Dabao IDs.
 
 ## Use it with a wallet
 
@@ -88,10 +92,10 @@ A Ledger shows what you sign. The Dabao can't, so your touch approves what the w
 the computer. Use the Dabao for amounts you can afford to lose to malware on that computer.
 :::
 
-## Without the Ledger firmware
+## Tiffin account requests
 
 The app also answers over Tiffin's own USB interface on any firmware build. The CLI and the manager use
-that path to list accounts, so `tiffin eth accounts` works on the `default` build too.
+that path to list accounts, so `tiffin eth accounts` works even before you reconnect.
 
 ## Related
 

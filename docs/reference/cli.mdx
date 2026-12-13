@@ -259,7 +259,7 @@ tiffin usage
 The Dabao's firmware: version, updates, how it starts.
 
 ```text
-tiffin firmware [--from SOURCE] [--build {default,ledger}] [--wait] [--force] [{status,update,start,boot}] [how]
+tiffin firmware [--from SOURCE] [--wait] [--force] [{status,update,start,boot}] [how]
 ```
 
 | Argument | Description |
@@ -267,7 +267,6 @@ tiffin firmware [--from SOURCE] [--build {default,ledger}] [--wait] [--force] [{
 | `ACTION` | One of `status`, `update`, `start`, `boot`. |
 | `HOW` | Start: straight (the default) or wait (in the bootloader, for developers) |
 | `--from SOURCE` | Update: a firmware list (index.json, path or https URL) or a .uf2 file |
-| `--build BUILD` | Update: which build (default: the one it runs) |
 | `--wait` | Update: keep waiting in the bootloader at every start |
 | `--force` | Update: install even if it isn't newer |
 

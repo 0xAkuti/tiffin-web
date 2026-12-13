@@ -9,6 +9,10 @@ sidebar:
 `tiffin install --ram` loads it until the next restart ([Loading apps at runtime](/docs/internals/runtime-load/)); `tiffin remove`
 removes it. Every change to the store is signed by a paired computer's key.
 
+From firmware 2026.12.13.2, a second identity requesting an installed USB role is refused
+with store error 18 before reclaiming any old version. Remove the conflicting provider first.
+Changing providers takes effect on the next boot. See [USB routing](/docs/internals/router/).
+
 ```sh
 tiffin pair [--name NAME]         # hold PB1 for 2 s: this computer may change what the Dabao keeps
 tiffin install totp               # stored and started (pairs first if needed)

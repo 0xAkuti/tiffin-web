@@ -14,7 +14,7 @@ software once the app is installed.
 | [SSH logins and signed git commits](/docs/guides/ssh-and-git/) | Security key, or SSH key | None, or `tiffin ssh-agent` for the SSH key app |
 | [Unlock a disk or a password manager](/docs/guides/unlock-with-passkey/) | Security key | None |
 | [Nostr apps](/docs/guides/nostr-apps/) | Nostr | The manager, or `tiffin nostr signer` |
-| [Ethereum wallets](/docs/apps/ethereum/) | Ethereum | None, with the `ledger` firmware build |
+| [Ethereum wallets](/docs/apps/ethereum/) | Ethereum | None after installing Ethereum and reconnecting |
 | [Smart wallets with a passkey](/docs/guides/passkey-wallets/) | Security key | None |
 | [Receive encrypted files](/docs/guides/receive-files/) | age keys | None for the sender |
 

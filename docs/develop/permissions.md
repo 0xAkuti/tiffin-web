@@ -23,10 +23,33 @@ permissions = ["keys", "usb-frames", "user-presence", "storage"]
 | `user-presence` | Wait for the user to touch PB1 (or press PROG) | Touch approval |
 | `storage` | Keep small records on the Dabao, sealed for the app | Storage |
 | `fido` | Be the Dabao's FIDO security key on the FIDO HID interface. One app at a time | Security key |
-| `ledger-hid` | Be the Dabao's Ledger-compatible HID interface, on the `ledger` firmware build. One app at a time | Wallet connection |
+| `ledger-hid` | Change the whole device’s USB identity so wallets see a Ledger. One installed provider | Wallet connection |
 
 Ask only for what the app needs. Most apps need `keys` and `usb-frames`; add `user-presence` for
 anything that uses a secret.
+
+## Declare a USB interface
+
+Most apps only need `usb-frames`. For a security key, add this table **after** the ordinary
+`[package.metadata.tiffin]` fields, including `ram`, `wallets` and `adapter` when used.
+
+```toml
+[[package.metadata.tiffin.usb]]
+type = "fido-hid"
+```
+
+For a wallet that implements Ledger framing, use `type = "ledger-hid"`. Repeat the table to request
+both. Only `type` is accepted. Firmware supplies the descriptors and device IDs. Keep `usb-frames`
+in `permissions` if the app also needs Tiffin requests.
+
+Use a cargo-tiffin build with USB table support. Version 0.2.0 ignores the table. Check the result
+with `cargo tiffin info PACKAGE.tfn` before distributing it. The signed permission is `fido` or
+`ledger-hid`. Older packages that request those permissions directly still work. Specifying the
+same role twice is an error.
+
+Firmware 2026.12.13.2 selects the installed providers at boot. Install the app and unplug the
+Dabao, then plug it back in. An app loaded only until restart cannot claim either interface.
+See [USB routing](/docs/concepts/usb-router/) for the device layouts.
 
 ## System permissions
 

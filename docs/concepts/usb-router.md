@@ -6,21 +6,25 @@ sidebar:
 ---
 
 The USB router gives apps a channel to the computer without giving them the USB console. It lives in the
-USB service, a service of the signed firmware, and has its own USB interface.
+USB service, a service of the signed firmware, and stays available on interface 0.
 
 ## USB interfaces
 
-| Interface | What |
-| --- | --- |
-| 0 | **Tiffin frames**: a vendor HID interface, usage page `0xFF42`, 64-byte reports both ways |
-| 1 | FIDO HID, for the one app with `fido` |
-| 2 and 3 | The console's serial port, on [bench builds](/docs/contribute/build-firmware/#release-and-bench-builds) only |
+From firmware 2026.12.13.2 the installed apps determine the layout at boot.
 
-On the `ledger` firmware build, interface 0 carries a Ledger's report descriptor, and the USB service
-sends each report either to the Ledger app or to the router.
+| Installed providers | Interface 0 | Interface 1 on release | Device ID |
+| --- | --- | --- | --- |
+| Neither | Tiffin frames | Absent | `1d50:6197` |
+| Security key | Tiffin frames | FIDO | `1d50:6197` |
+| Ethereum | Tiffin frames and Ledger | Absent | `2c97:5011` |
+| Both | Tiffin frames and Ledger | FIDO | `2c97:5011` |
 
-HID needs no driver on any operating system. The Dabao's USB controller has four endpoint pairs, all in
-use, which is why the router took the boot keyboard's place: Tiffin has no USB keyboard.
+Interface 0 uses 64-byte HID reports. Its usage page is `0xFF42` normally and `0xFFA0` for
+a Ledger-compatible wallet. The USB service routes each report by its framing. Avoid using
+a wallet and the manager simultaneously because both can see replies on that interface.
+
+[Bench builds](/docs/contribute/build-firmware/#release-and-bench-builds) add a serial console
+on interfaces 1 and 2, or 2 and 3 when FIDO is present. Release builds allocate no console endpoints.
 
 ## Frames
 

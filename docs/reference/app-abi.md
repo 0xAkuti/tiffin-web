@@ -130,8 +130,8 @@ hardened (`NoPermission` otherwise). The private key never leaves the key servic
 | 1283 | FIDO receive | `fido` |
 | 1284 | FIDO send | `fido` |
 | 1285 | Wait for a touch | `user-presence` |
-| 1289 | Ledger receive (Ledger-compatible firmware) | `ledger-hid` |
-| 1290 | Ledger send (Ledger-compatible firmware) | `ledger-hid` |
+| 1289 | Ledger receive (installed wallet provider) | `ledger-hid` |
+| 1290 | Ledger send (installed wallet provider) | `ledger-hid` |
 
 ### Frames
 

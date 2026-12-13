@@ -6,15 +6,16 @@ sidebar:
 ---
 
 The `eth` app (tiffin-apps `apps/eth`, `io.github.0xakuti.tiffin.eth`) holds an Ethereum account and
-speaks **Ledger's Ethereum app protocol**. With firmware built with `ledger-compat`, the Dabao shows
+speaks **Ledger's Ethereum app protocol**. With the app installed at boot, the Dabao shows
 up with Ledger's USB ids and a Ledger-style HID interface. Wallets that support a Ledger then
 use it without knowing it's a Dabao: MetaMask, Rabby, Ambire, Frame, Foundry (`cast --ledger`).
 Every signature waits for a touch of PB1; a touch of PC1 refuses ("rejected on the device").
 
 ```sh
-tools/xous-build dabao dabao-console --no-timestamp --kernel-feature debug-proc --feature usb-bao1x/ledger-compat
+tools/xous-build dabao dabao-console --no-timestamp --kernel-feature debug-proc
 tools/board flash-build                          # or flash the three UF2s locally
 tiffin install eth
+# Unplug and plug the Dabao back in.
 tiffin eth accounts                              # Ledger Live's first five; --path standard for MetaMask's
 # MetaMask / Rabby: add a hardware wallet, choose Ledger, pick "Tiffin Dabao"
 cast wallet address --ledger                     # the account at m/44'/60'/0'/0/0
@@ -81,22 +82,21 @@ through the bridge.
 
 ## The firmware side
 
-Built with usb-bao1x `ledger-compat` (off by default):
+The installed app declares `ledger-hid`. Firmware 2026.12.13.2 selects wallet mode at boot.
 
 - USB ids `2c97:5011` (Ledger, a Nano S Plus product id: wallets read the model from the high
   byte), manufacturer "Ledger", product "Tiffin Dabao".
-- Interfaces as in the default build: 0 the frames interface, here with a Ledger's report
-  descriptor (usage page `0xFFA0`, interface 0 as on a Ledger), 1 FIDO, 2 the console. The USB
-  controller has four IN and four OUT endpoints (its `DEVCAP` reads 4/4), all taken, so the
-  Ledger framing shares the frames interface: usb-bao1x `demux.rs` sends each report from the host
+- Interface 0 carries Tiffin and Ledger framing with usage page `0xFFA0`. FIDO is optional.
+  Both profiles use the same framing so that a full bench layout fits the endpoint budget.
+  usb-bao1x `demux.rs` sends each report from the host
   to one side (a report continuing an APDU, by channel and the next sequence; a Tiffin frame,
   followed by its header's length; a sequence-0 report with tag 5 starts an APDU, which the start
   of a frame, "BF", can't look like). Replies go out whole through the frames queue. A wallet and
   a Tiffin program using the device at the same moment would see each other's replies.
 - Ledger reports go to the one running app with the `ledger-hid` permission, like the FIDO
-  interface (`fido.rs` `HidPort`). Without the feature `ledger_recv` answers `Denied`; the app
-  then serves frames only.
-- The bridge knows the build: `2c97:5011` counts as Xous, the udev rules name its interfaces
+  interface (`fido.rs` `HidPort`). Until the next boot, a newly installed provider can
+  receive `Denied` from `ledger_recv` and serve frames only.
+- The bridge recognizes wallet mode: `2c97:5011` counts as Xous, the udev rules name its interfaces
   (`/dev/dabao-ledger` is the frames interface too), and the `ledger` verb sends one APDU in Ledger's framing.
 
 ## Tests
@@ -114,7 +114,7 @@ Built with usb-bao1x `ledger-compat` (off by default):
 
 On the board (eth 2.1.0: 11/11 over Ledger's framing, with two 20 KiB contract creations;
 eth 2.0.0, accounts from the device's recovery phrase): `tests/eth` 9/9 over
-Ledger's framing (ledger-compat build) and over frames (default build); on a board set up with
+Ledger’s framing and over frames on the previous separate builds; on a board set up with
 the test phrase, the address is the one eth-account derives from it (`TIFFIN_ETH_PHRASE=abandon`). Not yet tried in a browser or with `cast`.
 
 ## Not supported

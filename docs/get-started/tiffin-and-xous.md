@@ -68,9 +68,8 @@ and makes the code read-only. See [App store](/docs/concepts/app-store/).
 
 ### Talking to the computer
 
-A USB router on its own HID interface carries requests from programs on the computer to apps, by
-app ID and verified identity. The FIDO interface and a Ledger-compatible interface go to the one app
-with the matching permission. See [USB router](/docs/concepts/usb-router/).
+A USB router on HID interface 0 carries requests from programs on the computer to apps, by
+app ID and verified identity. At startup, the installed apps select optional FIDO and Ledger support. See [USB router](/docs/concepts/usb-router/).
 
 ## What stays the same
 
