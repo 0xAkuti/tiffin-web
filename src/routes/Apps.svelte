@@ -96,7 +96,7 @@
 
   <a class="overview card" href={href("dabao")}>
     <div class="hardware dot-field">
-      <div class="photo"><Board /></div>
+      <div class="model"><Board angled /></div>
       <div>
         <span class="caption"><span class="dot"></span> Connected</span>
         <h2>Dabao</h2>
@@ -173,7 +173,7 @@
     display: flex;
     align-items: center;
     gap: 7%;
-    padding: 30px 6%;
+    padding: 15px 6%;
     background-color: #103c38;
     --grid-dot: #38625f;
     color: white;
@@ -181,13 +181,13 @@
   .hardware .caption { color: #b7f4df; font-size: .64rem; display: flex; align-items: center; gap: 7px; }
   .hardware h2 { margin: 4px 0; font-size: 1.65rem; letter-spacing: -.04em; }
   .hardware p { font: 500 .75rem var(--mono); color: #d3e6e3; }
-  .photo { width: 45%; transform: rotate(-12deg); }
+  .model { width: 45%; }
   .stats { align-self: center; padding: 22px 6%; }
   .more { align-self: center; margin-right: 14px; color: var(--ink-3); }
   @media (max-width: 670px) {
     .overview { grid-template-columns: 1fr auto; margin-bottom: 16px; }
     .hardware { grid-column: 1 / -1; padding: 20px 7%; justify-content: center; }
-    .photo { max-width: 140px; }
+    .model { max-width: 140px; }
     .stats { padding: 16px; }
   }
   .grid {
@@ -214,37 +214,7 @@
     transition: border-color .15s, box-shadow .15s;
   }
   @media (max-width: 520px) {
-    .overview {
-    display: grid;
-    grid-template-columns: minmax(295px, 46%) 1fr auto;
-    margin-bottom: 24px;
-    text-decoration: none;
-    color: var(--ink);
-    overflow: hidden;
-  }
-  .overview:hover { border-color: var(--brand); }
-  .hardware {
-    display: flex;
-    align-items: center;
-    gap: 7%;
-    padding: 30px 6%;
-    background-color: #103c38;
-    --grid-dot: #38625f;
-    color: white;
-  }
-  .hardware .caption { color: #b7f4df; font-size: .64rem; display: flex; align-items: center; gap: 7px; }
-  .hardware h2 { margin: 4px 0; font-size: 1.65rem; letter-spacing: -.04em; }
-  .hardware p { font: 500 .75rem var(--mono); color: #d3e6e3; }
-  .photo { width: 45%; transform: rotate(-12deg); }
-  .stats { align-self: center; padding: 22px 6%; }
-  .more { align-self: center; margin-right: 14px; color: var(--ink-3); }
-  @media (max-width: 670px) {
-    .overview { grid-template-columns: 1fr auto; margin-bottom: 16px; }
-    .hardware { grid-column: 1 / -1; padding: 20px 7%; justify-content: center; }
-    .photo { max-width: 140px; }
-    .stats { padding: 16px; }
-  }
-  .grid {
+    .grid {
       grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 10px;
     }

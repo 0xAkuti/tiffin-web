@@ -9,7 +9,7 @@ The Dabao has no screen. Two touch pads answer everything that needs you: **PB1 
 **PC1 refuses**. They sit on opposite sides of the board: PB1 is pin 29 on the right header and PC1
 is pin 12 on the left. A short wire or a piece of foil on each makes them easier to touch.
 
-To match the manager’s photo, face the two buttons toward you and point the USB-C port to the
+To match the manager’s diagram, face the two buttons toward you and point the USB-C port to the
 left. **PB1** is on the top edge and **PC1** is directly below it on the bottom edge. Touch the
 pad on the board itself. You can also [practice on the simulated board](/#demo).
 

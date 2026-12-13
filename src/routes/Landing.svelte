@@ -22,7 +22,7 @@
 <section class="welcome">
   <div class="connect card">
     <div class="art dot-field">
-      <div class="photo"><Board /></div>
+      <Board angled />
       <span class="caption"><span>Baochip Dabao</span><span>USB-C</span></span>
     </div>
     <div class="intro">
@@ -114,12 +114,8 @@
     place-items: center;
     background-color: #103c38;
     --grid-dot: #51827a;
-    padding: 21% 10% 24%;
+    padding: 10% 6% 14%;
     overflow: clip;
-  }
-  .photo {
-    transform: rotate(-16deg);
-    filter: drop-shadow(0 16px 10px #001c1a70);
   }
   .art .caption {
     position: absolute;
@@ -245,7 +241,7 @@
       grid-template-columns: 1fr;
     }
     .art {
-      padding: 42px max(32px, 50% - 122px) 60px;
+      padding: 16px max(16px, 50% - 135px) 38px;
     }
     .art .caption {
       inset: auto 16px 12px;

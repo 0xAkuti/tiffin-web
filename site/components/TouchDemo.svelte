@@ -73,8 +73,8 @@
   .device { width: 82%; position: relative; }
   .pin {
     position: absolute;
-    top: 90%;
-    left: 70.5%;
+    top: 89.3%;
+    left: 70.1%;
     transform: translate(-50%, -50%);
     width: 44px;
     height: 44px;
