@@ -1,6 +1,9 @@
 <script lang="ts" module>
   import type { Component } from "svelte";
   import Archive from "@lucide/svelte/icons/archive-arrow-up";
+  import ArrowRight from "@lucide/svelte/icons/arrow-right";
+  import ArrowUpRight from "@lucide/svelte/icons/arrow-up-right";
+  import Branch from "@lucide/svelte/icons/git-branch";
   import ArrowUp from "@lucide/svelte/icons/circle-arrow-up";
   import Back from "@lucide/svelte/icons/chevron-left";
   import Bag from "@lucide/svelte/icons/shopping-bag";
@@ -72,6 +75,9 @@
 
   const ICONS: Record<string, Component<{ size?: number; strokeWidth?: number; "aria-hidden"?: "true" }>> = {
     alert: Alert,
+    arrow: ArrowRight,
+    "up-right": ArrowUpRight,
+    branch: Branch,
     archive: Archive,
     asterisk: Asterisk,
     "badge-check": BadgeCheck,

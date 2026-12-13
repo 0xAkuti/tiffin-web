@@ -5,21 +5,20 @@
 :root {
   color-scheme: light dark;
 
-  /* neutrals, a touch warm */
-  --bg: light-dark(oklch(0.985 0.003 85), oklch(0.16 0.004 85));
-  --bg-sunk: light-dark(oklch(0.965 0.004 85), oklch(0.13 0.004 85));
-  --surface: light-dark(oklch(1 0 0), oklch(0.2 0.005 85));
-  --surface-2: light-dark(oklch(0.962 0.004 85), oklch(0.245 0.005 85));
-  --surface-3: light-dark(oklch(0.93 0.005 85), oklch(0.29 0.006 85));
-  --ink: light-dark(oklch(0.2 0.01 85), oklch(0.96 0.004 85));
-  --ink-2: light-dark(oklch(0.45 0.01 85), oklch(0.75 0.008 85));
-  --ink-3: light-dark(oklch(0.6 0.008 85), oklch(0.58 0.008 85));
-  --line: light-dark(oklch(0.915 0.005 85), oklch(0.29 0.006 85));
-  --line-strong: light-dark(oklch(0.86 0.006 85), oklch(0.36 0.007 85));
+  --bg: light-dark(#fbfcfa, #101716);
+  --bg-sunk: light-dark(#f2f6f3, #0c1211);
+  --surface: light-dark(#fff, #17201f);
+  --surface-2: light-dark(#eef3f0, #202c2a);
+  --surface-3: light-dark(#e2ebe6, #2c3836);
+  --ink: light-dark(#122321, #f1f7f5);
+  --ink-2: light-dark(#485957, #b9c9c6);
+  --ink-3: light-dark(#60716e, #94a8a4);
+  --line: light-dark(#dce5e0, #2c3b38);
+  --line-strong: light-dark(#c6d3cd, #425451);
 
-  /* Tiffin: steel teal, and saffron for the touch pad */
-  --brand: light-dark(oklch(0.52 0.09 180), oklch(0.74 0.1 180));
-  --brand-soft: light-dark(oklch(0.95 0.025 180), oklch(0.3 0.04 180));
+  --brand: light-dark(#00796b, #5edbc3);
+  --brand-soft: light-dark(#e0f4ee, #163d36);
+  --grid-dot: light-dark(#92b6a8, #436d64);
   --accent: oklch(0.78 0.15 70);
   --accent-soft: light-dark(oklch(0.96 0.04 75), oklch(0.32 0.06 70));
   --ok: light-dark(oklch(0.55 0.13 150), oklch(0.75 0.14 150));
@@ -29,8 +28,8 @@
   --danger: light-dark(oklch(0.55 0.19 27), oklch(0.72 0.16 25));
   --danger-soft: light-dark(oklch(0.96 0.025 27), oklch(0.3 0.06 25));
 
-  --primary: var(--ink);
-  --primary-ink: var(--bg);
+  --primary: var(--brand);
+  --primary-ink: light-dark(#fff, #06241f);
 
   --shadow-sm: 0 1px 2px light-dark(oklch(0.2 0.02 85 / 0.06), oklch(0 0 0 / 0.4));
   --shadow: 0 1px 2px light-dark(oklch(0.2 0.02 85 / 0.05), oklch(0 0 0 / 0.4)),
@@ -137,6 +136,18 @@ code,
   display: none !important;
 }
 
+/* Shared site and manager wordmark. */
+a.wordmark {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--ink);
+  text-decoration: none;
+  font-size: 1.45rem;
+  font-weight: 740;
+  letter-spacing: -0.055em;
+}
+
 /* --- buttons --- */
 
 .btn {
@@ -191,7 +202,7 @@ code,
 }
 
 .btn.primary:hover {
-  background: color-mix(in oklab, var(--primary), var(--bg) 14%);
+  background: color-mix(in oklab, var(--primary), var(--ink) 18%);
 }
 
 .btn.brand {
