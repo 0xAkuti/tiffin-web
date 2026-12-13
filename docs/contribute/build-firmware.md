@@ -47,10 +47,11 @@ bundle one.
    tools/xous-build dabao dabao-console --no-timestamp --kernel-feature debug-proc
    ```
 
-   Both profiles use the USB functions declared by installed apps. Install
-   [Ethereum](/docs/apps/ethereum/) and reconnect to test Ledger support. On a bridge host
-   update `bridge/99-dabao.rules` before testing a bench build without a security key. Its
-   console moves to interface 1 when FIDO is absent.
+   Both profiles build their USB interfaces from the installed apps' declarations. A bench build
+   has room for one app interface, as its console takes two endpoints; a release build for three.
+   Install [Ethereum](/docs/apps/ethereum/) and reconnect to test Ledger support. The console
+   follows the apps' interfaces; on a bridge host install the current `bridge/99-dabao.rules`,
+   which finds it under every device ID the Dabao may have.
 
    The first run builds the image `tiffin-xous-build` from `docker/xous-build.Dockerfile`, which takes a
    while. Cargo's downloads are cached in the Docker volume `tiffin-xous-cargo-home`.

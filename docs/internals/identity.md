@@ -40,7 +40,7 @@ builds the bundle could give any app any id); the code hash alone (every update 
 ## Manifest
 
 At most one `TfnA` tag per app in the apps image. The tag is `u32le(index)` followed by the
-manifest (464 bytes), where `index` is the position of the app's `IniF` tag in the apps image
+manifest (976 bytes), where `index` is the position of the app's `IniF` tag in the apps image
 (0 = first app). The index is covered by the bundle signature; the manifest's code hash ties
 it to the code, so a manifest attached to the wrong app fails the hash check. Apps without a
 manifest (dabao-console) simply have no tag. All integers little-endian:
@@ -185,10 +185,10 @@ in the signed bundle (the `tiffin` CLI will show them at install). Names as `tif
 | 0 | `keys` | a key namespace in the key service |
 | 1 | `usb-frames` | the USB router channel ([USB router](/docs/internals/router/)) |
 | 2 | `user-presence` | wait for a PROG press (usb-bao1x `presence.rs`, [Security key](/docs/internals/apps/fido/)) |
-| 3 | `fido` | the FIDO HID interface, one app at a time (usb-bao1x `fido.rs`, [Security key](/docs/internals/apps/fido/)) |
+| 3, 5 | | unused (were `fido` and `ledger-hid`, now USB declarations); refused |
 | 4 | `storage` | records on the device, sealed for the app ([App data](/docs/internals/app-data/)) |
-| 5 | `ledger-hid` | the Ledger-compatible HID interface, one app at a time ([Ethereum](/docs/internals/apps/eth/)) |
-| 6, 7 | | unused (were `wallet-eth` and `wallet-nostr`, now wallet paths); refused |
+| 6 | `usb` | the USB interfaces the manifest declares, by identity (usb-bao1x `usbif.rs`, [USB router](/docs/internals/router/#app-interfaces)) |
+| 7 | | unused (was `wallet-nostr`, now wallet paths); refused |
 | 8 | `host-console` | full use of usb-bao1x: serial console hooks, CDC writes, keystrokes |
 | 9 | `reset` | reset the chip (susres reboot ops) |
 | 10 | `keystore-admin` | raw keystore operations: app-key slots outside the Tiffin range, wrap/unwrap oracle, ephemeral key, flags, bootwait, counters |

@@ -13,21 +13,50 @@ had to be reached through the console, and the console saw its file keys.
 
 ## Transport: a vendor HID interface
 
-The controller provides four IN and four OUT endpoints. The router always takes one pair.
-A verified FIDO provider adds a second pair. Ledger shares the router's pair and selects its
-report descriptor and device IDs. A bench console takes two IN and one OUT. See the
-[layout table](/docs/concepts/usb-router/#usb-interfaces).
+The controller provides four endpoint numbers. The router always takes one; Ledger's channel
+shares it and selects its report descriptor and device IDs. Each HID interface an app declares
+takes one, the smart card reader one (a bulk pair, no interrupt endpoint: the card is never
+removed), a bench console two. See the [layout table](/docs/concepts/usb-router/#usb-interfaces).
 
-Before USB attaches, the router asks the key service for `store_op::USB`. It checks the developer
-signature and stored code hash for each provider. Each role belongs to one full 32-byte identity.
-A store with competing identities disables the affected role. A store read error leaves only the
-router and any bench console. The service checks that the caller started from the store, holds
-the permission and matches the selected identity. Unloading releases the PID.
+## App interfaces
 
-The `apps` reply includes `- usb ACTIVE NEXT RECONNECT`. The masks use 1 for FIDO and 2 for
-Ledger. `RECONNECT` is 1 if either owner changes, even when both masks are equal. A store
-change invalidates the cached next layout. The active layout lasts until the next boot.
-Hosts reading earlier firmware can omit this status.
+Before USB attaches, the router asks the key service for `store_op::USB`: the USB declarations of
+the stored apps whose image matches the code hash their manifest signs, the newest version of each
+identity. `keystore_api::tiffin::usb::select` turns them into the interfaces, in the order of the
+store, with `usbif::FREE` endpoint numbers (3 on release, 1 on bench). Each declaration belongs to
+one full 32-byte identity. Two identities declaring the same security key, Ledger channel or
+overlapping AIDs switch that declaration off for both (`conflict`); what doesn't fit is off
+(`no-room`). A store read error leaves only the router and any bench console. The layout lasts
+until the next boot.
+
+Installs are checked against the same rules before the touch: a conflict is `UsbTaken` from the
+store, no room is the manager's `ST_USB_NO_ROOM`, so the order of the store never decides who loses
+an interface.
+
+`services/usb-bao1x/src/usbif.rs` holds the interfaces. An app reaches a HID interface or the
+Ledger channel with `UsbRecv` and `UsbSend` by its declaration index, and its applets with
+`ApduRecv` and `ApduReply` ([App ABI](/docs/reference/app-abi/#opcodes)). On every call the router
+checks that the caller runs from the store, its verified manifest has `usb`, and its identity owns
+that declaration; the first such caller holds the interface until it is unloaded. A receive waits
+in usb-bao1x until a report arrives; unloading answers it `Denied`.
+
+The smart card reader (`ccid.rs`, `ccid_class.rs`) is CCID with short APDUs, one slot and a fixed
+ATR (`3B 86 80 01` "Tiffin" `3D`). A `SELECT` by name picks the applet by AID (a partial AID too)
+and goes to its app, which answers it; other APDUs go to the selected app; while the app works the
+reader asks the computer for more time every second, and gives up after 60 s (`6F00`). A `SELECT`
+of an unknown AID is `6A82`, an APDU before any `SELECT` `6985`. No logical channels.
+
+The `apps` reply includes the layout:
+
+```
+- usb <reconnect>                          1: the stored apps now declare a different device
+- usbif <interface> <what> <identity8> <index> [<aid>]
+- usboff <identity8> <index> conflict|no-room
+```
+
+`what` is `ledger`, `security-key`, `vendor-hid`, `media-keys`, `mouse`, `keyboard` or
+`smart-card` (one line per applet, all on the reader's interface). Firmware before 2026.12.13.3
+sent `- usb ACTIVE NEXT RECONNECT` with masks instead.
 
 Why this over the alternatives:
 
@@ -123,8 +152,9 @@ This is what the `tiffin` CLI will list.
 - **Any host program that can open the frames interface can talk to every frame app.** Apps must
   treat frames as untrusted input; the router authenticates the app to the host (by
   identity), not the host to the app.
-- **No USB keyboard on dabao.** The frames interface took its endpoints; an app that wants
-  to type into the host would need another trade.
+- **Few interfaces.** Four endpoint numbers: three app interfaces on release, one on bench.
+- **Reconnect to apply.** The layout is built at boot; soft re-enumeration after a store change
+  is not done yet.
 - **Host transport is Linux hidraw only** in `age-plugin-tiffin` (standard library). macOS and
   Windows need hidapi.
 - **Console echo glitch (pre-existing).** The console's echo of typed input sometimes

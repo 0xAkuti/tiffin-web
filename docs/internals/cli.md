@@ -37,8 +37,8 @@ An app's screen comes from its `host.json`: an app that declares a `screen`
 ([Computer side](/docs/develop/computer-side/)) gets a table of its rows, its main action (for Authenticator, Show
 codes with a countdown; Enter copies a code), a form to add a row, and actions on the selected
 row with a confirmation. An app with commands only gets them as buttons with forms; one used
-through an adapter (a browser, `age`) says how. The Security key app's screen (the app with the
-`fido` permission) also has Passkeys: whether a PIN is set and how many tries are left, Set
+through an adapter (a browser, `age`) says how. The Security key app's screen (the app that declares the
+security key) also has Passkeys: whether a PIN is set and how many tries are left, Set
 PIN or Change PIN, Show passkeys (asks for the PIN once per session), and Remove with a
 confirmation. A list command's choice options (Ethereum's path: Ledger Live or Standard) are
 picked above the table. The Nostr app's screen shows its npub and runs the remote signer: Start

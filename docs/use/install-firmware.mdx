@@ -97,11 +97,17 @@ computer. Otherwise, use **PROG** while you plug the Dabao in.
 From firmware `2026.12.13.2`, one release works for both previous builds. Run
 `tiffin firmware update`. Existing signed apps stay installed and take effect on the next boot.
 
-- Without a wallet provider, the Dabao uses `1d50:6197`.
+- Usually the Dabao uses `1d50:6197`.
 - With the [Ethereum app](/docs/apps/ethereum/) installed, the **whole device** uses
   `2c97:5011` and appears as **Tiffin Dabao**. This can change the device you see after upgrading.
   Select it again in the browser if asked.
-- The [Security key app](/docs/apps/security-key/) adds FIDO to either layout.
+- With an app that has a smart card applet and no Ethereum app, it uses `1209:2702`, so Linux's
+  smart card service drives its reader with no setup.
+- The [Security key app](/docs/apps/security-key/) and other apps add their USB devices to any of
+  these. See [USB routing](/docs/concepts/usb-router/#usb-interfaces).
+
+Firmware `2026.12.13.3` reads apps in a new format. Installed apps are removed by the update:
+install them again with versions built for it. Keys, paired computers and app data stay.
 
 After installing or removing either provider, unplug the Dabao and plug it back in when prompted.
 Stopping an app leaves the USB layout in place. `tiffin firmware` shows the current connections.

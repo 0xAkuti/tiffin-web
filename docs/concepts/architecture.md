@@ -15,8 +15,9 @@ requests and shows answers.
  tiffin CLI / TUI           ├─ Tiffin HID ─▶      │        app manager ──▶ load, start, stop
  age-plugin-tiffin          │  interface         │        touch pads (BIO core): PB1, PC1
  tiffin ssh-agent           ┘                    │
- Browser / OpenSSH ────────── FIDO HID ───▶  one app with `fido`
- Wallets ──────────────────── Ledger HID ─▶  one app with `ledger-hid`
+ Browser / OpenSSH ────────── FIDO HID ───▶  the app that declares it
+ Wallets ──────────────────── Ledger HID ─▶  the app that declares it
+ PC/SC (pcscd, WinSCard) ──── CCID ───────▶  apps, by applet AID
                                             Key service (PID 3)
                                               master secret, per-app keys, sealing,
                                               app identities, app store, app data

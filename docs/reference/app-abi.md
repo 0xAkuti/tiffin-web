@@ -127,11 +127,13 @@ hardened (`NoPermission` otherwise). The private key never leaves the key servic
 | --- | --- | --- |
 | 1280 | Frame listen: wait for the next frame for this app | `usb-frames` |
 | 1281 | Frame reply | The frame was delivered to this app |
-| 1283 | FIDO receive | `fido` |
-| 1284 | FIDO send | `fido` |
 | 1285 | Wait for a touch | `user-presence` |
-| 1289 | Ledger receive (installed wallet provider) | `ledger-hid` |
-| 1290 | Ledger send (installed wallet provider) | `ledger-hid` |
+| 1291 | USB receive: the next report on a declared HID interface or the Ledger channel | `usb`, owns the declaration |
+| 1292 | USB send: one report | `usb`, owns the declaration |
+| 1293 | APDU receive: the next command for one of the app's applets | `usb`, declares an applet |
+| 1294 | APDU reply: the response to the command it has | `usb`, holds the command |
+
+1283, 1284, 1289 and 1290 were the FIDO and Ledger interfaces' before firmware 2026.12.13.3.
 
 ### Frames
 
@@ -152,9 +154,24 @@ answers `err app`. A reply for a sequence number the app wasn't given is dropped
 The computer addresses an app as `app_id` or `app_id@<identity hex prefix>`. A bare id that two
 running apps share is refused (`ambiguous`), so programs that care pin the identity.
 
-### HID reports and touch
+### Declared USB interfaces
 
-Opcodes 1283 to 1290 use one page layout, 72 bytes:
+Opcodes 1291 to 1294 use one page layout, 524 bytes:
+
+| Offset | Size | Field |
+| --- | --- | --- |
+| 0 | 4 | Code, as below; 7 Too long: a report longer than the interface's, or a response over 258 bytes |
+| 4 | 4 | In: the timeout in ms (0: don't wait, `0xFFFFFFFF`: for ever) |
+| 8 | 2 | The declaration index: in, which interface (receive, send); out, which one it came on, for an APDU the applet the computer selected |
+| 10 | 2 | Data length |
+| 12 | ≤ 512 | The report, the command APDU or the response APDU (status word last) |
+
+A declaration index counts the app's USB tables from 0. Only the installed app that declares it
+gets the interface, from the next start of the Dabao; a copy loaded until restart gets Denied.
+
+### Touch
+
+The touch wait (1285) uses a 72-byte page:
 
 | Offset | Size | Field |
 | --- | --- | --- |

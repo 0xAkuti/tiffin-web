@@ -1,6 +1,6 @@
 ---
 title: App manifest
-description: The 464-byte developer-signed manifest every Tiffin app carries, field by field.
+description: The 976-byte developer-signed manifest every Tiffin app carries, field by field.
 sidebar:
   order: 3
 ---
@@ -12,11 +12,11 @@ firmware, `cargo-tiffin` and the tools all use.
 
 ## Layout
 
-Format 3, 464 bytes, all integers little-endian:
+Format 4, 976 bytes, all integers little-endian:
 
 | Offset | Size | Field |
 | --- | --- | --- |
-| 0 | 4 | `format`: 3. Formats 1 and 2 are refused |
+| 0 | 4 | `format`: 4. Formats 1 to 3 are refused: rebuild the app |
 | 4 | 4 | `app_version`: must grow with every release |
 | 8 | 2 | `permissions`: the bits below |
 | 10 | 2 | `ram`: RAM beyond the app's code and data, in 4 KiB pages (2 to 65535) |
@@ -26,12 +26,14 @@ Format 3, 464 bytes, all integers little-endian:
 | 112 | 64 | `code_hash`: SHA-512, below |
 | 176 | 64 | `signature`: Ed25519 by `dev_pubkey` over the message below |
 | 240 | 224 | Wallet paths: eight 28-byte slots |
+| 464 | 512 | USB declarations |
 
 ## Signature
 
 ```text
 message = "tiffin.app.v1\0" || format || app_version || permissions_and_ram || app_id_len
           || app_id (app_id_len bytes) || dev_pubkey || code_hash || wallet paths (224 bytes)
+          || USB declarations (512 bytes)
 ```
 
 The Dabao verifies it with strict Ed25519 verification.
@@ -53,10 +55,9 @@ code_hash = SHA-512("tiffin.code.v1\0" || u32le(entry_point) || u32le(n_sections
 | 0 | `keys` | Keys, sealing and random bytes from the key service |
 | 1 | `usb-frames` | Frames from the USB router |
 | 2 | `user-presence` | Touch waits |
-| 3 | `fido` | Signed `fido-hid` declaration, one installed provider |
 | 4 | `storage` | App data records |
-| 5 | `ledger-hid` | Signed wallet declaration, one installed provider. Selects device-wide wallet IDs |
-| 6, 7 | | Unused; refused |
+| 6 | `usb` | The USB interfaces it declares. Set exactly when there are declarations |
+| 3, 5, 7 | | Unused; refused (3 and 5 were `fido` and `ledger-hid` until format 3) |
 | 8 | `host-console` | System only: the serial console, keystrokes |
 | 9 | `reset` | System only: restart the chip |
 | 10 | `keystore-admin` | System only: raw key store operations |
@@ -69,6 +70,25 @@ Apps installed at runtime can't hold bits 8 to 11. Only the signed firmware gran
 Each 28-byte slot is a curve byte (1 secp256k1, 2 Ed25519, 3 NIST P-256), a depth byte (2 to 6), two zero
 bytes, then six `u32` indexes without the hardened bit, zero past the depth. Unused slots are zero and
 come last. See [Wallet paths](/docs/develop/wallets/) for the rules.
+
+## USB declarations
+
+The interfaces the app asks the Dabao for ([declaring them](/docs/develop/permissions/#declare-usb-interfaces)):
+an entry count byte (at most 4), three zero bytes, then each entry, then zeros.
+
+| Offset | Size | Field |
+| --- | --- | --- |
+| 0 | 1 | `kind`: 1 HID, 2 smart card applet, 3 Ledger channel |
+| 1 | 1 | `class`, HID only: 1 security key, 2 vendor, 3 media keys, 4 mouse, 5 keyboard |
+| 2 | 2 | Body length |
+| 4 | | Body: the report descriptor (1 to 400 bytes), the AID (5 to 16 bytes), or nothing |
+
+A report descriptor is parsed and its class checked: one top-level collection kind per class
+(FIDO page `0xF1D0` usage 1 with 64-byte reports and no report IDs; vendor pages `0xFF00` to `0xFFFF`
+except the router's `0xFF42` and Ledger's `0xFFA0`; Consumer Control; Generic Desktop mouse or pointer;
+keyboard or keypad). Keyboard, mouse and media keys may share a descriptor with vendor collections,
+which takes the most sensitive class; a security key stands alone. Long items, unbalanced
+collections and reports over 64 bytes are refused.
 
 ## Identity
 

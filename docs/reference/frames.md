@@ -83,7 +83,9 @@ Further lines start with `-`:
 | Line | Meaning |
 | --- | --- |
 | `- firmware VERSION BUILD` | The firmware version and build |
-| `- usb ACTIVE NEXT RECONNECT` | Current and next USB masks (1 for FIDO, 2 for Ledger) and 1 if either provider changes. See [USB layouts](/docs/internals/router/) |
+| `- usb RECONNECT` | 1 if the installed apps now declare a different USB device |
+| `- usbif INTERFACE WHAT ID INDEX [AID]` | A USB interface an app declared and got: kind, identity prefix, declaration index, applet AID. See [App interfaces](/docs/internals/router/#app-interfaces) |
+| `- usboff ID INDEX conflict\|no-room` | A declaration that got nothing |
 | `- bootwait 0\|1` | Whether the bootloader waits for an update at power-on |
 | `- room BYTES` | RAM a new app could be given |
 | `- stopped ...` | An app that ended by itself: app ID, version, why, and its identity |

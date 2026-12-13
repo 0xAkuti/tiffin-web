@@ -82,7 +82,8 @@ through the bridge.
 
 ## The firmware side
 
-The installed app declares `ledger-hid`. Firmware 2026.12.13.2 selects wallet mode at boot.
+The installed app declares Ledger's channel (`ledger = true` in its USB tables). The Dabao
+selects wallet mode at boot when the installed app declares it.
 
 - USB ids `2c97:5011` (Ledger, a Nano S Plus product id: wallets read the model from the high
   byte), manufacturer "Ledger", product "Tiffin Dabao".
@@ -93,9 +94,9 @@ The installed app declares `ledger-hid`. Firmware 2026.12.13.2 selects wallet mo
   followed by its header's length; a sequence-0 report with tag 5 starts an APDU, which the start
   of a frame, "BF", can't look like). Replies go out whole through the frames queue. A wallet and
   a Tiffin program using the device at the same moment would see each other's replies.
-- Ledger reports go to the one running app with the `ledger-hid` permission, like the FIDO
-  interface (`fido.rs` `HidPort`). Until the next boot, a newly installed provider can
-  receive `Denied` from `ledger_recv` and serve frames only.
+- Ledger reports go to the installed app that declares the channel, by identity, through
+  `usb_recv` and `usb_send` on its declaration ([USB router](/docs/internals/router/#app-interfaces)).
+  Until the next boot, a newly installed app gets `Denied` and serves frames only.
 - The bridge recognizes wallet mode: `2c97:5011` counts as Xous, the udev rules name its interfaces
   (`/dev/dabao-ledger` is the frames interface too), and the `ledger` verb sends one APDU in Ledger's framing.
 

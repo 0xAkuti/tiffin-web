@@ -31,8 +31,8 @@ Apps reach the Dabao through the [`tiffin-app`](https://crates.io/crates/tiffin-
 | `app.wait_for_touch_or_window(ms)` | `user-presence` | `Approval::Touch`, `Opened` or `Window` |
 | `app.serve(handler)` | `usb-frames` | Never returns; answers every request |
 | `app.listen()`, `app.reply(req, bytes)`, `app.reply_err(req)` | `usb-frames` | One request at a time |
-| `app.fido_recv(ms)`, `app.fido_send(&report)` | `fido` | 64-byte FIDO HID reports |
-| `app.ledger_recv(ms)`, `app.ledger_send(&report)` | `ledger-hid` | 64-byte Ledger HID reports |
+| `app.usb_recv(index, ms)`, `app.usb_send(index, &report)` | A [USB table](#usb-interfaces) | Reports on a declared HID interface or the Ledger channel |
+| `app.apdu_recv(ms)`, `app.apdu_reply(&response)` | A `smart-card` table | Command APDUs for the app's applets, and their responses |
 | `Keccak::new(states)` | | Keccak-f permutations on the hash engine and BIO cores |
 | `tiffin_app::HEAP.trim(0)` | | Gives free heap back to the Dabao |
 
@@ -44,11 +44,34 @@ Purposes are 1 to 32 characters of `[a-z0-9._-]`. Paths use `tiffin_app::h(i)` f
 | --- | --- |
 | `KeyError` | `NoIdentity`, `NoPermission`, `BadInput`, `NotReady`, `NoAnswer` |
 | `DataError` | `NoIdentity`, `NoPermission`, `BadInput`, `NotReady`, `NotFound`, `Full`, `WriteFailed`, `NoAnswer` |
-| `HidError` | `Timeout`, `Denied`, `Hangup`, `Busy`, `Refused`, `NoAnswer` |
+| `HidError` | `Timeout`, `Denied`, `TooLong`, `Hangup`, `Busy`, `Refused`, `NoAnswer` |
 | `FrameError` | `Refused`, `Busy` |
 
 `HidError::Refused` means the user touched PC1. `Hangup` means USB was disconnected, as during a PROG
 press; the computer repeats its request.
+
+## USB interfaces
+
+Each `[[package.metadata.tiffin.usb]]` table ([declaring them](/docs/develop/permissions/#declare-usb-interfaces))
+is reached by its position, from 0. Only the installed app gets its interfaces, from the next start
+of the Dabao; otherwise the calls return `Denied`.
+
+```rust
+// an echo on a vendor HID interface, the app's first USB table
+loop {
+    let r = app.usb_recv(0, u32::MAX)?; // an output report from the computer
+    app.usb_send(0, r.data())?;          // an input report, at most 64 bytes
+}
+
+// applets on the smart card reader: the SELECT comes first, then the commands
+loop {
+    let c = app.apdu_recv(u32::MAX)?;    // c.index: the applet the computer selected
+    app.apdu_reply(&[0x90, 0x00])?;      // data, then the status word
+}
+```
+
+Answer every APDU: the reader waits up to 60 s for the reply, asking the computer for more time
+meanwhile. `TooLong` is a report longer than the interface's or a response over 258 bytes.
 
 ## Below the crate
 

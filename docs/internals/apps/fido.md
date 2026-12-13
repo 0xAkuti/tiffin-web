@@ -5,7 +5,7 @@ sidebar:
   order: 2
 ---
 
-Installing `fido` and reconnecting turns the Dabao into a FIDO2 security key (CTAP 2.1). Browsers use it
+Installing the Security key app (`hid = "security-key"` in its USB tables) and reconnecting turns the Dabao into a FIDO2 security key (CTAP 2.1). Browsers use it
 directly, with nothing to install on the computer:
 
 - **As a second factor** ("security key") on sites like GitHub and Google.

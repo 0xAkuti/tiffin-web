@@ -13,7 +13,7 @@ the same file.
 | File | Content |
 | --- | --- |
 | `tiffin-package.json` | Metadata, below |
-| `manifest.bin` | The developer-signed [manifest](/docs/reference/manifest/), 464 bytes |
+| `manifest.bin` | The developer-signed [manifest](/docs/reference/manifest/), 976 bytes |
 | `app.img` | The runtime image, up to 256 KiB: `"TFNI"`, u32 entry, u32 n, n × (u32 virt, u32 size_and_flags), data |
 | `app.elf` | The ELF, for firmware bundles |
 | `host.json` | The app's computer side, below |

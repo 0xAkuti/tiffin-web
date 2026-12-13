@@ -22,8 +22,7 @@ An app gets what its signed manifest asks for, and nothing else:
 | Small records kept on the Dabao, sealed for the app | `storage` | [Storage](/docs/develop/storage/) |
 | Requests from programs on the computer | `usb-frames` | [Talk to the computer](/docs/develop/frames/) |
 | A touch of PB1 to approve | `user-presence` | [Ask for a touch](/docs/develop/touch/) |
-| The FIDO HID interface, as a security key | `fido` | [Permissions](/docs/develop/permissions/) |
-| A Ledger-compatible HID interface | `ledger-hid` | [Permissions](/docs/develop/permissions/) |
+| Its own USB interfaces: a security key, keyboard, vendor HID, smart card applet or Ledger channel | USB tables | [Permissions](/docs/develop/permissions/#declare-usb-interfaces) |
 
 Apps can't see each other's memory, keys, records or requests, and can't get system permissions such
 as the console, reset or raw key store access. Only the signed firmware grants those.

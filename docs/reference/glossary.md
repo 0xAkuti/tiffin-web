@@ -54,7 +54,7 @@ sidebar:
 : The web app at [/manage/](/manage/) that installs and uses apps over WebHID.
 
 **Manifest**
-: The 464-byte description of an app that its developer signs. See [App manifest](/docs/reference/manifest/).
+: The 976-byte description of an app that its developer signs. See [App manifest](/docs/reference/manifest/).
 
 **Master secret**
 : The secret all of a Dabao's keys come from, made at setup from the recovery phrase.

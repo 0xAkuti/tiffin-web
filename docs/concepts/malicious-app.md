@@ -27,7 +27,9 @@ A driver program on the computer runs every attack and checks each result indepe
 | Code | Lend or move its code page to a service | Refused: pages it doesn't own can't be passed on |
 | Processes | End another app, map store pages into it, start a process | Services only |
 | Records | List and read other apps' records: accounts, passkeys | Records belong to the caller's identity; it sees none of the others' |
-| Interfaces | Take the FIDO interface; wait for a touch itself | Needs `fido` or `user-presence` |
+| Interfaces | Take another app's USB interface or applet | Interfaces go by identity to the installed app that declares them; a second app declaring the same one can't be installed |
+| Interfaces | Type or click on the computer | Needs a declared keyboard, mouse or media keys, marked sensitive at install |
+| Touch | Wait for a touch itself | Needs `user-presence` |
 | Touch | Take the touch pads' FIFOs from the BIO service | Needs `io` |
 | Touch | Fake touches while the computer asks for codes | Needs `host-console`; the Authenticator answers "no touch" |
 | Touch | Stop the approve pad's BIO core | Needs `io`; the core keeps running |

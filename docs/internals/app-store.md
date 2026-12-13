@@ -145,7 +145,7 @@ new entry the same way; `tiffin install --ram` loads it into RAM.
 
 **RAM.** The manifest's `ram` is what the app may hold beyond its image; an app running
 from the store is held to that plus the pages of its image that aren't mapped from there (data,
-bss, the start page; [RAM limits](/docs/internals/ram/)). The store (format 6, directory version 4) holds manifests of format 3 only.
+bss, the start page; [RAM limits](/docs/internals/ram/)). The store (format 7, directory version 5) holds manifests of format 4 only.
 
 ## Limits
 

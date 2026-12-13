@@ -34,8 +34,8 @@ image could give any app any ID), and the code hash alone (every update would lo
 
 ## The manifest
 
-Every app carries a 464-byte manifest, signed by its developer: the app ID, version, permissions, RAM,
-developer key, wallet paths and the **code hash**, a SHA-512 over exactly what the Dabao maps for the
+Every app carries a 976-byte manifest, signed by its developer: the app ID, version, permissions, RAM,
+developer key, wallet paths, USB declarations and the **code hash**, a SHA-512 over exactly what the Dabao maps for the
 app. See the [manifest reference](/docs/reference/manifest/).
 
 ## How the Dabao checks it

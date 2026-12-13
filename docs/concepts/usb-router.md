@@ -10,21 +10,37 @@ USB service, a service of the signed firmware, and stays available on interface 
 
 ## USB interfaces
 
-From firmware 2026.12.13.2 the installed apps determine the layout at boot.
+The router is always interface 0. Everything else comes from the installed apps: each one
+[declares](/docs/develop/permissions/#declare-usb-interfaces) the interfaces it needs in its signed
+manifest, and the Dabao builds its USB configuration from them when it starts. The firmware knows
+kinds of interfaces, not protocols, so a new protocol that fits needs no firmware change.
 
-| Installed providers | Interface 0 | Interface 1 on release | Device ID |
-| --- | --- | --- | --- |
-| Neither | Tiffin frames | Absent | `1d50:6197` |
-| Security key | Tiffin frames | FIDO | `1d50:6197` |
-| Ethereum | Tiffin frames and Ledger | Absent | `2c97:5011` |
-| Both | Tiffin frames and Ledger | FIDO | `2c97:5011` |
+| Interface | When | What |
+| --- | --- | --- |
+| 0 | always | Tiffin frames, and Ledger's channel when an app declares it |
+| then | per declared HID interface | the app's report descriptor: security key, keyboard, mouse, media keys or vendor |
+| then | an app declares an applet | one smart card reader (CCID) for every applet |
+| last | bench builds | the serial console, two interfaces |
 
-Interface 0 uses 64-byte HID reports. Its usage page is `0xFF42` normally and `0xFFA0` for
-a Ledger-compatible wallet. The USB service routes each report by its framing. Avoid using
-a wallet and the manager simultaneously because both can see replies on that interface.
+The order is fixed: router, apps' HID interfaces in store order, reader, console. Interface 0 uses
+64-byte HID reports. Its usage page is `0xFF42`, or `0xFFA0` with Ledger's channel; the USB service
+routes each report by its framing. Avoid using a wallet and the manager at once, as both can see
+replies on that interface.
 
-[Bench builds](/docs/contribute/build-firmware/#release-and-bench-builds) add a serial console
-on interfaces 1 and 2, or 2 and 3 when FIDO is present. Release builds allocate no console endpoints.
+| Installed apps declare | Device ID |
+| --- | --- |
+| Ledger's channel | `2c97:5011`, so wallets find it |
+| a smart card applet, no Ledger channel | `1209:2702`, as pcsc-lite's CCID driver only drives readers it lists |
+| anything else | `1d50:6197` |
+
+Hosts tell the Dabao from a real Ledger or USB armory by its product name. The smart card reader
+works with the stock CCID driver on Linux; the Dabao's own ID will be added to that list later.
+
+The Dabao has four endpoint numbers: the router takes one, each HID interface one, the reader one,
+and a [bench build](/docs/contribute/build-firmware/#release-and-bench-builds)'s console two. So a
+release build has room for three app interfaces and a bench build for one. Installs that don't fit
+are refused, as is a second app declaring the security key, the Ledger channel or the same applet.
+Changes apply after the Dabao is unplugged and plugged back in.
 
 ## Frames
 
