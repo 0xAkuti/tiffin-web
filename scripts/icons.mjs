@@ -9,7 +9,7 @@ for (const [file, radius] of [["icon", 16], ["icon-maskable", 0]]) {
   const offset = (72 - size) / 2;
   const inset = mark.replace("<svg ", `<svg x="${offset}" y="${offset}" width="${size}" height="${size}" `);
   writeFileSync(`public/${file}.svg`, `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72">
-  <rect width="72" height="72" rx="${radius}" fill="#f8faf8"/>
+  <rect width="72" height="72" rx="${radius}" fill="#f8f7f2"/>
   ${inset}</svg>
 `);
 }

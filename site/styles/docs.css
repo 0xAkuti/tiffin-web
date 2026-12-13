@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: Apache-2.0 */
-/* The docs (Starlight) in Tiffin's colours and type: steel teal, warm greys, Inter. */
+/* The docs (Starlight) in Tiffin's colours and type: steel teal, warm greys, Geist. */
 :root {
-  --sl-font: "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --sl-font: "Geist Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --sl-font-mono: "JetBrains Mono Variable", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   --sl-content-width: 46rem;
 }

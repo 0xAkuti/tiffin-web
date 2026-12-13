@@ -22,7 +22,7 @@ export default defineConfig({
       social: [{ icon: "github", label: "GitHub", href: "https://github.com/0xAkuti/tiffin" }],
       editLink: { baseUrl: "https://github.com/0xAkuti/tiffin-web/edit/main/" },
       lastUpdated: true,
-      customCss: ["@fontsource-variable/inter/wght.css", "@fontsource-variable/jetbrains-mono/wght.css", "./site/styles/docs.css"],
+      customCss: ["@fontsource-variable/geist/wght.css", "@fontsource-variable/jetbrains-mono/wght.css", "./site/styles/docs.css"],
       components: {
         SocialIcons: "./site/components/DocsHeaderLinks.astro",
       },

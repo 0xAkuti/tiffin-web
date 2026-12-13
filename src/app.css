@@ -1,24 +1,24 @@
 /* SPDX-License-Identifier: Apache-2.0 */
-@import "@fontsource-variable/inter/wght.css";
+@import "@fontsource-variable/geist/wght.css";
 @import "@fontsource-variable/jetbrains-mono/wght.css";
 
 :root {
   color-scheme: light dark;
 
-  --bg: light-dark(#fbfcfa, #101716);
-  --bg-sunk: light-dark(#f2f6f3, #0c1211);
-  --surface: light-dark(#fff, #17201f);
-  --surface-2: light-dark(#eef3f0, #202c2a);
-  --surface-3: light-dark(#e2ebe6, #2c3836);
-  --ink: light-dark(#122321, #f1f7f5);
-  --ink-2: light-dark(#485957, #b9c9c6);
-  --ink-3: light-dark(#60716e, #94a8a4);
-  --line: light-dark(#dce5e0, #2c3b38);
-  --line-strong: light-dark(#c6d3cd, #425451);
+  --bg: light-dark(#f8f7f2, #141817);
+  --bg-sunk: light-dark(#efefe8, #0e1211);
+  --surface: light-dark(#fff, #1c2221);
+  --surface-2: light-dark(#efefe9, #292e2d);
+  --surface-3: light-dark(#e4e4dc, #343a38);
+  --ink: light-dark(#112927, #f5f5ee);
+  --ink-2: light-dark(#45514f, #c4cec9);
+  --ink-3: light-dark(#626c68, #a1aea9);
+  --line: light-dark(#dedfd6, #343d3a);
+  --line-strong: light-dark(#c9cdc4, #515956);
 
-  --brand: light-dark(#00796b, #5edbc3);
-  --brand-soft: light-dark(#e0f4ee, #163d36);
-  --grid-dot: light-dark(#92b6a8, #436d64);
+  --brand: light-dark(#04685c, #76dfc6);
+  --brand-soft: light-dark(#dfeee8, #1f3b35);
+  --grid-dot: light-dark(#acb5aa, #48524f);
   --accent: oklch(0.78 0.15 70);
   --accent-soft: light-dark(oklch(0.96 0.04 75), oklch(0.32 0.06 70));
   --ok: light-dark(oklch(0.55 0.13 150), oklch(0.75 0.14 150));
@@ -28,7 +28,9 @@
   --danger: light-dark(oklch(0.55 0.19 27), oklch(0.72 0.16 25));
   --danger-soft: light-dark(oklch(0.96 0.025 27), oklch(0.3 0.06 25));
 
-  --primary: var(--brand);
+  --signal: light-dark(#e95019, #ff8555);
+  --signal-ink: light-dark(#b6360a, #ff9569);
+  --primary: light-dark(#103c38, #83e2c6);
   --primary-ink: light-dark(#fff, #06241f);
 
   --shadow-sm: 0 1px 2px light-dark(oklch(0.2 0.02 85 / 0.06), oklch(0 0 0 / 0.4));
@@ -37,12 +39,12 @@
   --shadow-lg: 0 2px 6px light-dark(oklch(0.2 0.02 85 / 0.06), oklch(0 0 0 / 0.4)),
     0 20px 48px light-dark(oklch(0.2 0.02 85 / 0.14), oklch(0 0 0 / 0.55));
 
-  --r-sm: 8px;
+  --r-sm: 9px;
   --r: 12px;
-  --r-lg: 16px;
+  --r-lg: 18px;
   --r-xl: 22px;
 
-  --font: "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font: "Geist Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --mono: "JetBrains Mono Variable", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   --gutter: clamp(16px, 4vw, 40px);
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -143,15 +145,29 @@ a.wordmark {
   gap: 9px;
   color: var(--ink);
   text-decoration: none;
-  font-size: 1.45rem;
-  font-weight: 740;
+  font-size: 1.55rem;
+  font-weight: 710;
   letter-spacing: -0.055em;
+}
+
+/* Short captions on hardware diagrams and control panels. */
+.caption {
+  font: 550 0.72rem/1.5 var(--mono);
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+  color: var(--ink-3);
+}
+
+.dot-field {
+  background-image: radial-gradient(circle, color-mix(in srgb, var(--grid-dot) 68%, transparent) 0.8px, transparent 1px);
+  background-position: center;
+  background-size: 16px 16px;
 }
 
 /* --- buttons --- */
 
 .btn {
-  --h: 34px;
+  --h: 36px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -163,7 +179,7 @@ a.wordmark {
   background: var(--surface);
   color: var(--ink);
   font: inherit;
-  font-weight: 550;
+  font-weight: 570;
   text-decoration: none;
   white-space: nowrap;
   cursor: pointer;
@@ -202,7 +218,7 @@ a.wordmark {
 }
 
 .btn.primary:hover {
-  background: color-mix(in oklab, var(--primary), var(--ink) 18%);
+  background: color-mix(in oklab, var(--primary), var(--brand) 60%);
 }
 
 .btn.brand {
@@ -239,7 +255,7 @@ a.wordmark {
 }
 
 .btn.sm {
-  --h: 28px;
+  --h: 31px;
   padding: 0 10px;
   font-size: 0.86rem;
 }

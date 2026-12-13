@@ -7,7 +7,7 @@
 // page's own app only.
 
 import siteCss from "../../app.css?raw";
-import interUrl from "@fontsource-variable/inter/files/inter-latin-wght-normal.woff2?url";
+import geistUrl from "@fontsource-variable/geist/files/geist-latin-wght-normal.woff2?url";
 import monoUrl from "@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2?url";
 
 /** What a page knows about its app. */
@@ -25,7 +25,7 @@ export interface PageApp {
 export const FRAME_PAD = 6;
 
 function fontsOrigin(): string {
-  return new URL(interUrl, location.href).origin;
+  return new URL(geistUrl, location.href).origin;
 }
 
 /** Nothing from the network; fonts only from this site. */
@@ -47,7 +47,7 @@ function css(): string {
     `@font-face{font-family:"${family}";font-style:normal;font-display:swap;font-weight:100 900;` +
     `src:url(${JSON.stringify(new URL(url, location.href).href)}) format("woff2-variations");}`;
   return [
-    font("Inter Variable", interUrl),
+    font("Geist Variable", geistUrl),
     font("JetBrains Mono Variable", monoUrl),
     siteCss.replace(/^@import[^;]*;$/gm, ""),
     `html,body{background:transparent}body{padding:${FRAME_PAD}px;overflow:hidden}`,

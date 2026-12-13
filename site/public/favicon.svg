@@ -1,9 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none">
-  <path d="M2 33l19 5a12 12 0 0 0 6 0l19-5v5q0 4-4 5l-15 4a12 12 0 0 1-6 0L6 43q-4-1-4-5z" fill="#08786b"/>
-  <path d="M2 22l19 5a12 12 0 0 0 6 0l19-5v8l-19 5a12 12 0 0 1-6 0L2 30z" fill="#f3a525"/>
-  <path d="M2 14h44v5l-19 5a12 12 0 0 1-6 0L2 19z" fill="#099889"/>
+  <path d="M2 33l19 5a12 12 0 0 0 6 0l19-5v5q0 4-4 5l-15 4a12 12 0 0 1-6 0L6 43q-4-1-4-5z" fill="#104d46"/>
+  <path d="M2 22l19 5a12 12 0 0 0 6 0l19-5v8l-19 5a12 12 0 0 1-6 0L2 30z" fill="#ff6329"/>
+  <path d="M2 14h44v5l-19 5a12 12 0 0 1-6 0L2 19z" fill="#077e6e"/>
   <path d="M24 19l22-5v5l-19 5-3 .38zm0 8.38 3-.38 19-5v8l-19 5-3 .38zm0 11 3-.38 19-5v5q0 4-4 5l-15 4-3 .38z" fill="#003e3b" opacity=".23"/>
-  <path d="M2 15v-1q0-1.6 4-2.5l15-3.7a12 12 0 0 1 6 0l15 3.7q4 .9 4 2.5v1l-19 5a12 12 0 0 1-6 0z" fill="#21b39c"/>
+  <path d="M2 15v-1q0-1.6 4-2.5l15-3.7a12 12 0 0 1 6 0l15 3.7q4 .9 4 2.5v1l-19 5a12 12 0 0 1-6 0z" fill="#21aa90"/>
   <style>@media (prefers-color-scheme: dark) { .handle { fill: #63d1bb } }</style>
   <g class="handle" fill="#07584f">
     <path d="M13 11.5l4-1.1 4 1.1-4 1.1zm14 3.7 4-1.1 4 1.1-4 1.1z"/>
