@@ -23,13 +23,8 @@
   <div class="connect card">
     <div class="art dot-field">
       <Board angled />
-      <span class="caption"><span>Baochip Dabao</span><span>USB-C</span></span>
     </div>
     <div class="intro">
-      <p class="status" role="status">
-        <span class="dot"></span>
-        {session.status === "unsupported" ? "USB unavailable" : session.status === "connecting" ? "Connecting…" : "Not connected"}
-      </p>
       <h1>Connect your Dabao</h1>
       {#if session.status === "unsupported"}
         <div class="callout warn">
@@ -38,7 +33,7 @@
         </div>
       {:else}
         <p class="lead muted">Plug in your board with a USB data cable. Choose your Dabao in the browser to manage apps and keys.</p>
-        <button class="btn primary lg" onclick={() => session.connect()} disabled={session.status === "connecting"}>
+        <button class="btn primary lg" aria-live="polite" onclick={() => session.connect()} disabled={session.status === "connecting"}>
           <Icon name="usb" size={20} />
           {session.status === "connecting" ? "Connecting…" : "Connect Dabao"}
         </button>
@@ -109,28 +104,12 @@
     box-shadow: var(--shadow);
   }
   .art {
-    position: relative;
     display: grid;
     place-items: center;
     background-color: #103c38;
     --grid-dot: #51827a;
-    padding: 10% 6% 14%;
+    padding: 10% 6%;
     overflow: clip;
-  }
-  .art .caption {
-    position: absolute;
-    inset: auto 24px 20px;
-    display: flex;
-    justify-content: space-between;
-    color: #c6ded3;
-  }
-  .art .caption span:first-child::before {
-    content: "";
-    display: inline-block;
-    width: 8px;
-    height: 8px;
-    margin-right: 9px;
-    background: #ff753c;
   }
   .intro {
     justify-content: center;
@@ -139,20 +118,6 @@
     flex-direction: column;
     align-items: flex-start;
     gap: 18px;
-  }
-  .status {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    color: var(--ink-3);
-    font: 550 12px var(--mono);
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
-  }
-  .dot {
-    box-shadow: 0 0 0 4px var(--surface-2);
-    margin-left: 4px;
-    background: var(--signal);
   }
   h1 {
     font-size: clamp(2rem, 3.2vw, 2.6rem);
@@ -241,11 +206,7 @@
       grid-template-columns: 1fr;
     }
     .art {
-      padding: 16px max(16px, 50% - 135px) 38px;
-    }
-    .art .caption {
-      inset: auto 16px 12px;
-      font-size: .63rem;
+      padding: 16px max(16px, 50% - 135px);
     }
     .intro {
       padding: 24px 20px;

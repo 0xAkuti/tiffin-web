@@ -98,7 +98,6 @@
     <div class="hardware dot-field">
       <div class="model"><Board angled /></div>
       <div>
-        <span class="caption"><span class="dot"></span> Connected</span>
         <h2>Dabao</h2>
         <p>Tiffin {s.release?.version ?? ""}</p>
       </div>
@@ -178,7 +177,6 @@
     --grid-dot: #38625f;
     color: white;
   }
-  .hardware .caption { color: #b7f4df; font-size: .64rem; display: flex; align-items: center; gap: 7px; }
   .hardware h2 { margin: 4px 0; font-size: 1.65rem; letter-spacing: -.04em; }
   .hardware p { font: 500 .75rem var(--mono); color: #d3e6e3; }
   .model { width: 45%; }

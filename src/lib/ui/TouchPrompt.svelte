@@ -27,7 +27,6 @@
   {#if session.touch}
     {@const p = session.touch}
     <div class="panel" role="alertdialog" aria-modal="true">
-      <p class="caption">On your Dabao</p>
       <h2 id="touch-title">{p.hold ? "Hold PB1 for 2 seconds" : "Touch PB1"}</h2>
       <p id="touch-what" class="muted">{p.what}</p>
       <div class="diagram dot-field"><Board focus /></div>

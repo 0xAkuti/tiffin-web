@@ -144,7 +144,7 @@
 {:else}
   <div class="plain">
     <header class="pbar">
-      <a class="wordmark" href={href("")}><Logo /><span>Tiffin</span><span class="manager">Manager</span></a>
+      <a class="wordmark" href={href("")}><Logo /><span>Tiffin</span></a>
       <span class="pbar-end">
         <a class="btn sm quiet" href={docsUrl()} target="_blank" rel="noopener"><Icon name="book" size={15} /> Docs</a>
         {#if open && session.status !== "unsupported"}
@@ -419,15 +419,6 @@
     width: 100%;
     margin: 0 auto;
   }
-  .manager {
-    font-size: 1rem;
-    letter-spacing: -0.02em;
-    font-weight: 500;
-    color: var(--ink-2);
-    margin-left: 5px;
-    padding-left: 14px;
-    border-left: 1px solid var(--line-strong);
-  }
   @media (max-width: 540px) {
     .pbar {
       height: calc(62px + env(safe-area-inset-top, 0px));
@@ -435,9 +426,6 @@
     .pbar .wordmark, .mbar .wordmark {
       font-size: 1.2rem;
       gap: 6px;
-    }
-    .pbar:has(.pbar-end button) .manager {
-      display: none;
     }
   }
   .plain .main {
