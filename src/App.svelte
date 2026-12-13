@@ -83,7 +83,7 @@
         <a href={href("get")} class:on={r.name === "get"} aria-current={r.name === "get" ? "page" : undefined}><Icon name="bag" /> Get apps</a>
       </nav>
       {#if apps.length}
-        <p class="label">On your Dabao</p>
+        <p class="label">Installed</p>
         <nav class="applist" aria-label="Your apps">
           {#each apps as a (a.key)}
             <a href={href(`app/${a.key}`)} class:on={r.name === "app" && r.arg === a.key} aria-current={r.name === "app" && r.arg === a.key ? "page" : undefined}>

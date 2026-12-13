@@ -9,7 +9,6 @@
   import AppIcon from "../lib/ui/AppIcon.svelte";
   import Icon from "../lib/ui/Icon.svelte";
   import Notice from "../lib/ui/Notice.svelte";
-  import PageHeader from "../lib/ui/PageHeader.svelte";
   import { toasts } from "../lib/ui/toast.svelte";
 
   const s = $derived(session.snapshot);
@@ -49,13 +48,7 @@
   }
 </script>
 
-<PageHeader title="Apps" subtitle={s ? `${apps.length} ${apps.length === 1 ? "app" : "apps"} on your Dabao` : ""}>
-  {#snippet actions()}
-    <button class="btn quiet icon" aria-label="Refresh" title="Refresh" onclick={() => session.refresh()} disabled={session.loading}>
-      <span class="spin" class:on={session.loading}><Icon name="refresh" size={17} /></span>
-    </button>
-  {/snippet}
-</PageHeader>
+<h1 class="sr-only">Apps</h1>
 
 {#if session.error}
   <div class="callout danger gap" role="alert"><Icon name="alert" /><span>{session.error}</span></div>
@@ -94,13 +87,16 @@
     {/if}
   </div>
 
-  <a class="overview card" href={href("dabao")}>
+  <div class="overview card">
     <div class="hardware dot-field">
       <div class="model"><Board angled /></div>
-      <div>
-        <h2>Dabao</h2>
+      <div class="device-info">
+        <h2><a href={href("dabao")}>Dabao</a></h2>
         <p>Tiffin {s.release?.version ?? ""}</p>
       </div>
+      <button class="btn icon refresh" aria-label="Refresh" title="Refresh" onclick={() => session.refresh()} disabled={session.loading}>
+        <span class="spin" class:on={session.loading}><Icon name="refresh" size={17} /></span>
+      </button>
     </div>
     <div class="stats">
       {#if usage?.ram && usage.store && usage.data && usage.rram}
@@ -110,27 +106,31 @@
       {/if}
     </div>
     <div class="more"><Icon name="next" /></div>
-  </a>
+  </div>
 
   <ul class="grid">
     {#each apps as a (a.key)}
+      {@const starting = session.isStarting(a)}
       <li>
-        <a class="tile" href={href(`app/${a.key}`)}>
+        <a class="tile" href={href(`app/${a.key}`)} title={a.version ? `${a.title} · ${a.version}` : a.title}>
           <span class="icon">
-            <AppIcon appId={a.appId} devKey={a.devKey} title={a.title} size={60} />
-            {#if a.state !== "running" && !session.isStarting(a)}<span class="flag warn" title={a.status}></span>
+            <AppIcon appId={a.appId} devKey={a.devKey} title={a.title} size={72} />
+            {#if a.state !== "running" && !starting}<span class="flag warn" title={a.status}></span>
             {:else if catalog.updateFor(a)}<span class="flag brand" title="Update available"></span>{/if}
           </span>
           <span class="title">{a.title}</span>
-          <span class="sub">{a.state === "running" ? (a.place === "ram" ? "Until restart" : a.version) : session.isStarting(a) ? "Starting…" : a.status}</span>
+          {#if a.state !== "running"}
+            <span class="sub" class:warning={!starting}>{starting ? "Starting…" : a.status}</span>
+          {:else if a.place === "ram"}
+            <span class="sub">Until restart</span>
+          {/if}
         </a>
       </li>
     {/each}
     <li>
       <a class="tile add" href={href("get")}>
-        <span class="icon plus"><Icon name="plus" size={24} /></span>
+        <span class="icon plus"><Icon name="plus" size={32} /></span>
         <span class="title">Get apps</span>
-        <span class="sub">&nbsp;</span>
       </a>
     </li>
   </ul>
@@ -138,6 +138,8 @@
   <ul class="grid" aria-busy="true">
     {#each [1, 2, 3, 4] as i (i)}<li><div class="tile"><span class="sk icon-sk"></span><span class="sk line"></span></div></li>{/each}
   </ul>
+{:else}
+  <button class="btn" onclick={() => session.refresh()}><Icon name="refresh" /> Refresh</button>
 {/if}
 
 <style>
@@ -160,135 +162,150 @@
     display: none;
   }
   .overview {
+    position: relative;
     display: grid;
     grid-template-columns: minmax(295px, 46%) 1fr auto;
-    margin-bottom: 24px;
-    text-decoration: none;
-    color: var(--ink);
+    margin-bottom: 36px;
     overflow: hidden;
   }
-  .overview:hover { border-color: var(--brand); }
+  .overview:has(a:hover) { border-color: var(--brand); }
+  .hardware a { color: inherit; text-decoration: none; }
+  .hardware a::after { content: ""; position: absolute; inset: 0; }
+  .hardware a:focus-visible { outline-color: white; }
+  .refresh {
+    position: relative;
+    --h: 40px;
+    flex: none;
+    margin-left: auto;
+    border-radius: 50%;
+    color: white;
+    background: #ffffff10;
+    border-color: #ffffff30;
+  }
+  .refresh:hover { background: #ffffff25; }
+  .refresh:focus-visible { outline-color: white; }
   .hardware {
     display: flex;
     align-items: center;
-    gap: 7%;
-    padding: 15px 6%;
+    gap: 5%;
+    padding: 15px 5%;
     background-color: #103c38;
     --grid-dot: #38625f;
     color: white;
   }
+  .device-info { flex: none; max-width: 47%; }
   .hardware h2 { margin: 4px 0; font-size: 1.65rem; letter-spacing: -.04em; }
-  .hardware p { font: 500 .75rem var(--mono); color: #d3e6e3; }
-  .model { width: 45%; }
+  .hardware p { font: 500 .75rem var(--mono); color: #d3e6e3; overflow-wrap: anywhere; }
+  .model { width: 44%; min-width: 0; }
   .stats { align-self: center; padding: 22px 6%; }
   .more { align-self: center; margin-right: 14px; color: var(--ink-3); }
   @media (max-width: 670px) {
-    .overview { grid-template-columns: 1fr auto; margin-bottom: 16px; }
-    .hardware { grid-column: 1 / -1; padding: 20px 7%; justify-content: center; }
+    .overview { grid-template-columns: 1fr auto; margin-bottom: 26px; }
+    .hardware { grid-column: 1 / -1; padding: 14px 5%; }
     .model { max-width: 140px; }
     .stats { padding: 16px; }
   }
   .grid {
+    --app-size: 72px;
     list-style: none;
     margin: 0;
     padding: 0;
     display: grid;
-    gap: 14px;
-    grid-template-columns: repeat(auto-fill, minmax(148px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+    row-gap: 32px;
   }
   .tile {
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 3px;
-    padding: 22px 10px;
-    background: var(--surface);
-    border: 1px solid var(--line);
-    box-shadow: var(--shadow-sm);
-    border-radius: var(--r-lg);
+    gap: 10px;
+    padding: 4px 2px;
     color: var(--ink);
     text-decoration: none;
     text-align: center;
-    transition: border-color .15s, box-shadow .15s;
+    -webkit-tap-highlight-color: transparent;
   }
-  @media (max-width: 520px) {
-    .grid {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 10px;
-    }
-  }
-  .tile.add {
-    background: transparent;
-    border: 1px dashed var(--line-strong);
-    box-shadow: none;
-  }
-  a.tile:hover {
-    border-color: var(--brand);
-    box-shadow: var(--shadow);
-  }
-  a.tile:hover .icon { transform: translateY(-3px); }
-  a.tile:active .icon {
-    transform: scale(0.95);
-  }
-  .icon {
+  .tile .icon, .icon-sk {
     position: relative;
-    margin-bottom: 7px;
-    transition: transform 0.15s var(--ease);
+    display: grid;
+    place-items: center;
+    width: var(--app-size);
+    height: var(--app-size);
+    border-radius: 26%;
+    transition: transform .18s var(--ease);
   }
+  .tile .icon :global(.tin) {
+    width: 100%;
+    height: 100%;
+    font-size: calc(var(--app-size) * .46);
+  }
+  @media (hover: hover) {
+    a.tile:hover .icon { transform: translateY(-3px) scale(1.05); }
+    a.tile:hover .title { color: var(--brand); }
+  }
+  a.tile:active .icon { transform: scale(.92); }
+  .tile:focus-visible { outline: none; }
+  .tile:focus-visible .icon { outline: 3px solid var(--brand); outline-offset: 4px; }
   .flag {
     position: absolute;
     top: -3px;
     right: -3px;
-    width: 14px;
-    height: 14px;
+    width: 15px;
+    height: 15px;
     border-radius: 50%;
-    border: 2.5px solid var(--bg);
+    border: 2px solid var(--bg);
   }
-  .flag.warn {
-    background: var(--accent);
-  }
-  .flag.brand {
-    background: var(--brand);
-  }
+  .flag.warn { background: var(--accent); }
+  .flag.brand { background: var(--brand); }
   .title {
-    font-weight: 620;
-    font-size: 0.9rem;
     max-width: 100%;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    font-size: .9rem;
+    font-weight: 550;
+    letter-spacing: -.015em;
+    line-height: 1.25;
+    text-wrap: balance;
+    overflow-wrap: anywhere;
   }
   .sub {
+    margin-top: -7px;
+    font-size: .75rem;
+    line-height: 1.2;
     color: var(--ink-3);
-    font: 500 .74rem var(--mono);
+    overflow-wrap: anywhere;
   }
+  .warning { color: var(--warn); }
   .plus {
-    display: grid;
-    place-items: center;
-    width: 60px;
-    height: 60px;
-    border-radius: 16px;
-    background: var(--brand-soft);
     color: var(--brand);
+    background: linear-gradient(160deg, var(--brand-soft), color-mix(in srgb, var(--brand-soft), var(--brand) 13%));
+    box-shadow: inset 0 1px 1px #ffffff38, inset 0 -2px 2px #10171618, var(--shadow-sm);
   }
-  .add .title {
-    color: var(--ink-2);
-  }
+  .add .title { color: var(--brand); }
   .sk {
     display: block;
     background: var(--surface-2);
     animation: pulse 1.2s ease-in-out infinite;
   }
-  .icon-sk {
-    width: 60px;
-    height: 60px;
-    border-radius: 16px;
-    margin-bottom: 10px;
-  }
   .line {
-    width: 60px;
+    width: var(--app-size);
     height: 10px;
     border-radius: 4px;
+  }
+  @media (max-width: 760px) {
+    .grid {
+      --app-size: clamp(56px, 16vw, 66px);
+      grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+      row-gap: 22px;
+    }
+    .tile { gap: 8px; }
+    .title { font-size: .8125rem; }
+    .sub { margin-top: -5px; font-size: .6875rem; }
+  }
+  @media (max-width: 480px) {
+    .grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .title { font-size: clamp(12px, 3.25vw, 13px); }
+  }
+  @media (max-width: 359px) {
+    .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   }
   @keyframes spin {
     to {

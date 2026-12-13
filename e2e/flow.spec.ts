@@ -60,7 +60,7 @@ test("pair, set up, install, use apps", async ({ page }) => {
   test.setTimeout(120_000); // the whole flow takes most of a minute
   await firmwareList(page);
   await page.goto("/?relay");
-  await expect(page.getByRole("heading", { name: "Apps", level: 1 })).toBeVisible();
+  await expect(page.locator(".grid").getByRole("link", { name: "Get apps" })).toBeVisible();
   await expect(page.getByText("Set up your Dabao")).toBeVisible();
   await shot(page, "02-apps-empty");
 
