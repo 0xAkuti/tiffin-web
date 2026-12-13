@@ -25,7 +25,7 @@ part, so `2026.12.13.20` comes after `2026.12.10.9`.
 
    ```sh
    tools/xous-build dabao --no-timestamp --kernel-feature debug-proc
-   tools/firmware-release default
+   tools/firmware-release
    ```
 
    Each run adds its file to `dist/firmware/index.json`. `firmware-release` takes the version from the

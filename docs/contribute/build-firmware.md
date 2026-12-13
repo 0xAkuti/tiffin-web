@@ -61,7 +61,7 @@ bundle one.
 3. Bundle them into one file:
 
    ```sh
-   tools/firmware-release default --replace
+   tools/firmware-release --replace
    ```
 
    This writes `dist/firmware/tiffin-dabao-VERSION.uf2` and checks every block. It reads the version,

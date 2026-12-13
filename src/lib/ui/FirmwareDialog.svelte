@@ -9,7 +9,7 @@
   import { session, message } from "../session.svelte";
   import { size } from "../format";
   import { defaultStart, openBoot1, type Boot1, type Boot1Audit } from "../tiffin/boot1";
-  import { downloadFirmware, appUsb, candidate, isNewer, loadFirmware, type FirmwareRelease } from "../tiffin/firmware";
+  import { downloadFirmware, appUsb, isNewer, latest, loadFirmware, type FirmwareRelease } from "../tiffin/firmware";
   import { isLinux, UDEV_COMMAND } from "../platform";
   import CopyField from "./CopyField.svelte";
   import Dialog from "./Dialog.svelte";
@@ -22,7 +22,7 @@
   type Phase = "loading" | "intro" | "restarting" | "connect" | "port" | "checking" | "confirm" | "flashing" | "starting" | "done" | "error";
   let phase = $state<Phase>("loading");
   let error = $state("");
-  // Keep the selected image through the disconnect into boot1, even on a legacy wallet build.
+  // Keep the selected image through the disconnect into boot1.
   let release = $state<FirmwareRelease | null>(null);
   let indexUrl = $state("");
   let consent = $state(false);
@@ -71,7 +71,7 @@
     keepWait = false;
     try {
       const l = await loadFirmware();
-      release = candidate(l.releases, running?.build);
+      release = latest(l.releases);
       indexUrl = l.url;
       if (!release) throw new Error("No compatible firmware has been published here yet");
       phase = "intro";

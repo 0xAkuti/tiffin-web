@@ -6,7 +6,7 @@
   import { defaultName, type UsageView } from "../lib/tiffin/core";
   import UsageBars from "../lib/ui/UsageBars.svelte";
   import { firmwareFlow } from "../lib/firmware.svelte";
-  import { candidate, isNewer, loadFirmware, type FirmwareRelease } from "../lib/tiffin/firmware";
+  import { isNewer, latest, loadFirmware, type FirmwareRelease } from "../lib/tiffin/firmware";
   import Dialog from "../lib/ui/Dialog.svelte";
   import Icon from "../lib/ui/Icon.svelte";
   import InfoTip from "../lib/ui/InfoTip.svelte";
@@ -88,7 +88,7 @@
   $effect(() => {
     loadFirmware().then((l) => (published = l.releases), () => (published = []));
   });
-  const newest = $derived(s?.release ? candidate(published, s.release.build) : null);
+  const newest = $derived(s?.release ? latest(published) : null);
   const update = $derived(newest && s?.release && isNewer(newest, s.release.version) ? newest : null);
 
   async function setStraight(straight: boolean) {

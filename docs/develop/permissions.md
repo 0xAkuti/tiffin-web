@@ -44,8 +44,8 @@ in `permissions` if the app also needs Tiffin requests.
 
 Use a cargo-tiffin build with USB table support. Version 0.2.0 ignores the table. Check the result
 with `cargo tiffin info PACKAGE.tfn` before distributing it. The signed permission is `fido` or
-`ledger-hid`. Older packages that request those permissions directly still work. Specifying the
-same role twice is an error.
+`ledger-hid`. Declare native functions only in USB tables. Putting either name in `permissions`
+or declaring the same role twice is an error. The bit encoding stays the same on the device.
 
 Firmware 2026.12.13.2 selects the installed providers at boot. Install the app and unplug the
 Dabao, then plug it back in. An app loaded only until restart cannot claim either interface.

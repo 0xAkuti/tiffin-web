@@ -143,33 +143,33 @@ describe("boot1", () => {
 });
 
 describe("the firmware list", () => {
-  it("keeps well-formed releases and finds the newest of a build", () => {
+  it("keeps only the unified build and finds its newest release", () => {
     const sha = "ab".repeat(32);
     const rel = parseFirmwareIndex({
       format: 1,
       releases: [
-        { version: "2026.12.03", build: "ledger", file: "a.uf2", size: 10, sha256: sha },
-        { version: "2027.01.02", build: "ledger", file: "b.uf2", size: 10, sha256: sha },
-        { version: "2027.02.01", build: "default", file: "c.uf2", size: 10, sha256: sha },
-        { version: "2028.1.1", build: "ledger", file: "d.uf2", size: 10, sha256: sha },
-        { version: "2029.01.01", build: "ledger", file: "../e.uf2", size: 10, sha256: sha },
+        { version: "2026.12.03", build: "default", file: "a.uf2", size: 10, sha256: sha },
+        { version: "2027.01.02", build: "default", file: "b.uf2", size: 10, sha256: sha },
+        { version: "2027.02.01", build: "ledger", file: "c.uf2", size: 10, sha256: sha },
+        { version: "2028.1.1", build: "default", file: "d.uf2", size: 10, sha256: sha },
+        { version: "2029.01.01", build: "default", file: "../e.uf2", size: 10, sha256: sha },
       ],
     });
-    expect(rel.map((r) => r.file)).toEqual(["a.uf2", "b.uf2", "c.uf2"]);
-    expect(latest(rel, "ledger")?.version).toBe("2027.01.02");
-    expect(isNewer(latest(rel, "ledger")!, "2026.12.03")).toBe(true);
-    expect(isNewer(latest(rel, "ledger")!, "2027.01.02")).toBe(false);
-    expect(isNewer(latest(rel, "ledger")!, null)).toBe(true);
+    expect(rel.map((r) => r.file)).toEqual(["a.uf2", "b.uf2"]);
+    expect(latest(rel)?.version).toBe("2027.01.02");
+    expect(isNewer(latest(rel)!, "2026.12.03")).toBe(true);
+    expect(isNewer(latest(rel)!, "2027.01.02")).toBe(false);
+    expect(isNewer(latest(rel)!, null)).toBe(true);
   });
 
   it("orders later builds of the same day", () => {
     const sha = "ab".repeat(32);
     const rel = parseFirmwareIndex({
       format: 1,
-      releases: ["2026.12.03", "2026.12.03.9", "2026.12.03.10", "2026.12.03.x"].map((version) => ({ version, build: "ledger", file: `${version}.uf2`, size: 10, sha256: sha })),
+      releases: ["2026.12.03", "2026.12.03.9", "2026.12.03.10", "2026.12.03.x"].map((version) => ({ version, build: "default", file: `${version}.uf2`, size: 10, sha256: sha })),
     });
     expect(rel.map((r) => r.version)).toEqual(["2026.12.03", "2026.12.03.9", "2026.12.03.10"]);
-    expect(latest(rel, "ledger")?.version).toBe("2026.12.03.10");
+    expect(latest(rel)?.version).toBe("2026.12.03.10");
     expect(isNewer(rel[1], "2026.12.03")).toBe(true);
     expect(isNewer(rel[1], "2026.12.03.10")).toBe(false);
   });

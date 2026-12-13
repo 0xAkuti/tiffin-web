@@ -1,19 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
 // Tiffin firmware releases (tiffin docs/firmware.md): `firmware/index.json` next to the site, a
-// UF2 file per release and build. A download counts only if its size and SHA-256 are the ones
+// UF2 file per release. A download counts only if its size and SHA-256 are the ones
 // the list gives; boot1 then checks the developer signature (any developer-key image boots on a
 // Dabao in developer mode: revisit list).
 
 import { FirmwareError, uf2Blocks, type Uf2Block } from "./boot1";
 import { SITE_ROOT } from "../site";
 
-/** New releases use default. Older lists may include a separate wallet build. */
-export type Build = "default" | "ledger";
-
 export interface FirmwareRelease {
   /** a date, `2026.12.03`, and a later build of the same day `2026.12.03.2` */
   version: string;
-  build: Build;
+  build: "default";
   /** the UF2 file, relative to the list */
   file: string;
   size: number;
@@ -31,7 +28,7 @@ export function parseFirmwareIndex(data: unknown): FirmwareRelease[] {
     return (
       !!x &&
       /^\d{4}\.\d{2}\.\d{2}(\.\d+)?$/.test(x.version) &&
-      (x.build === "default" || x.build === "ledger") &&
+      x.build === "default" &&
       typeof x.file === "string" &&
       !x.file.includes("..") &&
       Number.isInteger(x.size) &&
@@ -47,20 +44,12 @@ export async function loadFirmware(url = FIRMWARE_INDEX): Promise<{ url: string;
   return { url: r.url || url, releases: parseFirmwareIndex(await r.json()) };
 }
 
-/** The newest release of a build. */
-export function latest(releases: FirmwareRelease[], build: Build): FirmwareRelease | null {
-  return releases.filter((r) => r.build === build).sort((a, b) => compareVersions(b.version, a.version))[0] ?? null;
+/** The release index has one image per version. */
+export function latest(releases: FirmwareRelease[]): FirmwareRelease | null {
+  return [...releases].sort((a, b) => compareVersions(b.version, a.version))[0] ?? null;
 }
 
 export const appUsb = (version: string) => compareVersions(version, "2026.12.13.2") >= 0;
-
-/** Stay on the running build on old mirrors. Both upgrade to the same image. */
-export function candidate(releases: FirmwareRelease[], runningBuild?: string): FirmwareRelease | null {
-  const legacy = runningBuild === "ledger" ? "ledger" : "default";
-  return releases
-    .filter((r) => r.build === (appUsb(r.version) ? "default" : legacy))
-    .sort((a, b) => compareVersions(b.version, a.version))[0] ?? null;
-}
 
 /** Whether `r` is newer than what the Dabao runs (`null`: firmware that doesn't say: older). */
 export const isNewer = (r: FirmwareRelease, running: string | null): boolean => !running || compareVersions(r.version, running) > 0;
