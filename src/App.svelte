@@ -8,6 +8,7 @@
   import Logo from "./lib/ui/Logo.svelte";
   import Toasts from "./lib/ui/Toasts.svelte";
   import { toasts } from "./lib/ui/toast.svelte";
+  import QuickOpen from "./lib/ui/QuickOpen.svelte";
   import TouchPrompt from "./lib/ui/TouchPrompt.svelte";
   import EthPqAsk from "./lib/ui/EthPqAsk.svelte";
   import FirmwareDialog from "./lib/ui/FirmwareDialog.svelte";
@@ -23,6 +24,7 @@
   import Dabao from "./routes/Dabao.svelte";
   import Encrypt from "./routes/Encrypt.svelte";
 
+  let finder = $state<QuickOpen>();
   const r = $derived(router.route);
   // pages that work without a Dabao
   const open = $derived(r.name === "encrypt" || (r.name === "get" && !session.connected));
@@ -69,9 +71,13 @@
 </script>
 
 {#if session.connected}
+  <QuickOpen {apps} bind:this={finder} />
   <div class="frame">
     <aside class="side" aria-label="Tiffin">
       <a class="wordmark" href={href("")}><Logo size={30} /><span>Tiffin</span></a>
+      <button class="find" onclick={() => finder?.show()} aria-keyshortcuts="Meta+k Control+k">
+        <Icon name="search" size={17} /> Quick open <kbd>{(/Mac|iPhone|iPad/.test(navigator.platform)) ? "⌘" : "Ctrl"} K</kbd>
+      </button>
       <nav class="nav" aria-label="Main">
         <a href={href("")} class:on={r.name === "apps"} aria-current={r.name === "apps" ? "page" : undefined}><Icon name="grid" /> Apps</a>
         <a href={href("get")} class:on={r.name === "get"} aria-current={r.name === "get" ? "page" : undefined}><Icon name="bag" /> Get apps</a>
@@ -108,6 +114,7 @@
 
     <header class="mbar">
       <a class="wordmark" href={href("")}><Logo size={27} /><span>Tiffin</span></a>
+      <button class="btn quiet icon mobile-find" aria-label="Quick open" onclick={() => finder?.show()}><Icon name="search" /></button>
       <HelpLink page="" label="Docs" />
     </header>
 
@@ -203,7 +210,7 @@
   }
   .main {
     width: 100%;
-    max-width: 920px;
+    max-width: 1040px;
     margin: 0 auto;
     padding: 24px var(--gutter) calc(96px + env(safe-area-inset-bottom, 0px));
   }
@@ -258,9 +265,9 @@
       display: flex;
       flex-direction: column;
       gap: 4px;
-      padding: 18px 12px 14px;
+      padding: 24px 16px 16px;
       border-right: 1px solid var(--line);
-      background: var(--bg-sunk);
+      background: var(--surface);
       overflow-y: auto;
     }
     .side .wordmark {
@@ -270,12 +277,28 @@
       padding: 40px var(--gutter) 64px;
     }
   }
+  .find {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--bg);
+    color: var(--ink-2);
+    border: 1px solid var(--line);
+    padding: 9px 10px;
+    border-radius: var(--r-sm);
+    font: inherit;
+    margin-bottom: 14px;
+    cursor: pointer;
+  }
+  .find:hover { border-color: var(--brand); }
+  kbd { font: 500 11px var(--mono); margin-left: auto; }
+  .mobile-find { margin-left: auto; margin-right: 8px; }
   .nav,
   .applist,
   .foot {
     display: flex;
     flex-direction: column;
-    gap: 1px;
+    gap: 4px;
   }
   .nav a,
   .applist a,
@@ -298,7 +321,10 @@
     background: var(--surface-2);
     color: var(--ink);
   }
-  .nav a.on,
+  .nav a.on {
+    background: var(--primary);
+    color: var(--primary-ink);
+  }
   .applist a.on,
   .device.on {
     background: var(--brand-soft);

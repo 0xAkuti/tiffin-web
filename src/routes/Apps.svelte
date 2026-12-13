@@ -2,7 +2,10 @@
   import { session, message } from "../lib/session.svelte";
   import { catalog } from "../lib/catalog.svelte";
   import { href } from "../lib/router.svelte";
-  import { minutes } from "../lib/format";
+  import Board from "../lib/ui/Board.svelte";
+  import UsageBars from "../lib/ui/UsageBars.svelte";
+  import type { UsageView } from "../lib/tiffin/core";
+  import { minutes, kib } from "../lib/format";
   import AppIcon from "../lib/ui/AppIcon.svelte";
   import Icon from "../lib/ui/Icon.svelte";
   import Notice from "../lib/ui/Notice.svelte";
@@ -14,6 +17,17 @@
   const unlocked = $derived(apps.filter((a) => a.touchLeft));
   const updates = $derived(apps.filter((a) => catalog.updateFor(a)));
   let pairing = $state(false);
+
+  let usage = $state<UsageView | null>(null);
+  $effect(() => {
+    if (!s) return;
+    let active = true;
+    // Older firmware only reports free RAM in the snapshot.
+    session.tiffin.usage(s).catch(() => null).then(result => {
+      if (active) usage = result;
+    });
+    return () => { active = false; };
+  });
 
   async function pair() {
     pairing = true;
@@ -80,12 +94,31 @@
     {/if}
   </div>
 
+  <a class="overview card" href={href("dabao")}>
+    <div class="hardware dot-field">
+      <div class="photo"><Board /></div>
+      <div>
+        <span class="caption"><span class="dot"></span> Connected</span>
+        <h2>Dabao</h2>
+        <p>Tiffin {s.release?.version ?? ""}</p>
+      </div>
+    </div>
+    <div class="stats">
+      {#if usage?.ram && usage.store && usage.data && usage.rram}
+        <UsageBars {usage} compact />
+      {:else}
+        <p>{s.storedCount} stored · {kib(s.ramRoom)} memory free</p>
+      {/if}
+    </div>
+    <div class="more"><Icon name="next" /></div>
+  </a>
+
   <ul class="grid">
     {#each apps as a (a.key)}
       <li>
         <a class="tile" href={href(`app/${a.key}`)}>
           <span class="icon">
-            <AppIcon appId={a.appId} devKey={a.devKey} title={a.title} size={56} />
+            <AppIcon appId={a.appId} devKey={a.devKey} title={a.title} size={60} />
             {#if a.state !== "running" && !session.isStarting(a)}<span class="flag warn" title={a.status}></span>
             {:else if catalog.updateFor(a)}<span class="flag brand" title="Update available"></span>{/if}
           </span>
@@ -122,10 +155,40 @@
     display: flex;
     flex-direction: column;
     gap: 8px;
-    margin-bottom: 28px;
+    margin-bottom: 16px;
   }
   .notices:empty {
     display: none;
+  }
+  .overview {
+    display: grid;
+    grid-template-columns: minmax(295px, 46%) 1fr auto;
+    margin-bottom: 24px;
+    text-decoration: none;
+    color: var(--ink);
+    overflow: hidden;
+  }
+  .overview:hover { border-color: var(--brand); }
+  .hardware {
+    display: flex;
+    align-items: center;
+    gap: 7%;
+    padding: 30px 6%;
+    background-color: #103c38;
+    --grid-dot: #38625f;
+    color: white;
+  }
+  .hardware .caption { color: #b7f4df; font-size: .64rem; display: flex; align-items: center; gap: 7px; }
+  .hardware h2 { margin: 4px 0; font-size: 1.65rem; letter-spacing: -.04em; }
+  .hardware p { font: 500 .75rem var(--mono); color: #d3e6e3; }
+  .photo { width: 45%; transform: rotate(-12deg); }
+  .stats { align-self: center; padding: 22px 6%; }
+  .more { align-self: center; margin-right: 14px; color: var(--ink-3); }
+  @media (max-width: 670px) {
+    .overview { grid-template-columns: 1fr auto; margin-bottom: 16px; }
+    .hardware { grid-column: 1 / -1; padding: 20px 7%; justify-content: center; }
+    .photo { max-width: 140px; }
+    .stats { padding: 16px; }
   }
   .grid {
     list-style: none;
@@ -151,7 +214,37 @@
     transition: border-color .15s, box-shadow .15s;
   }
   @media (max-width: 520px) {
-    .grid {
+    .overview {
+    display: grid;
+    grid-template-columns: minmax(295px, 46%) 1fr auto;
+    margin-bottom: 24px;
+    text-decoration: none;
+    color: var(--ink);
+    overflow: hidden;
+  }
+  .overview:hover { border-color: var(--brand); }
+  .hardware {
+    display: flex;
+    align-items: center;
+    gap: 7%;
+    padding: 30px 6%;
+    background-color: #103c38;
+    --grid-dot: #38625f;
+    color: white;
+  }
+  .hardware .caption { color: #b7f4df; font-size: .64rem; display: flex; align-items: center; gap: 7px; }
+  .hardware h2 { margin: 4px 0; font-size: 1.65rem; letter-spacing: -.04em; }
+  .hardware p { font: 500 .75rem var(--mono); color: #d3e6e3; }
+  .photo { width: 45%; transform: rotate(-12deg); }
+  .stats { align-self: center; padding: 22px 6%; }
+  .more { align-self: center; margin-right: 14px; color: var(--ink-3); }
+  @media (max-width: 670px) {
+    .overview { grid-template-columns: 1fr auto; margin-bottom: 16px; }
+    .hardware { grid-column: 1 / -1; padding: 20px 7%; justify-content: center; }
+    .photo { max-width: 140px; }
+    .stats { padding: 16px; }
+  }
+  .grid {
       grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 10px;
     }
@@ -165,6 +258,7 @@
     border-color: var(--brand);
     box-shadow: var(--shadow);
   }
+  a.tile:hover .icon { transform: translateY(-3px); }
   a.tile:active .icon {
     transform: scale(0.95);
   }
@@ -189,7 +283,7 @@
     background: var(--brand);
   }
   .title {
-    font-weight: 550;
+    font-weight: 620;
     font-size: 0.9rem;
     max-width: 100%;
     overflow: hidden;
@@ -198,13 +292,13 @@
   }
   .sub {
     color: var(--ink-3);
-    font-size: 0.78rem;
+    font: 500 .74rem var(--mono);
   }
   .plus {
     display: grid;
     place-items: center;
-    width: 56px;
-    height: 56px;
+    width: 60px;
+    height: 60px;
     border-radius: 16px;
     background: var(--brand-soft);
     color: var(--brand);
@@ -218,8 +312,8 @@
     animation: pulse 1.2s ease-in-out infinite;
   }
   .icon-sk {
-    width: 56px;
-    height: 56px;
+    width: 60px;
+    height: 60px;
     border-radius: 16px;
     margin-bottom: 10px;
   }

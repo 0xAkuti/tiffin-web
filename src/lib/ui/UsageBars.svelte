@@ -7,7 +7,7 @@
   import { size } from "../format";
   import Icon from "./Icon.svelte";
 
-  let { usage }: { usage: UsageView } = $props();
+  let { usage, compact = false }: { usage: UsageView; compact?: boolean } = $props();
 
   interface Part {
     key: string;
@@ -110,6 +110,9 @@
     <div class="bar-wrap">
       <div class="bar" role="group" aria-label="{name}: {size(b.used)} of {size(b.total)} used">
         {#each b.parts.filter((p) => p.bytes > 0) as p (p.key)}
+          {#if compact}
+            <span class="part {p.tone}" class:held={p.held} style="flex-basis:{pct(p.bytes, b.total)}%"></span>
+          {:else}
           <button
             type="button"
             class="part {p.tone}"
@@ -123,6 +126,7 @@
             onblur={() => (shown = null)}
             onclick={(e) => show(name, p, e)}
           ></button>
+          {/if}
         {/each}
         <span class="part free" style="flex-basis:{pct(b.free, b.total)}%" aria-hidden="true"></span>
       </div>
@@ -139,9 +143,10 @@
   </div>
 {/snippet}
 
-<div class="usage">
+<div class="usage" class:compact>
   {@render bar("Memory", "memory", memory)}
   {@render bar("Storage", "disk", storage)}
+  {#if !compact}
   <div class="legend">
     <span><i class="fw"></i>Firmware</span>
     {#each apps as r (r.key)}<span><i class={tone(r.key)}></i>{r.title}</span>{/each}
@@ -149,6 +154,7 @@
     {#if usage.orphans.length}<span><i class="orphan"></i>Removed apps' data</span>{/if}
     <span><i class="free"></i>Free</span>
   </div>
+  {/if}
 </div>
 
 <style>
@@ -157,6 +163,9 @@
     gap: 18px;
     padding: 14px 16px;
   }
+  .compact { gap: 14px; padding: 0; }
+  .compact .head { font-size: .82rem; gap: 3px 8px; margin-bottom: 6px; }
+  .compact .bar { height: 8px; }
   .head {
     display: flex;
     justify-content: space-between;
