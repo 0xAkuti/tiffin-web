@@ -35,7 +35,7 @@ const firmwareList = (page: Page) =>
     route.fulfill({
       json: {
         format: 1,
-        releases: [{ version: FAKE_FIRMWARE, build: "ledger", file: `tiffin-dabao-${FAKE_FIRMWARE}-ledger.uf2`, size: 3948544, sha256: "0".repeat(64) }],
+        releases: [{ version: FAKE_FIRMWARE, build: "default", file: `tiffin-dabao-${FAKE_FIRMWARE}.uf2`, size: 3948544, sha256: "0".repeat(64) }],
       },
     }),
   );
@@ -145,7 +145,7 @@ test("pair, set up, install, use apps", async ({ page }) => {
   await expect(page.getByRole("term").filter({ hasText: "Storage" })).toBeVisible();
   await shot(page, "06-install-sheet");
   await page.getByRole("button", { name: "Install", exact: true }).click();
-  await expect(page.getByText("Authenticator is ready")).toBeVisible();
+  await expect(page.getByText("Authenticator is installed")).toBeVisible();
   await page.getByRole("button", { name: "Open", exact: true }).click();
 
   // its screen: add an account, show codes
