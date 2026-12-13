@@ -1,13 +1,17 @@
 <script lang="ts">
   // What an app may do, as a phone shows it before an install: an icon and a short title; a tap
-  // shows the line under it. Wallet access is shown as the coins and accounts it reaches, with the path.
-  import { permInfo, permNames, walletInfo, walletPathString, type WalletPath } from "../tiffin/manifest";
+  // shows the line under it. Wallet access is shown as the coins and accounts it reaches, with the
+  // path; USB access as the devices it declares.
+  import { permInfo, permNames, usbInfo, walletInfo, walletPathString, type UsbDecl, type WalletPath } from "../tiffin/manifest";
   import Icon from "./Icon.svelte";
 
-  // `wallets`: the manifest's wallet paths (an installed app's aren't known)
-  let { bits, wallets = [] }: { bits: number; wallets?: WalletPath[] } = $props();
+  // `wallets`, `usb`: the manifest's wallet paths and USB declarations (an installed app's aren't known)
+  let { bits, wallets = [], usb = [] }: { bits: number; wallets?: WalletPath[]; usb?: UsbDecl[] } = $props();
   const perms = $derived([
-    ...permNames(bits).map((n) => ({ n, path: "", ...permInfo(n) })),
+    ...permNames(bits)
+      .filter((n) => n !== "usb" || !usb.length)
+      .map((n) => ({ n, path: "", ...permInfo(n) })),
+    ...usb.map((d, i) => ({ n: `usb${i}`, path: "", ...usbInfo(d) })),
     ...wallets.map((w) => ({ n: walletPathString(w), ...walletInfo(w) })),
   ]);
   let shown = $state<Record<string, boolean>>({});

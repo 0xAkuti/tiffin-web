@@ -10,7 +10,7 @@ import { unzipSync } from "fflate";
 import { validate, validateScreen, SchemaError, type Cli, type Screen } from "./appcli";
 import { bytes, equal, fromAscii, fromUtf8, getU32, hex, u32, utf8, type Bytes } from "./bytes";
 import { MAX_HOST_PART } from "./device";
-import { parseManifest, SYSTEM_PERMS, verifySig, type Manifest, type WalletPath } from "./manifest";
+import { parseManifest, SYSTEM_PERMS, verifySig, type Manifest, type UsbDecl, type WalletPath } from "./manifest";
 
 export const MAX_PACKAGE = 8 * 1024 * 1024;
 /** Largest page.html (cargo-tiffin `MAX_PAGE`). */
@@ -314,6 +314,10 @@ export class Package {
   }
   get wallets(): WalletPath[] {
     return this.m.wallets;
+  }
+  /** The USB interfaces it declares. */
+  get usb(): UsbDecl[] {
+    return this.m.usb;
   }
   get ram(): number {
     return this.m.ram;

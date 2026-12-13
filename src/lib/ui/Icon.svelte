@@ -22,6 +22,8 @@
   import File from "@lucide/svelte/icons/file";
   import Fingerprint from "@lucide/svelte/icons/fingerprint-pattern";
   import Coins from "@lucide/svelte/icons/coins";
+  import CreditCard from "@lucide/svelte/icons/credit-card";
+  import Keyboard from "@lucide/svelte/icons/keyboard";
   import Gem from "@lucide/svelte/icons/gem";
   import Globe from "@lucide/svelte/icons/globe";
   import Grid from "@lucide/svelte/icons/layout-grid";
@@ -97,6 +99,7 @@
     "chevron-down": ChevronDown,
     clock: Clock,
     copy: Copy,
+    card: CreditCard,
     database: Database,
     disk: HardDrive,
     diamond: Gem,
@@ -111,6 +114,7 @@
     image: Image,
     info: Info,
     key: Key,
+    keyboard: Keyboard,
     laptop: Laptop,
     link: Link,
     lock: Lock,

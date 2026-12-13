@@ -1,20 +1,24 @@
 // SPDX-License-Identifier: Apache-2.0
-// App manifests (tiffin docs/app-identity.md, tiffin-sdk tiffin-manifest): format 3, 464 bytes,
-// signed by the developer, with the wallet paths the app may use. An app's identity is a hash of
-// its developer key and app id.
+// App manifests (tiffin docs/app-identity.md, tiffin-sdk tiffin-manifest): format 4, 976 bytes,
+// signed by the developer, with the wallet paths the app may use and the USB interfaces it
+// declares. An app's identity is a hash of its developer key and app id.
 
 import { ed25519 } from "@noble/curves/ed25519.js";
 import { sha512 } from "@noble/hashes/sha2.js";
 import { bytes, fromAscii, getU32, u32, utf8, type Bytes } from "./bytes";
 import NAMES from "./wallet-paths.json";
 
-/** The fields and the signature; the wallet paths follow (tiffin-manifest `wallet`). */
+/** The fields and the signature; the wallet paths follow (tiffin-manifest `wallet`), then the
+ * USB declarations (tiffin-manifest `usb`). */
 const FIELDS = 240;
 const WALLET_SLOTS = 8;
 const WALLET_SLOT = 28;
 const WALLET_DEPTH = 6;
-export const MANIFEST_LEN = FIELDS + WALLET_SLOTS * WALLET_SLOT;
-export const MANIFEST_FORMAT = 3;
+const WALLET_AREA = WALLET_SLOTS * WALLET_SLOT;
+const USB_AREA = 512;
+const USB_MAX = 4;
+export const MANIFEST_LEN = FIELDS + WALLET_AREA + USB_AREA;
+export const MANIFEST_FORMAT = 4;
 /** How a wallet path's keys are made: BIP32 on secp256k1, SLIP-10 on ed25519 and P-256. */
 export const CURVES: Record<number, string> = { 1: "secp256k1", 2: "ed25519", 3: "nist256p1" };
 export const SYSTEM_PERMS = 0xff00;
@@ -23,9 +27,8 @@ export const PERMS: [string, number][] = [
   ["keys", 1],
   ["usb-frames", 2],
   ["user-presence", 4],
-  ["fido", 8],
   ["storage", 16],
-  ["ledger-hid", 32],
+  ["usb", 64],
   ["host-console", 1 << 8],
   ["reset", 1 << 9],
   ["keystore-admin", 1 << 10],
@@ -46,9 +49,8 @@ export const PERM_INFO: Record<string, PermInfo> = {
   keys: { title: "Own keys", line: "Keys from your recovery phrase that only this app can use", icon: "key" },
   "usb-frames": { title: "Computer access", line: "Programs on this computer can send it requests", icon: "laptop" },
   "user-presence": { title: "Touch approval", line: "Can ask you to touch the Dabao to approve something", icon: "pointer" },
-  fido: { title: "Security key", line: "Signs you in to websites with passkeys", icon: "fingerprint" },
   storage: { title: "Storage", line: "Keeps private data on the Dabao", icon: "database" },
-  "ledger-hid": { title: "Wallet connection", line: "The whole Dabao appears as a Ledger to your computer after you plug it back in", icon: "wallet" },
+  usb: { title: "USB devices", line: "Shows up on your computer as its own USB devices", icon: "usb" },
   "host-console": { title: "Console", line: "Uses the Dabao's console (built-in apps only)", icon: "terminal" },
   reset: { title: "Restart", line: "Can restart the Dabao (built-in apps only)", icon: "power" },
   "keystore-admin": { title: "All keys", line: "Raw access to the Dabao's keys (built-in apps only)", icon: "key", sensitive: true },
@@ -66,6 +68,60 @@ export function permNames(bits: number): string[] {
 }
 
 export const permBit = (name: string): number => PERMS.find(([n]) => n === name)?.[1] ?? 0;
+
+/** A USB interface an app declares (tiffin docs/usb-router.md): a HID class, a smart card applet
+ * (its AID, hex) or the Ledger channel. */
+export type UsbKind = "security-key" | "vendor-hid" | "media-keys" | "mouse" | "keyboard" | "smart-card" | "ledger";
+export interface UsbDecl {
+  what: UsbKind;
+  /** smart cards: the applet's AID, hex */
+  aid?: string;
+  /** HID: its report descriptor */
+  descriptor?: Bytes;
+}
+
+const USB_CLASSES: Record<number, UsbKind> = { 1: "security-key", 2: "vendor-hid", 3: "media-keys", 4: "mouse", 5: "keyboard" };
+
+/** What each USB interface means, in the CLI's words (tiffinlib `USB_TITLE`, `USB_HELP`).
+ * Keyboard, mouse and media keys act on the computer as you would: sensitive. */
+export const USB_INFO: Record<UsbKind, PermInfo> = {
+  "security-key": { title: "Security key", line: "Signs you in to websites with passkeys", icon: "fingerprint" },
+  "vendor-hid": { title: "Vendor HID", line: "Programs made for it can talk to it", icon: "usb" },
+  "media-keys": { title: "Media keys", line: "Can press volume and media keys on your computer", icon: "keyboard", sensitive: true },
+  mouse: { title: "Mouse", line: "Can move the pointer and click on your computer", icon: "pointer", sensitive: true },
+  keyboard: { title: "Keyboard", line: "Can type on your computer", icon: "keyboard", sensitive: true },
+  "smart-card": { title: "Smart card", line: "Programs that use smart cards can reach it", icon: "card" },
+  ledger: { title: "Ledger", line: "The whole Dabao appears as a Ledger to your computer after you plug it back in", icon: "wallet" },
+};
+
+export function usbInfo(d: UsbDecl): PermInfo {
+  const i = USB_INFO[d.what];
+  return d.aid ? { ...i, line: `${i.line} as applet ${d.aid}` } : i;
+}
+
+/** The USB declarations, checked as tiffin-manifest and the CLI's `parse_usb` do. */
+function parseUsb(area: Uint8Array): UsbDecl[] {
+  const bad = () => new Error("an unsupported manifest (its USB declarations)");
+  const n = area[0];
+  if (n > USB_MAX || area[1] || area[2] || area[3]) throw bad();
+  const out: UsbDecl[] = [];
+  let at = 4;
+  for (let k = 0; k < n; k++) {
+    if (at + 4 > area.length) throw bad();
+    const [kind, cls] = [area[at], area[at + 1]];
+    const size = area[at + 2] | (area[at + 3] << 8);
+    if (at + 4 + size > area.length) throw bad();
+    const body = area.slice(at + 4, at + 4 + size);
+    if (kind === 1 && cls in USB_CLASSES && size) out.push({ what: USB_CLASSES[cls], descriptor: body });
+    else if (kind === 2 && cls === 0 && size >= 5 && size <= 16)
+      out.push({ what: "smart-card", aid: Array.from(body, (b) => b.toString(16).padStart(2, "0")).join("").toUpperCase() });
+    else if (kind === 3 && cls === 0 && size === 0) out.push({ what: "ledger" });
+    else throw bad();
+    at += 4 + size;
+  }
+  if (area.subarray(at).some((b) => b !== 0)) throw bad();
+  return out;
+}
 
 /** A branch of the recovery phrase an app may use: a curve and m/a'/b'/..., every step hardened. */
 export interface WalletPath {
@@ -158,11 +214,13 @@ export interface Manifest {
   identity: Bytes;
   /** The wallet paths it may use. */
   wallets: WalletPath[];
+  /** The USB interfaces it declares. */
+  usb: UsbDecl[];
 }
 
 export function parseManifest(m: Uint8Array): Manifest {
   const fmt = m.length >= 4 ? getU32(m, 0) : null;
-  if (fmt === 1 || fmt === 2) throw new Error("an app made for an older Tiffin: it needs rebuilding");
+  if (fmt === 1 || fmt === 2 || fmt === 3) throw new Error("an app made for an older Tiffin: it needs rebuilding");
   if (fmt !== MANIFEST_FORMAT) throw new Error("an unsupported manifest");
   if (m.length !== MANIFEST_LEN) throw new Error(`the manifest is ${m.length} bytes, not ${MANIFEST_LEN}`);
   const version = getU32(m, 4);
@@ -178,7 +236,9 @@ export function parseManifest(m: Uint8Array): Manifest {
   const codeHash = m.slice(112, 176);
   // the wallet paths follow the signature and are signed after the code hash
   const area = m.slice(FIELDS, MANIFEST_LEN);
-  const wallets = parseWallets(area);
+  const wallets = parseWallets(area.subarray(0, WALLET_AREA));
+  const usb = parseUsb(area.subarray(WALLET_AREA));
+  if (Boolean(perms & permBit("usb")) !== usb.length > 0) throw new Error("an unsupported manifest (its usb permission)");
   return {
     format: fmt,
     version,
@@ -191,6 +251,7 @@ export function parseManifest(m: Uint8Array): Manifest {
     message: bytes(utf8("tiffin.app.v1\0"), m.subarray(0, 16), id, devPubkey, codeHash, area),
     identity: appIdentity(devPubkey, id),
     wallets,
+    usb,
   };
 }
 
