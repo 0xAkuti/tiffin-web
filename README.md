@@ -96,3 +96,10 @@ Write it like a phone's settings app, not like documentation.
 ## License
 
 Apache-2.0, as Tiffin.
+
+## Board photography
+
+The viewer uses Crossbar’s original [front](https://crossbar-inc.com/cdn/shop/files/dabao-front.webp)
+and [back](https://crossbar-inc.com/cdn/shop/files/dabao-back.webp) photos of the Dabao.
+Copies in `src/assets` keep device prompts available offline. The pin overlays use the
+1024 × 515 front photo with the USB-C connector facing left.

@@ -21,7 +21,7 @@
 
 <section class="welcome">
   <div class="connect card">
-    <div class="art"><Board labels={false} /></div>
+    <div class="art"><Board /></div>
     <div class="intro">
       <p class="status" role="status">
         <span class="dot"></span>

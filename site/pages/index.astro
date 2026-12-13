@@ -1,6 +1,6 @@
 ---
 import Site from "../layouts/Site.astro";
-import Board from "../../src/lib/ui/Board.svelte";
+import BoardViewer from "../components/BoardViewer.svelte";
 import AppIcon from "../../src/lib/ui/AppIcon.svelte";
 import Icon from "../../src/lib/ui/Icon.svelte";
 import { catalogApps } from "../lib/catalog";
@@ -55,7 +55,7 @@ const compare: [string, string, string][] = [
       </div>
       <p class="compat">Use Chrome or Edge on desktop, or <a href="/docs/get-started/quickstart-cli/">install the CLI</a>.</p>
     </div>
-    <div class="hero-art"><Board /></div>
+    <div class="hero-art"><BoardViewer client:load /></div>
   </section>
 
   <section class="band catalog">
