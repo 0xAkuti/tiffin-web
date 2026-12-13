@@ -2,11 +2,11 @@
   import { catalog } from "../lib/catalog.svelte";
   import { session, message } from "../lib/session.svelte";
   import { router, go, href } from "../lib/router.svelte";
-  import { searchApps, type CatalogApp } from "../lib/tiffin/catalog";
+  import type { CatalogApp } from "../lib/tiffin/catalog";
   import { Package } from "../lib/tiffin/package";
   import { indexUrls, setIndexUrls, DEFAULT_INDEX } from "../lib/tiffin/prefs";
   import { readFile } from "../lib/format";
-  import AppIcon from "../lib/ui/AppIcon.svelte";
+  import CatalogGrid from "../lib/ui/CatalogGrid.svelte";
   import Dialog from "../lib/ui/Dialog.svelte";
   import Icon from "../lib/ui/Icon.svelte";
   import InstallDialog from "../lib/ui/InstallDialog.svelte";
@@ -15,7 +15,6 @@
   import HelpLink from "../lib/ui/HelpLink.svelte";
   import { toasts } from "../lib/ui/toast.svelte";
 
-  let q = $state("");
   let dialog = $state(false);
   let sources = $state(false);
   let entry = $state<CatalogApp | null>(null);
@@ -38,7 +37,6 @@
     }
   });
 
-  const shown = $derived(searchApps(catalog.apps, q));
   const onDevice = (a: CatalogApp) => session.snapshot?.apps.find((x) => x.appId === a.app_id);
 
   function show(a: CatalogApp) {
@@ -98,17 +96,11 @@
 
 <PageHeader title="Get apps">
   {#snippet actions()}
-    <button class="btn" onclick={() => fileInput?.click()}><Icon name="file" size={16} /><span class="hide-sm">Open file</span></button>
+    <button class="btn" aria-label="Open file" onclick={() => fileInput?.click()}><Icon name="file" size={16} /><span class="hide-sm">Open file</span></button>
     <Menu items={[{ label: "App sources", icon: "globe", onselect: () => (sources = true) }]} />
   {/snippet}
 </PageHeader>
 <input bind:this={fileInput} type="file" accept=".tfn,application/zip" hidden onchange={(e) => { void openFile(e.currentTarget.files?.[0]); e.currentTarget.value = ""; }} />
-
-<label class="search">
-  <Icon name="search" size={17} />
-  <span class="sr-only">Search apps</span>
-  <input type="search" placeholder="Search" bind:value={q} />
-</label>
 
 {#each catalog.indexes.filter((i) => i.error) as i (i.url)}
   <div class="callout warn gap"><Icon name="alert" /><span>{sourceName(i.url)}: {i.error}{i.index ? " (showing the last copy)" : ""}</span></div>
@@ -116,31 +108,19 @@
 
 {#if catalog.loading && !catalog.loaded}
   <div class="group">{#each [1, 2, 3] as i (i)}<div class="row"><span class="sk"></span></div>{/each}</div>
-{:else if shown.length}
-  <ul class="group list">
-    {#each shown as a (a.app_id)}
+{:else}
+  <CatalogGrid apps={catalog.apps} details={show}>
+    {#snippet action(a)}
       {@const have = onDevice(a)}
-      <li class="row">
-        <button class="hit" onclick={() => show(a)} aria-label="{a.title ?? a.name}: details"></button>
-        <AppIcon appId={a.app_id} devKey={a.developer} title={a.title ?? a.name} size={44} />
-        <span class="row-text">
-          <span>{a.title ?? a.name}</span>
-          <span class="sub desc">{a.description ?? a.app_id}</span>
-        </span>
-        <span class="row-end">
-          {#if have && catalog.updateFor(have)}
-            <button class="btn sm brand" onclick={() => show(a)}>Update</button>
-          {:else if have}
-            <a class="btn sm" href={href(`app/${have.key}`)}>Open</a>
-          {:else}
-            <button class="btn sm" onclick={() => show(a)}>Get</button>
-          {/if}
-        </span>
-      </li>
-    {/each}
-  </ul>
-{:else if catalog.loaded}
-  <p class="muted empty">{q ? `No apps match “${q}”.` : "No apps in your sources."}</p>
+      {#if have && catalog.updateFor(have)}
+        <button class="btn sm brand" onclick={() => show(a)}>Update</button>
+      {:else if have}
+        <a class="btn sm" href={href(`app/${have.key}`)}>Open</a>
+      {:else}
+        <button class="btn sm primary" onclick={() => show(a)}>Get</button>
+      {/if}
+    {/snippet}
+  </CatalogGrid>
 {/if}
 
 {#if dragging}
@@ -175,62 +155,14 @@
 </Dialog>
 
 <style>
-  .search {
-    position: relative;
-    display: flex;
-    align-items: center;
-    margin-bottom: 16px;
-  }
-  .search :global(svg) {
-    position: absolute;
-    left: 12px;
-    color: var(--ink-3);
-    pointer-events: none;
-  }
-  .search input {
-    height: 40px;
-    padding-left: 38px;
-    border-radius: var(--r);
-    background: var(--surface);
-  }
   .gap {
     margin-bottom: 12px;
-  }
-  .list {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-  }
-  .list .row {
-    position: relative;
-    min-height: 68px;
-  }
-  .list .row:hover {
-    background: var(--surface-2);
-  }
-  .hit {
-    position: absolute;
-    inset: 0;
-    border: 0;
-    background: none;
-    cursor: pointer;
-  }
-  .row-end {
-    position: relative;
-  }
-  .desc {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
   .sk {
     height: 14px;
     width: 50%;
     border-radius: 4px;
     background: var(--surface-2);
-  }
-  .empty {
-    padding: 24px 4px;
   }
   .dropping {
     position: fixed;

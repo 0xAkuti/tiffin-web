@@ -1,38 +1,25 @@
 ---
 import Site from "../../layouts/Site.astro";
-import AppIcon from "../../../src/lib/ui/AppIcon.svelte";
+import CatalogGrid from "../../../src/lib/ui/CatalogGrid.svelte";
 import { catalogApps } from "../../lib/catalog";
-import { GROUPS } from "../../lib/showcase";
 
-const apps = catalogApps();
-const groups = (Object.keys(GROUPS) as (keyof typeof GROUPS)[])
-  .map((g) => ({ label: GROUPS[g], apps: apps.filter((a) => a.show.group === g) }))
-  .filter((g) => g.apps.length);
+const apps = catalogApps().map(({ name, appId, developer, title, version, show }) => ({
+  name, app_id: appId, developer, title, version, description: show.tagline,
+}));
 ---
 <Site title="Apps · Tiffin" description="The apps you can install on a Dabao running Tiffin." current="apps">
-  <div class="wrap">
-    <div class="section-head" style="margin-top: 56px">
-      <h1 style="font-size: clamp(32px, 4vw, 44px); letter-spacing: -0.03em; margin: 0 0 10px">Apps</h1>
-      <p class="muted">
-        Install any of these from the <a href="/manage/#/get">manager</a> or with <code>tiffin install NAME</code>.
-        Anyone can publish more: see <a href="/docs/develop/overview/">Build apps</a>.
-      </p>
-    </div>
-    {groups.map((g) => (
-      <>
-        <h2 class="group-label">{g.label}</h2>
-        <div class="app-grid">
-          {g.apps.map((a) => (
-            <a class="app-card card" href={`/apps/${a.name}/`}>
-              <AppIcon appId={a.appId} devKey={a.developer} title={a.title} size={44} />
-              <div>
-                <h3>{a.title}</h3>
-                <p class="muted small">{a.show.tagline}</p>
-              </div>
-            </a>
-          ))}
-        </div>
-      </>
-    ))}
+  <div class="wrap library">
+    <h1>Apps for your Dabao</h1>
+    <p class="muted">
+      Check permissions and setup guides here. Install apps in the <a href="/manage/#/get">manager</a>
+      or <a href="/docs/develop/overview/">build your own</a>.
+    </p>
+    <CatalogGrid {apps} client:load />
   </div>
 </Site>
+
+<style>
+  .library { padding-block: clamp(36px, 6vw, 82px); }
+  h1 { font-size: clamp(36px, 5vw, 66px); letter-spacing: -.05em; }
+  p { font-size: 1.06rem; margin: 12px 0 36px; }
+</style>

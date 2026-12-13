@@ -280,39 +280,6 @@ body:has(.start) .site-footer { margin-top: 0; }
   .cta .btn.lg { padding-inline: 9px; font-size: 13px; }
 }
 
-/* app cards */
-
-.app-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
-  gap: 14px;
-}
-.app-card {
-  display: flex;
-  gap: 16px;
-  align-items: flex-start;
-  padding: 18px;
-  color: inherit;
-  text-decoration: none;
-  transition: border-color 0.15s, box-shadow 0.15s, transform 0.15s;
-}
-.app-card:hover {
-  border-color: var(--line-strong);
-  box-shadow: var(--shadow);
-  transform: translateY(-1px);
-}
-.app-card:hover h3 {
-  color: var(--brand);
-}
-.app-card h3 {
-  margin: 2px 0 4px;
-  font-size: 16px;
-}
-.app-card p {
-  margin: 0;
-  line-height: 1.45;
-}
-
 /* code */
 
 pre.code {
@@ -466,15 +433,6 @@ pre.code .c {
   padding: 14px 16px;
   font-size: 13px;
   box-shadow: none;
-}
-
-.group-label {
-  font-size: 13px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--ink-3);
-  margin: 36px 0 12px;
 }
 
 .site-header a,

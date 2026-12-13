@@ -137,7 +137,9 @@ export function catalogApps(indexes: LoadedIndex[]): { apps: CatalogApp[]; confl
   return { apps, conflicts };
 }
 
-export function searchApps(apps: CatalogApp[], words: string): CatalogApp[] {
+export type CatalogItem = Pick<IndexEntry, "name" | "app_id" | "title" | "description" | "version" | "developer">;
+
+export function searchApps<T extends CatalogItem>(apps: T[], words: string): T[] {
   const ws = words.toLowerCase().split(/\s+/).filter(Boolean);
   return apps.filter((a) => {
     const text = [a.name, a.title ?? "", a.app_id, a.description ?? ""].join(" ").toLowerCase();

@@ -13,12 +13,6 @@ export interface Showcase {
   group: "keys" | "crypto" | "fair" | "more";
 }
 
-export const GROUPS: Record<Showcase["group"], string> = {
-  keys: "Sign in and keep secrets",
-  crypto: "Wallets and identities",
-  fair: "Games it can't cheat at",
-  more: "For developers",
-};
 
 export const SHOWCASE: Record<string, Showcase> = {
   fido: {

@@ -138,6 +138,10 @@ test("pair, set up, install, use apps", async ({ page }) => {
   await page.getByRole("link", { name: "Get apps" }).first().click();
   await expect(page.getByRole("button", { name: "Authenticator: details" })).toBeVisible();
   await shot(page, "05-get-apps");
+  await page.getByRole("button", { name: "Games", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Authenticator: details" })).toHaveCount(0);
+  await page.getByRole("searchbox", { name: "Search apps" }).fill("Authenticator");
+  await page.getByRole("button", { name: "Clear filters" }).click();
   await page.getByRole("button", { name: "Authenticator: details" }).click();
   await expect(page.getByRole("link", { name: "akuti", exact: true })).toHaveAttribute("href", "https://github.com/0xAkuti");
   await expect(page.getByText("Own keys")).toBeVisible();
