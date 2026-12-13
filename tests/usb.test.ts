@@ -8,14 +8,21 @@ function status(line: string) {
   return deviceApps({ request } as unknown as Transport);
 }
 
-it("reads USB layouts and same-layout owner changes without creating fake apps", async () => {
-  for (const active of [0, 1, 2, 3]) {
-    const table = await status(`- usb ${active} 3 1`);
-    expect(table.usb).toEqual({ active, next: 3, reconnect: true });
-    expect(table.apps).toHaveLength(0);
-    expect(table.room).toBe(1024);
-  }
-  expect((await status("- usb 3 3 0")).usb?.reconnect).toBe(false);
+it("reads the apps' USB interfaces and whether to reconnect without creating fake apps", async () => {
+  const table = await status("- usb 1\n- usbif 0 ledger 1a2b3c4d 0\n- usbif 1 security-key 5e6f7081 0\n- usbif 2 smart-card 99aabbcc 1 f054696666696e54\n- usboff 0badf00d 0 no-room");
+  expect(table.usb).toEqual({
+    reconnect: true,
+    interfaces: [
+      { interface: 0, what: "ledger", identity: "1a2b3c4d", index: 0, aid: null },
+      { interface: 1, what: "security-key", identity: "5e6f7081", index: 0, aid: null },
+      { interface: 2, what: "smart-card", identity: "99aabbcc", index: 1, aid: "F054696666696E54" },
+    ],
+    off: [{ identity: "0badf00d", index: 0, why: "no-room" }],
+  });
+  expect(table.apps).toHaveLength(0);
+  expect(table.room).toBe(1024);
+  expect((await status("- usb 0")).usb).toEqual({ reconnect: false, interfaces: [], off: [] });
   expect((await status("")).usb).toBeNull();
-  expect((await status("- usb 9 2 0")).usb).toBeNull();
+  // the layout masks firmware before 2026.12.13.3 sent
+  expect((await status("- usb 3 3 0")).usb).toBeNull();
 });

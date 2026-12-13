@@ -43,10 +43,11 @@ export interface StoppedApp {
   restartIn: number | null;
 }
 
-/** Mask bits 1 and 2 mean security key and wallet. An owner swap can keep the mask. */
+/** The USB interfaces apps declared that the device has now (tiffin docs/usb-router.md), those
+ * it gave nothing, and whether the stored apps now declare a different device. */
 export interface UsbStatus {
-  active: number;
-  next: number;
+  interfaces: { interface: number; what: string; identity: string; index: number; aid: string | null }[];
+  off: { identity: string; index: number; why: string }[];
   reconnect: boolean;
 }
 
@@ -66,14 +67,26 @@ export interface AppTable {
 export async function deviceApps(t: Transport): Promise<AppTable> {
   const text = fromAscii(await t.request(ROUTER, utf8("apps")));
   const out: AppTable = { usb: null, apps: [], stopped: [], room: null, firmware: null, bootWait: null };
+  const usb: UsbStatus = { interfaces: [], off: [], reconnect: false };
+  let usbSeen = false;
   for (const line of text.split(/\r?\n/)) {
     const f = line.split(" ");
     if (f[0] === "-" && f[1] === "firmware" && (f.length === 4 || f.length === 5)) {
       out.firmware = { version: f[2], build: f[3], bench: f[4] === "bench" };
       continue;
     }
-    if (/^- usb [0-3] [0-3] [01]$/.test(line)) {
-      out.usb = { active: Number(f[2]), next: Number(f[3]), reconnect: f[4] === "1" };
+    if (/^- usb [01]$/.test(line)) {
+      usb.reconnect = f[2] === "1";
+      usbSeen = true;
+      continue;
+    }
+    if (f[0] === "-" && f[1] === "usbif" && (f.length === 6 || f.length === 7) && /^\d+$/.test(f[2]) && /^\d+$/.test(f[5])) {
+      usb.interfaces.push({ interface: Number(f[2]), what: f[3], identity: f[4], index: Number(f[5]), aid: f.length === 7 ? f[6].toUpperCase() : null });
+      usbSeen = true;
+      continue;
+    }
+    if (f[0] === "-" && f[1] === "usboff" && f.length === 5 && /^\d+$/.test(f[3])) {
+      usb.off.push({ identity: f[2], index: Number(f[3]), why: f[4] });
       continue;
     }
     if (f[0] === "-" && f[1] === "bootwait" && f.length === 3) {
@@ -126,6 +139,7 @@ export async function deviceApps(t: Transport): Promise<AppTable> {
     }
     out.apps.push(a);
   }
+  if (usbSeen) out.usb = usb;
   return out;
 }
 

@@ -2,6 +2,7 @@
   import { session, message, RELAY } from "../lib/session.svelte";
   import { router } from "../lib/router.svelte";
   import { backupParse } from "../lib/tiffin/device";
+  import { USB_INFO, type UsbKind } from "../lib/tiffin/manifest";
   import { kib, size, save, readFile, shortKey } from "../lib/format";
   import { defaultName, type UsageView } from "../lib/tiffin/core";
   import UsageBars from "../lib/ui/UsageBars.svelte";
@@ -264,7 +265,7 @@
       <span class="row-text">
         <span>Tiffin {s.release?.version ?? ""}</span>
         {#if s.usb}
-          <span class="sub">Connected as Tiffin{s.usb.active & 1 ? ", security key" : ""}{s.usb.active & 2 ? ", wallet" : ""}</span>
+          <span class="sub">Connected as {["Tiffin", ...s.usb.interfaces.map((i) => USB_INFO[i.what as UsbKind]?.title ?? i.what)].join(", ")}</span>
         {/if}
         <span class="sub">
           {#if !s.release}Older version

@@ -4,7 +4,6 @@
   import { session, message } from "../session.svelte";
   import { downloadEntry, type CatalogApp } from "../tiffin/catalog";
   import type { InstallPlan } from "../tiffin/core";
-  import { permNames } from "../tiffin/manifest";
   import { Package, linkText } from "../tiffin/package";
   import { catalog } from "../catalog.svelte";
   import { go } from "../router.svelte";
@@ -142,12 +141,9 @@
       {#each plan.warnings as w (w)}
         <div class="callout warn"><Icon name="alert" /><span>{w}</span></div>
       {/each}
-      <Permissions bits={p.permissions} wallets={p.wallets} />
-      {#if session.snapshot?.usb && permNames(p.permissions).includes("ledger-hid")}
-        <p class="small">Install this app and reconnect to make the whole Dabao appear as a Ledger. A temporary install cannot do this.</p>
-      {/if}
-      {#if session.snapshot?.usb && permNames(p.permissions).includes("fido")}
-        <p class="small">Install this app and reconnect to use it as a security key. A temporary install cannot do this.</p>
+      <Permissions bits={p.permissions} wallets={p.wallets} usb={p.usb} />
+      {#if session.snapshot?.usb && p.usb.length}
+        <p class="small">Install this app and reconnect to use its USB devices. Temporary apps get none.</p>
       {/if}
       <dl class="facts">
         {#if fp}
