@@ -5,30 +5,11 @@ import AppIcon from "../../src/lib/ui/AppIcon.svelte";
 import Icon from "../../src/lib/ui/Icon.svelte";
 import { catalogApps } from "../lib/catalog";
 
-const featured = new Map([
-  ["fido", "Sign in with passkeys and FIDO2."],
-  ["ssh", "Access servers and sign commits."],
-  ["totp", "Get two-factor codes with a touch."],
-  ["passwords", "Generate and store your logins."],
-  ["age", "Decrypt files with your Dabao."],
-  ["eth", "Sign Ethereum transactions."],
-  ["ethpq", "Use a post-quantum signing key."],
-  ["nostr", "Sign Nostr events on the device."],
-]);
-const apps = catalogApps().filter((a) => featured.has(a.name));
+import TouchDemo from "../components/TouchDemo.svelte";
+import Tins from "../components/Tins.svelte";
 
-const compare: [string, string, string][] = [
-  ["Adding an app", "Build it into the firmware image and reflash the board", "Install a signed package while the Dabao runs, from the browser or the command line"],
-  ["Who an app is", "Its process ID, a position in the firmware image", "Its developer's key and app ID, checked against a signature before its first instruction"],
-  ["Keys", "One key store that any process can read and write", "Keys per app, derived from a master secret no app sees. Private keys stay in the key service"],
-  ["Hardware", "Apps can reach the crypto engine, DMA and BIO cores", "Claimed for the system before any app runs"],
-  ["Permissions", "Trusted by process ID", "Declared in the signed manifest and shown before you install"],
-  ["Approvals", "None", "Tap PB1 to approve, touch PC1 to refuse, hold to unlock a batch"],
-  ["Memory", "An app that takes the last page stops the whole board", "Each app has a RAM limit. One that runs out ends alone and restarts"],
-  ["The computer side", "A serial console", "Requests routed to apps by verified identity, plus FIDO2 and Ledger interfaces"],
-  ["Development", "Inside the xous-core source tree", "Your own repository with the SDK, signed releases and app indexes"],
-  ["Recovery", "None", "A recovery phrase, and sealed backups of app data"],
-];
+const apps = catalogApps();
+const featured = apps.filter((app) => ["keys", "crypto"].includes(app.show.group));
 ---
 <Site
   title="Tiffin: isolated security apps for the Dabao"
@@ -42,160 +23,92 @@ const compare: [string, string, string][] = [
   </script>
 
   <section class="hero wrap">
-    <div class="hero-text">
-      <p class="eyebrow"><Icon name="branch" size={16} /> Open source for Baochip Dabao</p>
-      <h1>Security apps for <span>your Dabao.</span></h1>
+    <div>
+      <p class="caption"><span class="signal"></span>Open source <span>/</span> Baochip Dabao</p>
+      <h1>One small board.<br/>Your digital keys<span>.</span></h1>
       <p class="lead">
-        Turn one board into a security key, authenticator, and hardware wallet. Tiffin lets you install signed apps
-        without reflashing. Each app has its own memory and keys.
+        Tiffin turns your Dabao into a security key, authenticator and hardware wallet.
+        Install signed apps in seconds. Each one gets its own memory and keys.
       </p>
       <div class="cta">
         <a class="btn primary lg" href="/manage/"><Icon name="usb" size={19} /> Open manager</a>
-        <a class="btn lg" href="/docs/get-started/quickstart-browser/">Get started <Icon name="arrow" size={17} /></a>
+        <a class="btn lg" href="#demo"><Icon name="play" size={16} /> Try the demo</a>
       </div>
       <p class="compat">Use Chrome or Edge on desktop, or <a href="/docs/get-started/quickstart-cli/">install the CLI</a>.</p>
     </div>
-    <div class="hero-art"><BoardViewer client:load /></div>
+    <BoardViewer client:load />
   </section>
 
-  <section class="band catalog">
+  <section class="shelf">
     <div class="wrap">
-      <div class="section-head">
+      <div class="shelf-head">
         <h2>Apps for your Dabao</h2>
-        <a href="/apps/">View all apps <Icon name="arrow" size={16} /></a>
+        <a class="action" href="/apps/">View all {apps.length} apps <Icon name="arrow" size={17} /></a>
       </div>
-      <div class="app-grid">
-        {apps.map((a) => (
-          <a class="app-card card" href={`/apps/${a.name}/`}>
-            <AppIcon appId={a.appId} devKey={a.developer} title={a.title} size={46} />
-            <Icon name="up-right" size={18} />
-            <h3>{a.title}</h3>
-            <p class="muted">{featured.get(a.name)}</p>
+      <div class="shelf-apps">
+        {featured.map((app) => (
+          <a href={`/apps/${app.name}/`}>
+            <AppIcon appId={app.appId} devKey={app.developer} title={app.title} size={68} />
+            <span>{app.title}</span>
           </a>
         ))}
       </div>
     </div>
   </section>
 
-  <section class="wrap steps-section">
-    <div class="section-head">
-      <h2>From a bare board to your first app</h2>
-      <p class="muted">All three steps work in the browser. The command line does the same.</p>
-    </div>
-    <ol class="steps">
-      <li>
-        <span class="num">1</span>
-        <h3>Install Tiffin</h3>
-        <p class="muted">Put Tiffin's firmware on the Dabao from the manager. Your apps and keys stay through every update.</p>
-      </li>
-      <li>
-        <span class="num">2</span>
-        <h3>Set up your keys</h3>
-        <p class="muted">The Dabao makes a recovery phrase and shows it once, or takes yours. Every app's keys come from it.</p>
-      </li>
-      <li>
-        <span class="num">3</span>
-        <h3>Add apps</h3>
-        <p class="muted">Pick apps from the catalog. Each package is checked against its developer's signature before it reaches the Dabao.</p>
-      </li>
-    </ol>
+  <TouchDemo client:load />
+  <section id="isolation">
+    <Tins client:visible />
   </section>
-
-  <section class="band">
-    <div class="wrap">
-      <div class="section-head">
-        <h2>What Tiffin adds to Xous</h2>
-        <p class="muted">
-          The Dabao runs <a href="https://github.com/betrusted-io/xous-core">Xous</a>, a microkernel OS.
-          Tiffin adds app identities, keys, permissions and the ability to install apps at runtime.
-        </p>
-      </div>
-      <details>
-        <summary>Compare all features <Icon name="chevron-down" size={18} /></summary>
-        <div class="compare card">
-          <table>
-            <thead>
-              <tr><th scope="col"></th><th scope="col">Apps on stock Xous</th><th scope="col" class="us">Tiffin apps</th></tr>
-            </thead>
-            <tbody>
-              {compare.map(([what, xous, tiffin]) => (
-                <tr><th scope="row">{what}</th><td class="muted">{xous}</td><td class="us">{tiffin}</td></tr>
-              ))}
-            </tbody>
-          </table>
+  <section class="proof">
+    <div class="wrap split">
+      <p class="stat">40<span>/40</span></p>
+      <div>
+        <p class="caption">Isolation test on real hardware</p>
+        <h2>What if an app turns hostile?</h2>
+        <p class="muted">A signed test app tried 40 ways to access other apps’ keys, records and memory on a Dabao. Tiffin blocked all 40 attempts.</p>
+        <div class="actions">
+          <a class="action" href="/docs/concepts/malicious-app/">Inspect the tests <Icon name="arrow" size={16} /></a>
+          <a class="action" href="/docs/get-started/tiffin-and-xous/">Compare with Xous <Icon name="arrow" size={16} /></a>
         </div>
-      </details>
-      <p class="small faint note">Compared with xous-core for the Dabao as of November 2026. <a href="/docs/get-started/tiffin-and-xous/">How Tiffin compares</a></p>
-    </div>
-  </section>
-
-  <section class="wrap split">
-    <div>
-      <p class="stat">40<span> of 40</span></p>
-      <h2>Built to hold a bad app</h2>
-      <p class="muted">
-        A malicious app with a valid signature of its own tried 40 ways to reach the other apps' keys,
-        records and memory on a real Dabao. Every one was stopped.
-      </p>
-      <a href="/docs/concepts/malicious-app/">See the attacks <Icon name="next" size={16} /></a>
-    </div>
-    <ul class="features">
-      <li><Icon name="shield" /><div><h3>Isolated by the MMU</h3><p class="muted">Each app is its own process. The key store, crypto engine and DMA belong to the system.</p></div></li>
-      <li><Icon name="key" /><div><h3>Keys bound to the developer</h3><p class="muted">An app's keys follow its developer's signing key and app ID. A lookalike app gets different keys.</p></div></li>
-      <li><Icon name="pointer" /><div><h3>A touch for every secret</h3><p class="muted">Codes, passkeys, decryptions and signatures wait for PB1. Malware can ask, but can't touch.</p></div></li>
-      <li><Icon name="badge-check" /><div><h3>Checked before install</h3><p class="muted">Signatures are checked in the browser or CLI, and again on the Dabao. A developer is pinned on first install.</p></div></li>
-    </ul>
-  </section>
-
-  <section class="band">
-    <div class="wrap ways">
-      <div class="section-head">
-        <h2>Use it from anywhere</h2>
-      </div>
-      <div class="way card">
-        <Icon name="globe" />
-        <h3>In the browser</h3>
-        <p class="muted">The manager installs apps, runs their screens, decrypts age files and backs up your Dabao over WebHID.</p>
-        <a href="/manage/">Open the manager</a>
-      </div>
-      <div class="way card">
-        <Icon name="terminal" />
-        <h3>From a terminal</h3>
-        <p class="muted">The <code>tiffin</code> command and its full-screen interface do everything the manager does, and run an SSH agent.</p>
-        <code>uv tool install tiffin</code>
-        <a href="/docs/get-started/quickstart-cli/">Install the CLI</a>
-      </div>
-      <div class="way card">
-        <Icon name="plug" />
-        <h3>With programs you have</h3>
-        <p class="muted">Browsers, OpenSSH, age and Ledger-ready wallets talk to the Dabao through standard protocols.</p>
-        <a href="/docs/guides/">See the guides</a>
       </div>
     </div>
   </section>
 
   <section class="wrap split dev">
     <div>
-      <p class="eyebrow">For developers</p>
-      <h2>Write an app in your own repository</h2>
-      <p class="muted">
-        A Tiffin app is a small Rust program. The SDK builds, signs and packages it. Declare its commands
-        in <code>Cargo.toml</code> and the <code>tiffin</code> CLI runs them, with no host program to write.
-        Push a tag and the release workflow publishes a signed package anyone can install.
-      </p>
+      <p class="caption">For developers</p>
+      <h2>Build your own app.</h2>
+      <p class="muted">Write a small Rust program in your own repository. The Tiffin SDK builds, signs and packages it. Declare your commands in <code>Cargo.toml</code> and run them from the CLI.</p>
       <div class="cta">
-        <a class="btn primary" href="/docs/develop/first-app/">Build your first app</a>
-        <a class="btn" href="/docs/develop/overview/">How apps work</a>
+        <a class="btn primary" href="/docs/develop/first-app/">Build your first app <Icon name="arrow" size={16} /></a>
+        <a class="btn" href="/docs/develop/overview/">Explore the SDK</a>
       </div>
     </div>
-    <pre class="code"><code><span class="c"># once</span>
+    <pre class="code"><code><span class="c"># Set up the SDK</span>
 cargo install cargo-tiffin
 cargo tiffin setup &amp;&amp; cargo tiffin keygen
 
-<span class="c"># a new app, built, signed and installed</span>
+<span class="c"># Build and run your first app</span>
 cargo tiffin new notes --id com.example.notes
 cd notes &amp;&amp; cargo tiffin build
 tiffin install target/tiffin/notes-0.1.0.tfn --ram
 tiffin notes hello</code></pre>
+  </section>
+
+  <section class="start">
+    <div class="wrap">
+      <p class="caption">Get started</p>
+      <h2>From bare board to first app.</h2>
+      <ol>
+        <li><span>01</span> Install Tiffin</li>
+        <li><span>02</span> Set up your keys</li>
+        <li><span>03</span> Add your apps</li>
+      </ol>
+      <div class="cta">
+        <a class="btn primary lg" href="/manage/"><Icon name="usb" /> Open manager</a>
+        <a class="btn lg" href="/docs/get-started/quickstart-browser/">Read the guide <Icon name="arrow" size={17} /></a>
+      </div>
+    </div>
   </section>
 </Site>
