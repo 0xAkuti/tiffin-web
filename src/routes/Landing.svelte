@@ -21,25 +21,27 @@
 
 <section class="welcome">
   <div class="connect card">
-    <div class="art"><Board /></div>
+    <div class="art dot-field">
+      <div class="photo"><Board /></div>
+      <span class="caption"><span>Baochip Dabao</span><span>USB-C</span></span>
+    </div>
     <div class="intro">
       <p class="status" role="status">
         <span class="dot"></span>
         {session.status === "unsupported" ? "USB unavailable" : session.status === "connecting" ? "Connecting…" : "Not connected"}
       </p>
-      <h1>Your Dabao, in the browser</h1>
+      <h1>Connect your Dabao</h1>
       {#if session.status === "unsupported"}
         <div class="callout warn">
           <Icon name="alert" />
           <span>This browser doesn’t support USB devices. Use Chrome or Edge on a computer to connect your Dabao.</span>
         </div>
       {:else}
-        <p class="lead muted">Plug in your Dabao with a USB data cable, then select it in the browser to manage your apps and keys.</p>
+        <p class="lead muted">Plug in your board with a USB data cable. Choose your Dabao in the browser to manage apps and keys.</p>
         <button class="btn primary lg" onclick={() => session.connect()} disabled={session.status === "connecting"}>
           <Icon name="usb" size={20} />
           {session.status === "connecting" ? "Connecting…" : "Connect Dabao"}
         </button>
-        <button class="link install" onclick={() => firmwareFlow.start(true)}>Install Tiffin on a Dabao <Icon name="arrow" size={16} /></button>
       {/if}
     </div>
   </div>
@@ -69,13 +71,20 @@
     <div class="callout danger note" role="alert"><Icon name="alert" /><span>{session.error}</span></div>
   {/if}
 
-  <nav class="links" aria-label="Without a device">
+  <nav class="links" aria-label="More options">
+    {#if session.status !== "unsupported"}
+      <button class="card install" onclick={() => firmwareFlow.start(true)}>
+        <span class="ico"><Icon name="download" size={20} /></span>
+        <span><strong>Install Tiffin on a Dabao</strong><span class="muted">Set up a new board</span></span>
+        <Icon name="next" size={18} />
+      </button>
+    {/if}
     <a class="card" href={href("get")}>
       <span class="ico"><Icon name="grid" size={20} /></span>
       <span><strong>Browse apps</strong><span class="muted">Explore the app catalog</span></span>
       <Icon name="next" size={18} />
     </a>
-    <a class="card" href={href("encrypt")}>
+    <a class="card encrypt" href={href("encrypt")}>
       <span class="ico"><Icon name="lock" size={20} /></span>
       <span><strong>Encrypt a file</strong><span class="muted">Use a recipient’s public key</span></span>
       <Icon name="next" size={18} />
@@ -89,25 +98,46 @@
 
 <style>
   .welcome {
-    max-width: 880px;
-    margin: clamp(0px, 13vh - 60px, 90px) auto 0;
+    max-width: 980px;
+    margin: clamp(0px, 16vh - 60px, 110px) auto 0;
   }
   .connect {
     display: grid;
-    grid-template-columns: 46% 1fr;
+    grid-template-columns: 47% 1fr;
     overflow: clip;
     border-radius: var(--r-xl);
     box-shadow: var(--shadow);
   }
   .art {
+    position: relative;
     display: grid;
-    align-content: center;
-    background: var(--bg-sunk);
-    border-right: 1px solid var(--line);
-    padding: 18px;
+    place-items: center;
+    background-color: #103c38;
+    --grid-dot: #51827a;
+    padding: 21% 10% 24%;
     overflow: clip;
   }
+  .photo {
+    transform: rotate(-16deg);
+    filter: drop-shadow(0 16px 10px #001c1a70);
+  }
+  .art .caption {
+    position: absolute;
+    inset: auto 24px 20px;
+    display: flex;
+    justify-content: space-between;
+    color: #c6ded3;
+  }
+  .art .caption span:first-child::before {
+    content: "";
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    margin-right: 9px;
+    background: #ff753c;
+  }
   .intro {
+    justify-content: center;
     padding: clamp(28px, 4vw, 52px);
     display: flex;
     flex-direction: column;
@@ -126,13 +156,14 @@
   .dot {
     box-shadow: 0 0 0 4px var(--surface-2);
     margin-left: 4px;
+    background: var(--signal);
   }
   h1 {
     font-size: clamp(2rem, 3.2vw, 2.6rem);
     letter-spacing: -0.05em;
     font-weight: 680;
     line-height: 1.08;
-    max-width: 14ch;
+    max-width: 12ch;
   }
   .lead {
     font-size: 1rem;
@@ -145,37 +176,32 @@
     border-radius: 10px;
     gap: 10px;
   }
-  .install {
-    align-self: center;
-    display: flex;
-    align-items: center;
-    gap: 7px;
-  }
-  .install:hover {
-    text-decoration: underline;
-    text-underline-offset: 4px;
-  }
   .links {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
     gap: 18px;
     margin-top: 20px;
   }
-  .links a {
+  .links > :is(a, button) {
     display: flex;
     align-items: center;
-    gap: 15px;
+    gap: 12px;
+    text-align: left;
+    color: var(--ink);
+    font: inherit;
+    cursor: pointer;
     text-decoration: none;
-    padding: 20px 24px;
+    padding: 20px 16px;
     transition: border-color .15s, box-shadow .15s;
   }
-  .links a:hover {
+  .links > :is(a, button):hover {
     border-color: var(--brand);
     box-shadow: var(--shadow);
   }
   .links strong {
     display: block;
-    font-size: 1rem;
+    font-size: .94rem;
     letter-spacing: -0.02em;
     font-weight: 620;
   }
@@ -189,10 +215,22 @@
     background: var(--brand-soft);
     color: var(--brand);
   }
-  .links a > :global(svg) {
+  .links > :is(a, button) > :global(svg) {
     margin-left: auto;
     flex: none;
     color: var(--ink-3);
+  }
+  .install .ico {
+    background: color-mix(in srgb, var(--signal) 12%, var(--surface));
+    color: var(--signal-ink);
+  }
+  .encrypt .ico {
+    background: light-dark(#ebe9fd, #302a48);
+    color: light-dark(#5145a4, #c1b6ff);
+  }
+  @media (max-width: 950px) {
+    .links { grid-auto-flow: row; gap: 12px; }
+    .links > :is(a, button) { padding: 12px 16px; }
   }
   .relay {
     display: block;
@@ -207,9 +245,11 @@
       grid-template-columns: 1fr;
     }
     .art {
-      padding: 6px max(16px, 50% - 115px);
-      border-right: 0;
-      border-bottom: 1px solid var(--line);
+      padding: 42px max(32px, 50% - 122px) 60px;
+    }
+    .art .caption {
+      inset: auto 16px 12px;
+      font-size: .63rem;
     }
     .intro {
       padding: 24px 20px;
@@ -228,7 +268,7 @@
       gap: 12px;
       margin-top: 14px;
     }
-    .links a {
+    .links > :is(a, button) {
       gap: 12px;
       font-size: .86rem;
       padding: 14px;

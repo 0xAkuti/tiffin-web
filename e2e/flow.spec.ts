@@ -51,7 +51,7 @@ test.describe.configure({ mode: "serial" });
 
 test("landing without a Dabao", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "Your Dabao, in the browser" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Connect your Dabao" })).toBeVisible();
   await shot(page, "01-landing");
 });
 
