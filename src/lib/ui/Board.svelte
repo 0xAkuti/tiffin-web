@@ -4,15 +4,18 @@
 
   import { pb1, pc1, pinView } from "./boardView";
 
-  let { labels = false, focus = false, angled = false }: {
+  let { labels = false, overlay = false, focus = false, angled = false }: {
     labels?: boolean;
+    overlay?: boolean;
     focus?: boolean;
     angled?: boolean;
   } = $props();
 </script>
 
-<div class="board">
-  <img src={angled ? perspective : front} alt="Baochip Dabao with USB-C connector at the upper right" width={angled ? 1680 : pinView.width * 1.5} height={angled ? 1200 : pinView.height * 1.5} />
+<div class="board" style:aspect-ratio={angled ? "7/5" : pinView.width / pinView.height}>
+  {#if !overlay}
+    <img src={angled ? perspective : front} alt="Baochip Dabao with USB-C connector at the upper right" width={angled ? 1680 : pinView.width * 1.5} height={angled ? 1200 : pinView.height * 1.5} />
+  {/if}
   {#if !angled && (labels || focus)}
     <div class="pin pb" style:left={pb1.left} style:top={pb1.top} class:focus><span>PB1 · Approve</span></div>
     <div class="pin pc" style:left={pc1.left} style:top={pc1.top}><span>PC1 · Refuse</span></div>

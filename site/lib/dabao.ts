@@ -54,7 +54,11 @@ export function studio(canvas: HTMLCanvasElement, model: T.Object3D) {
     camera.bottom = -camera.top;
     camera.updateProjectionMatrix();
   }
-  function draw(flip: number, pitch = heroView.pitch, yaw = 0, roll = heroView.roll) {
+  function draw(flip: number, pitch = heroView.pitch, yaw = 0, roll = heroView.roll, zoom = 1) {
+    if (camera.zoom !== zoom) {
+      camera.zoom = zoom;
+      camera.updateProjectionMatrix();
+    }
     // Roll in the board plane before tilting, flip about the local long axis.
     model.rotation.set(pitch,yaw,roll);
     model.rotateX(flip);
