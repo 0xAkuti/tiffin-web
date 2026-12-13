@@ -101,9 +101,17 @@ Write it like a phone's settings app, not like documentation.
 
 Apache-2.0, as Tiffin.
 
-## Board photography
+## Dabao model
 
-The viewer uses Crossbar’s original [front](https://crossbar-inc.com/cdn/shop/files/dabao-front.webp)
-and [back](https://crossbar-inc.com/cdn/shop/files/dabao-back.webp) photos of the Dabao.
-Copies in `src/assets` keep device prompts available offline. The pin overlays use the
-1024 × 515 front photo with the USB-C connector facing left.
+[`src/assets/dabao.glb`](src/assets/dabao.glb) is a stylized 3D illustration of the Dabao.
+The layout follows Crossbar’s [front](https://crossbar-inc.com/cdn/shop/files/dabao-front.webp)
+and [back](https://crossbar-inc.com/cdn/shop/files/dabao-back.webp) reference views.
+The teal finish, traces and component heights are illustrative.
+
+Edit the geometry and silkscreen in `scripts/dabao/`. With Playwright Chromium installed,
+run `npm run model` to rebuild the GLB and the three WebP renders from it. Commit the
+generated assets alongside the source. Normal builds use the checked-in assets.
+
+The landing page loads the interactive model on demand. The manager, touch guide and
+browsers without WebGL use the stills. The overhead view places the USB-C connector on
+the left with PB1 above PC1. Keep both pin overlays aligned if the layout changes.

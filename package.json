@@ -16,7 +16,8 @@
     "firmware": "node scripts/firmware.mjs",
     "dev:site": "astro dev",
     "build:manager": "vite build --configLoader bundle",
-    "docs:gen": "python3 scripts/docs_gen.py"
+    "docs:gen": "python3 scripts/docs_gen.py",
+    "model": "node scripts/dabao/build.mjs"
   },
   "dependencies": {
     "@fontsource-variable/geist": "5.3.1",
@@ -30,7 +31,8 @@
     "age-encryption": "0.3.1",
     "fflate": "0.8.3",
     "jsqr": "1.4.0",
-    "qrcode": "1.5.4"
+    "qrcode": "1.5.4",
+    "three": "0.186.1"
   },
   "devDependencies": {
     "@astrojs/markdown-remark": "7.4.0",
@@ -41,6 +43,7 @@
     "@tsconfig/svelte": "5.0.9",
     "@types/node": "24.19.4",
     "@types/qrcode": "1.5.5",
+    "@types/three": "0.186.0",
     "@types/w3c-web-hid": "1.0.6",
     "astro": "7.5.0",
     "svelte": "5.57.3",
