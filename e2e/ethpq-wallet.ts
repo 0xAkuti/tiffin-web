@@ -65,10 +65,10 @@ export async function testWallet(page: Page): Promise<string> {
   return me;
 }
 
-/** Opens the Ethereum PQ page, connects the wallet and sets the chain up. */
-export async function openEthPq(page: Page, shot: (name: string) => Promise<unknown> = async () => undefined) {
+/** Opens the Ethereum PQ page (or `app`'s, PQ Account's), connects the wallet and sets the chain up. */
+export async function openEthPq(page: Page, shot: (name: string) => Promise<unknown> = async () => undefined, app = "Ethereum PQ") {
   await page.goto("/?relay#/");
-  await page.getByRole("navigation", { name: "Your apps" }).getByRole("link", { name: "Ethereum PQ" }).click();
+  await page.getByRole("navigation", { name: "Your apps" }).getByRole("link", { name: app }).click();
   // the key first (it may still be made), then the wallet
   await page.getByRole("button", { name: "Connect", exact: true }).click({ timeout: 120_000 });
   await expect(page.getByText("Paid by Test wallet")).toBeVisible({ timeout: 60_000 });

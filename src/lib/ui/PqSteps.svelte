@@ -1,11 +1,11 @@
 <script lang="ts">
   // How sending or signing goes, step by step, in the dialog it started from (ethpq.svelte.ts' progress).
-  import { ethpq as pq, type Progress, type StepId } from "../ethpq.svelte";
+  import type { PqApp, Progress, StepId } from "../ethpq.svelte";
   import { explorer } from "../tiffin/ethpq";
   import Illustration from "./Illustration.svelte";
   import Loading from "./Loading.svelte";
 
-  let { p }: { p: Progress } = $props();
+  let { p, pq }: { p: Progress; pq: PqApp } = $props();
 
   const label = (s: StepId) => pq.stepLabel(s, p);
   const link = $derived(p.hash ? explorer(p.chainId, "tx", p.hash) : null);

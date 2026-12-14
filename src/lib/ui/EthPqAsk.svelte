@@ -1,15 +1,17 @@
 <script lang="ts">
   // What apps ask of the post-quantum account, one at a time in a sheet over any page: to connect, to
   // sign, to send. Sends from one app on one chain wait together and go as one operation (one touch).
-  // Closed, it waits until something new comes; the Ethereum PQ page can open it again. Once approved, it
-  // stays open with how it goes, step by step.
-  import { asks, callsOf, ethpq as pq, typedOf } from "../ethpq.svelte";
+  // Closed, it waits until something new comes; the app's page can open it again. Once approved, it
+  // stays open with how it goes, step by step. One for each post-quantum account app.
+  import { asks, callsOf, typedOf, type PqApp } from "../ethpq.svelte";
   import { chainName, formatEth, toHex, type Call } from "../tiffin/ethpq";
   import { message } from "../session.svelte";
   import Addr from "./Addr.svelte";
   import Dialog from "./Dialog.svelte";
   import PeerIcon from "./PeerIcon.svelte";
   import PqSteps from "./PqSteps.svelte";
+
+  let { pq }: { pq: PqApp } = $props();
 
   /** one at a time, even where sends could go together */
   let apart = $state(false);
@@ -128,7 +130,7 @@
     </div>
     {#if signs.detail && !job}<pre class="detail">{signs.detail}</pre>{/if}
   {/if}
-  {#if job}<PqSteps p={job} />{/if}
+  {#if job}<PqSteps p={job} {pq} />{/if}
 
   {#snippet actions()}
     {#if job}

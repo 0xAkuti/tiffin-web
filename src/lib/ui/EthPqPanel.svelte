@@ -1,13 +1,13 @@
 <script lang="ts">
-  // The ethpq app: a smart account on the browser wallet's chain that only the Dabao's post-quantum key
-  // can spend from (tiffin docs/ethpq.md): the account with its actions (send, add funds, connect an app, each
+  // A post-quantum account app (Ethereum PQ or PQ Account): a smart account on the browser wallet's chain that
+  // only the Dabao's post-quantum key can spend from: the account with its actions (send, add funds, connect an app, each
   // in a dialog), then the connected apps. Without a wallet it is all there, read through a public node, and
   // what sends asks for a wallet to pay the gas. The state is app-wide (ethpq.svelte.ts), and what apps ask shows in a
   // sheet on every page (EthPqAsk).
   import { untrack } from "svelte";
   import { message } from "../session.svelte";
   import { attention } from "../attention.svelte";
-  import { ethpq as pq, short } from "../ethpq.svelte";
+  import { pqOf, short } from "../ethpq.svelte";
   import type { AppView } from "../tiffin/core";
   import { READ_CHAINS, SEPOLIA, chainName, explorer, formatEth, isAddress, parseEth, toHex, type Call } from "../tiffin/ethpq";
   import { calldata, canonical, lookUp, parseType, parseValue, signature, type AbiFunction } from "../tiffin/abi";
@@ -27,6 +27,8 @@
   import QrScan from "./QrScan.svelte";
 
   let { app }: { app: AppView } = $props();
+  // the page is made again for another app
+  const pq = untrack(() => pqOf(app.appId));
 
   let sending = $state(false);
   let adding = $state(false);
@@ -457,7 +459,7 @@
     <ul class="summary">
       {#each sendingWhat as w, i (i)}<li>{w}</li>{/each}
     </ul>
-    <PqSteps p={job} />
+    <PqSteps p={job} {pq} />
   {:else}
     {#each calls as x, i (i)}
       {@const h = x.kind === "token" ? holding(x.token) : null}
@@ -563,7 +565,7 @@
 
 <Dialog bind:open={adding} title="Add funds" subtitle={pq.chainId ? `To the account on ${chainName(pq.chainId)}` : ""} onclose={() => pq.dismiss("fund")}>
   {#if fundJob}
-    <PqSteps p={fundJob} />
+    <PqSteps p={fundJob} {pq} />
   {:else}
     {#if pq.wallet}
       <div class="seg" role="tablist" aria-label="How to add funds">
@@ -681,12 +683,24 @@
       <span class="row-text">
         <span>
           Post-quantum key
-          <InfoTip>leanSPHINCS following the EIP-8141 reference</InfoTip>
+          <InfoTip>{pq.f.scheme}</InfoTip>
         </span>
         {#if pq.key}<code class="sub addr">{toHex(pq.key)}</code>{:else}<span class="sub">…</span>{/if}
       </span>
       {#if pq.key}<span class="row-end">{@render copyButton(toHex(pq.key), "the public key")}</span>{/if}
     </div>
+    {#if pq.usage}
+      <div class="row">
+        <Illustration name="fingerprint" />
+        <span class="row-text">
+          <span>
+            Signatures
+            <InfoTip>This key can make {pq.usage.limit.toLocaleString()} signatures. The Dabao counts them.</InfoTip>
+          </span>
+          <span class="sub">{(pq.usage.limit - pq.usage.used).toLocaleString()} left</span>
+        </span>
+      </div>
+    {/if}
     {#if pq.address}
       <div class="row">
         <Illustration name="shield" />

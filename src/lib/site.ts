@@ -17,6 +17,7 @@ const GUIDES: Record<string, string> = {
   "io.github.0xakuti.tiffin.passwords": "apps/passwords/",
   "io.github.0xakuti.tiffin.eth": "apps/ethereum/",
   "io.github.0xakuti.tiffin.ethpq": "apps/ethereum-pq/",
+  "io.github.0xakuti.tiffin.leanpq": "apps/pq-account/",
   "io.github.0xakuti.tiffin.nostr": "apps/nostr/",
   "io.github.0xakuti.tiffin.dice": "apps/dice/",
   "io.github.0xakuti.tiffin.blackjack": "apps/blackjack/",

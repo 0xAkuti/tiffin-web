@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
-// The ethpq app (tiffin docs/ethpq.md): a leanSPHINCS key on the Dabao, and a smart account on any EVM
-// chain that only that key can spend from. The account is ethlabs-org/PQAI-Accounts' SimpleSphincsAccount
-// (ERC-4337): the Dabao signs an operation, a browser wallet submits it to the EntryPoint and pays the gas,
-// and the account pays the wallet back. The contracts are made through the usual CREATE2 deployer, so
-// they, and so the account, have the same address on every chain (`ethpq-contracts.json`, made by
-// tiffin's tools/ethpq-contracts).
+// The post-quantum account apps: a leanSPHINCS key on the Dabao, and a smart account on any EVM chain that
+// only that key can spend from (ERC-4337): the Dabao signs an operation, a browser wallet submits it to the
+// EntryPoint and pays the gas, and the account pays the wallet back. The contracts are made through the
+// usual CREATE2 deployer, so they, and so the account, have the same address on every chain.
+//
+// Two apps, two schemes (`PqFlavor`): Ethereum PQ (ethpq) signs with EthLib's leanSPHINCS for
+// ethlabs-org/PQAI-Accounts' SimpleSphincsAccount (`ethpq-contracts.json`, from tiffin's tools/ethpq-contracts);
+// PQ Account (leanpq) with ethereum/lean-sphincs' for tiffin's TiffinPqAccount (`leanpq-contracts.json`, from
+// tools/leanpq-contracts).
 
 import { keccak_256 } from "@noble/hashes/sha3.js";
 import { calldata, encodeList, parseType } from "./abi";
@@ -12,6 +15,73 @@ import { bytes, fromHex, hex, utf8, type Bytes } from "./bytes";
 import type { Transport } from "./transport";
 
 export const ETHPQ_APP_ID = "io.github.0xakuti.tiffin.ethpq";
+export const LEANPQ_APP_ID = "io.github.0xakuti.tiffin.leanpq";
+
+/** What differs between the two apps: their key and signatures, and their account contracts. */
+export interface PqFlavor {
+  appId: string;
+  /** the app's name, in messages */
+  name: string;
+  /** what the key is, for its (i) tip */
+  scheme: string;
+  keyLen: number;
+  sigLen: number;
+  /** what the Dabao signs for a 32-byte hash */
+  message(hash: Uint8Array): Uint8Array;
+  contracts(): Promise<Contracts>;
+  /** the factory's calls: make the account of `key`, and where it is */
+  create(key: Bytes): Bytes;
+  where(key: Bytes): Bytes;
+  /** the account's EIP-712 name, for replaySafeHash */
+  domain: string;
+  /** gas the EntryPoint gives the signature's check (and making the account), and what it measures of them */
+  verificationGas: bigint;
+  checkGas: bigint;
+  makeGas: bigint;
+  /** where the browser keeps its state (localStorage keys start so) */
+  store: string;
+  /** WalletConnect's localStorage key */
+  wcStore: string;
+}
+
+export const ETHPQ: PqFlavor = {
+  appId: ETHPQ_APP_ID,
+  name: "Ethereum PQ",
+  scheme: "leanSPHINCS following the EIP-8141 reference",
+  keyLen: 32,
+  sigLen: 7740,
+  message: (h) => h,
+  contracts: async () => (await import("./ethpq-contracts.json")).default as Contracts,
+  create: (key) => calldata("createAccount(bytes32,address,uint256)", [key, NONE, 0n]),
+  where: (key) => calldata("getAddress(bytes32,address,uint256)", [key, NONE, 0n]),
+  domain: "SimpleSphincsAccount",
+  verificationGas: 600_000n,
+  checkGas: 130_000n,
+  makeGas: 200_000n,
+  store: "tiffin.ethpq",
+  wcStore: "tiffin.walletconnect",
+};
+
+export const LEANPQ: PqFlavor = {
+  appId: LEANPQ_APP_ID,
+  name: "PQ Account",
+  scheme: "leanSPHINCS as ethereum/lean-sphincs specifies it",
+  keyLen: 40,
+  sigLen: 6772,
+  // the account checks a hash as the hash and eight zero bytes
+  message: (h) => bytes(h, new Uint8Array(8)),
+  contracts: async () => (await import("./leanpq-contracts.json")).default as Contracts,
+  create: (key) => calldata("createAccount(bytes,uint256)", [key, 0n]),
+  where: (key) => calldata("getAddress(bytes,uint256)", [key, 0n]),
+  domain: "TiffinPqAccount",
+  verificationGas: 400_000n,
+  checkGas: 120_000n,
+  makeGas: 120_000n,
+  store: "tiffin.leanpq",
+  wcStore: "tiffin.leanpq.walletconnect",
+};
+
+export const FLAVORS = [ETHPQ, LEANPQ];
 
 // --- the app on the Dabao ---
 
@@ -19,13 +89,14 @@ const OP_STATUS = 1;
 const OP_SIGN = 2;
 const OP_READ = 3;
 const ERRORS: Record<number, string> = {
-  1: "The Ethereum PQ app refused the request",
+  1: "The app refused the request",
   2: "Nobody touched the Dabao",
   3: "Set up your Dabao first",
   4: "The Dabao is waiting for a touch for something else",
   5: "Refused on the Dabao",
   6: "The Dabao is still making the key",
   7: "Another program asked for a signature",
+  8: "This key has made all the signatures it may",
 };
 export const enum Stage {
   NoSeed,
@@ -34,7 +105,6 @@ export const enum Stage {
   Signing,
   Signed,
 }
-export const SIG_LEN = 7740;
 const PARTS = 4;
 /** The Dabao waits 30 s for a touch. */
 const TOUCH_MS = 40_000;
@@ -47,6 +117,9 @@ export interface Status {
   /** how long the last signature took */
   ms: number;
   key: Bytes | null;
+  /** signatures made, and how many the key may make (PQ Account) */
+  used?: number;
+  limit?: number;
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -55,22 +128,28 @@ export class EthPqDevice {
   constructor(
     readonly t: Transport,
     readonly target: string,
+    readonly f: PqFlavor = ETHPQ,
   ) {}
 
   private async call(payload: Uint8Array, timeoutMs?: number): Promise<Bytes> {
     const r = await this.t.request(this.target, payload, timeoutMs);
-    if (!r.length) throw new Error("No answer from the Ethereum PQ app");
-    if (r[0] !== 0) throw new Error(ERRORS[r[0]] ?? `The Ethereum PQ app answered ${r[0]}`);
+    if (!r.length) throw new Error(`No answer from the ${this.f.name} app`);
+    if (r[0] !== 0) throw new Error(r[0] === 1 ? `The ${this.f.name} app refused the request` : (ERRORS[r[0]] ?? `The ${this.f.name} app answered ${r[0]}`));
     return r.subarray(1) as Bytes;
   }
 
   async status(): Promise<Status> {
     const r = await this.call(Uint8Array.of(OP_STATUS));
-    if (r.length !== 45) throw new Error("Update the Ethereum PQ app");
+    const end = 13 + this.f.keyLen;
+    // PQ Account adds the signatures made and allowed
+    const counts = this.f.keyLen === 40;
+    if (r.length !== end + (counts ? 8 : 0)) throw new Error(`Update the ${this.f.name} app`);
     const done = getU32le(r, 1);
     const total = getU32le(r, 5);
-    const key = r.slice(13, 45);
-    return { stage: r[0], done: done / Math.max(total, 1), ms: getU32le(r, 9), key: key.some((b) => b) ? key : null };
+    const key = r.slice(13, end);
+    const s: Status = { stage: r[0], done: done / Math.max(total, 1), ms: getU32le(r, 9), key: key.some((b) => b) ? key : null };
+    if (counts) Object.assign(s, { used: getU32le(r, end), limit: getU32le(r, end + 4) });
+    return s;
   }
 
   private async wait(stage: Stage, progress: (done: number) => void): Promise<Status> {
@@ -84,7 +163,7 @@ export class EthPqDevice {
     }
   }
 
-  /** The public key (32 bytes); waits for a Dabao that is still making it. */
+  /** The public key; waits for a Dabao that is still making it. */
   async key(progress: (done: number) => void = () => undefined): Promise<Bytes> {
     const s = await this.wait(Stage.MakingKey, progress);
     if (!s.key) throw new Error(ERRORS[s.stage === Stage.NoSeed ? 3 : 6]);
@@ -94,14 +173,15 @@ export class EthPqDevice {
   /** The signature of a 32-byte hash. `touched` runs once the owner approved it on the Dabao. */
   async sign(digest: Uint8Array, touched: () => void, progress: (done: number) => void): Promise<Bytes> {
     if (digest.length !== 32) throw new Error("The Dabao signs a 32-byte hash");
-    await this.call(bytes([OP_SIGN], digest), TOUCH_MS);
+    const m = this.f.message(digest);
+    await this.call(bytes([OP_SIGN], m), TOUCH_MS);
     touched();
     const s = await this.wait(Stage.Signing, progress);
     if (s.stage !== Stage.Signed) throw new Error("The Dabao didn’t finish the signature");
     const parts: Bytes[] = [];
-    for (let p = 0; p < PARTS; p++) parts.push(await this.call(bytes([OP_READ], digest, [p])));
+    for (let p = 0; p < PARTS; p++) parts.push(await this.call(bytes([OP_READ], m, [p])));
     const sig = bytes(...parts);
-    if (sig.length !== SIG_LEN) throw new Error("The Ethereum PQ app answered something unexpected");
+    if (sig.length !== this.f.sigLen) throw new Error(`The ${this.f.name} app answered something unexpected`);
     return sig;
   }
 }
@@ -310,7 +390,7 @@ export interface Contracts {
 }
 
 /** The contracts, with their code (about 80 KB: loaded when needed). */
-export const loadContracts = async (): Promise<Contracts> => (await import("./ethpq-contracts.json")).default as Contracts;
+export const loadContracts = (f: PqFlavor = ETHPQ): Promise<Contracts> => f.contracts();
 
 /** One call the account makes. */
 export interface Call {
@@ -344,11 +424,6 @@ const OP = "(address,uint256,bytes,bytes,bytes32,uint256,bytes32,bytes,bytes)";
 // UserOperationEvent(bytes32 indexed userOpHash, address indexed sender, address indexed paymaster,
 // uint256 nonce, bool success, uint256 actualGasCost, uint256 actualGasUsed)
 const OP_EVENT = "0x" + hex(keccak_256(utf8("UserOperationEvent(bytes32,address,address,uint256,bool,uint256,uint256)")));
-const VERIFICATION_GAS = 600_000n;
-/** About what the EntryPoint measures of an operation besides its calls: the signature's check, and making
- * the account with its first. */
-const CHECK_GAS = 130_000n;
-const MAKE_GAS = 200_000n;
 /** What the EntryPoint does around them that it doesn't measure. */
 const AROUND_GAS = 25_000n;
 /** A call the chain couldn't try first. */
@@ -372,11 +447,12 @@ export class PqAccount {
     readonly c: Contracts,
     readonly key: Bytes,
     readonly address: string,
+    readonly f: PqFlavor,
   ) {}
 
   /** Which of the contracts this chain lacks; throws if it can't have them. */
-  static async missing(chain: Chain): Promise<Contracts["contracts"]> {
-    const c = await loadContracts();
+  static async missing(chain: Chain, f: PqFlavor = ETHPQ): Promise<Contracts["contracts"]> {
+    const c = await loadContracts(f);
     const have = await Promise.all(c.contracts.map((x) => chain.code(x.address)));
     const missing = c.contracts.filter((_, i) => !have[i]);
     if (missing.length && !(await chain.code(c.deployer))) throw new Error("This chain has no CREATE2 deployer, so the account can’t be made here");
@@ -384,9 +460,9 @@ export class PqAccount {
   }
 
   /** Deploys the missing contracts from the wallet's `from`, one transaction each. */
-  static async deploy(chain: Chain, from: string, step: (name: string, i: number, n: number) => void): Promise<void> {
-    const c = await loadContracts();
-    const missing = await PqAccount.missing(chain);
+  static async deploy(chain: Chain, from: string, step: (name: string, i: number, n: number) => void, f: PqFlavor = ETHPQ): Promise<void> {
+    const c = await loadContracts(f);
+    const missing = await PqAccount.missing(chain, f);
     for (const [i, x] of missing.entries()) {
       step(x.name, i, missing.length);
       await chain.receipt(await chain.send({ from, to: c.deployer, data: fromHex(strip(c.salt) + strip(x.initCode)) }));
@@ -400,10 +476,10 @@ export class PqAccount {
   }
 
   /** The account of the Dabao's public `key` (the same on every chain); the contracts must be there. */
-  static async of(chain: Chain, key: Bytes): Promise<PqAccount> {
-    const c = await loadContracts();
-    const r = await chain.call(c.factory, calldata("getAddress(bytes32,address,uint256)", [key, NONE, 0n]));
-    return new PqAccount(chain, c, key, lastAddress(r));
+  static async of(chain: Chain, key: Bytes, f: PqFlavor = ETHPQ): Promise<PqAccount> {
+    const c = await loadContracts(f);
+    const r = await chain.call(c.factory, f.where(key));
+    return new PqAccount(chain, c, key, lastAddress(r), f);
   }
 
   async funds(): Promise<Funds> {
@@ -436,13 +512,13 @@ export class PqAccount {
     callGas = (callGas * 5n) / 4n + 20_000n;
     // the wallet pays for the operation's calldata, which the EntryPoint doesn't measure: what this chain
     // charges for it (with a floor price, as on Sepolia, it also covers some of what is measured)
-    const data = this.handleOps(await this.op(new Uint8Array(1 + SIG_LEN).fill(0xff), calls, callGas, 0n, 0n, 0n), from);
+    const data = this.handleOps(await this.op(new Uint8Array(1 + this.f.sigLen).fill(0xff), calls, callGas, 0n, 0n, 0n), from);
     const charged = await chain.estimate({ from, to: from, data });
-    const measured = CHECK_GAS + (made ? 0n : MAKE_GAS) + callGas;
+    const measured = this.f.checkGas + (made ? 0n : this.f.makeGas) + callGas;
     const plain = plainCalldataGas(data);
     const preGas = (charged - measured > plain ? charged - measured : plain) + AROUND_GAS;
     const [tip, maxFee] = await chain.fees();
-    const need = calls.reduce((n, x) => n + x.value, 0n) + (VERIFICATION_GAS + callGas + preGas) * maxFee;
+    const need = calls.reduce((n, x) => n + x.value, 0n) + (this.f.verificationGas + callGas + preGas) * maxFee;
     return { calls, callGas, preGas, maxFee, tip, need, tried };
   }
 
@@ -450,10 +526,8 @@ export class PqAccount {
   private async op(sig: Uint8Array, calls: Call[], callGas: bigint, preGas: bigint, tip: bigint, maxFee: bigint): Promise<unknown[]> {
     const { chain, c } = this;
     const nonce = uint(await chain.call(c.entryPoint, calldata("getNonce(address,uint192)", [this.address, 0n])));
-    const init = (await chain.code(this.address))
-      ? new Uint8Array()
-      : bytes(fromHex(strip(c.factory)), calldata("createAccount(bytes32,address,uint256)", [this.key, NONE, 0n]));
-    return [this.address, nonce, init, PqAccount.execute(calls), u128pair(VERIFICATION_GAS, callGas), preGas, u128pair(tip, maxFee), new Uint8Array(), sig];
+    const init = (await chain.code(this.address)) ? new Uint8Array() : bytes(fromHex(strip(c.factory)), this.f.create(this.key));
+    return [this.address, nonce, init, PqAccount.execute(calls), u128pair(this.f.verificationGas, callGas), preGas, u128pair(tip, maxFee), new Uint8Array(), sig];
   }
 
   private handleOps(op: unknown[], beneficiary: string): Bytes {
@@ -461,19 +535,19 @@ export class PqAccount {
   }
 
   /** The digest the account checks a signature of `hash` against (EIP-1271): `hash` bound to this account
-   * and chain, as EIP-712 typed data (SimpleSphincsAccount's replaySafeHash). */
-  static replaySafeHash(chainId: number, address: string, hash: Uint8Array): Bytes {
+   * and chain, as EIP-712 typed data (the account's replaySafeHash; `domain`: its name). */
+  static replaySafeHash(chainId: number, address: string, hash: Uint8Array, name = ETHPQ.domain): Bytes {
     const k = (s: string) => keccak_256(utf8(s));
     const domain = keccak_256(
       encodeList(["bytes32", "bytes32", "bytes32", "uint256", "address"].map(parseType), [
         k("EIP712Domain(string name,string version,uint256 chainId,address verifyingContract)"),
-        k("SimpleSphincsAccount"),
+        k(name),
         k("1"),
         BigInt(chainId),
         address,
       ]),
     );
-    const message = keccak_256(bytes(k("SimpleSphincsAccountMessage(bytes32 hash)"), hash));
+    const message = keccak_256(bytes(k(`${name}Message(bytes32 hash)`), hash));
     return keccak_256(bytes([0x19, 0x01], domain, message)) as Bytes;
   }
 
@@ -482,10 +556,9 @@ export class PqAccount {
    * universal validator. */
   async signHash(hash: Uint8Array, sign: (digest: Bytes) => Promise<Bytes>): Promise<Bytes> {
     const { chain, c } = this;
-    const sig = bytes([0], await sign(PqAccount.replaySafeHash(await chain.id(), this.address, hash)));
+    const sig = bytes([0], await sign(PqAccount.replaySafeHash(await chain.id(), this.address, hash, this.f.domain)));
     if (await chain.code(this.address)) return sig;
-    const make = calldata("createAccount(bytes32,address,uint256)", [this.key, NONE, 0n]);
-    return bytes(encodeList(["address", "bytes", "bytes"].map(parseType), [c.factory, make, sig]), fromHex(ERC6492.repeat(4)));
+    return bytes(encodeList(["address", "bytes", "bytes"].map(parseType), [c.factory, this.f.create(this.key), sig]), fromHex(ERC6492.repeat(4)));
   }
 
   /** Sends what `plan` planned: the Dabao signs, then the wallet's `from` submits. `stage` hears when the

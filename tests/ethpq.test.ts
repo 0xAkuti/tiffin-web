@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 import { fromHex } from "../src/lib/tiffin/bytes";
 import { calldata, canonical, parseType, parseValue, signature } from "../src/lib/tiffin/abi";
-import { checksum, formatEth, parseEth, toHex } from "../src/lib/tiffin/ethpq";
+import { ETHPQ, EthPqDevice, LEANPQ, PqAccount, checksum, formatEth, parseEth, toHex } from "../src/lib/tiffin/ethpq";
 
 const K = fromHex("11".repeat(32));
 const H = fromHex("22".repeat(32));
@@ -71,5 +71,36 @@ describe("addresses and amounts", () => {
     expect(formatEth(1234567890123456789n)).toBe("1.234567");
     expect(formatEth(10n ** 18n)).toBe("1");
     expect(formatEth(0n)).toBe("0");
+  });
+});
+
+describe("PQ Account (lean-sphincs)", () => {
+  const KEY = fromHex("11".repeat(40));
+
+  it("makes the factory's calls as cast does", () => {
+    expect(toHex(LEANPQ.create(KEY))).toBe("0x0fd8377b00000000000000000000000000000000000000000000000000000000000000400000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000002811111111111111111111111111111111111111111111111111111111111111111111111111111111000000000000000000000000000000000000000000000000");
+    expect(toHex(LEANPQ.where(KEY))).toBe("0x94ca2cb500000000000000000000000000000000000000000000000000000000000000400000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000002811111111111111111111111111111111111111111111111111111111111111111111111111111111000000000000000000000000000000000000000000000000");
+  });
+
+  it("signs a hash as the account checks it: the hash, then eight zero bytes", () => {
+    expect(toHex(LEANPQ.message(H))).toBe("0x" + "22".repeat(32) + "00".repeat(8));
+    expect(ETHPQ.message(H)).toBe(H);
+  });
+
+  it("binds a message to the account as TiffinPqAccount's replaySafeHash", () => {
+    // contracts/leanpq's test_erc1271: chain 31337, the account the test makes
+    const h = PqAccount.replaySafeHash(31337, "0x7baF1c72dAd37c1feE56F19d0eF151eA82f71A79", H, LEANPQ.domain);
+    expect(toHex(h)).toBe("0xf52814e298ba68d0a16afa0e84679ba1d4cae77ceb0a3301f686f6b09bf23049");
+  });
+
+  it("reads the app's status, with its count of signatures", async () => {
+    const key = new Uint8Array(40).fill(7);
+    const u32 = (n: number) => [n & 255, (n >> 8) & 255, (n >> 16) & 255, n >>> 24];
+    const answer = Uint8Array.from([0, 2, ...u32(5), ...u32(10), ...u32(2300), ...key, ...u32(3), ...u32(130687)]);
+    const t = { request: async () => answer } as unknown as ConstructorParameters<typeof EthPqDevice>[0];
+    const s = await new EthPqDevice(t, "leanpq", LEANPQ).status();
+    expect(s).toMatchObject({ stage: 2, done: 0.5, ms: 2300, used: 3, limit: 130687 });
+    expect(s.key).toEqual(key);
+    await expect(new EthPqDevice(t, "ethpq", ETHPQ).status()).rejects.toThrow("Update the Ethereum PQ app");
   });
 });

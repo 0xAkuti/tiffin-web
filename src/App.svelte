@@ -16,7 +16,7 @@
   import FirmwareDialog from "./lib/ui/FirmwareDialog.svelte";
   import { firmwareFlow } from "./lib/firmware.svelte";
   import { nostrSigner } from "./lib/nostr.svelte";
-  import { ethpq } from "./lib/ethpq.svelte";
+  import { pqApps } from "./lib/ethpq.svelte";
   import { docsUrl } from "./lib/site";
   import HelpLink from "./lib/ui/HelpLink.svelte";
   import Landing from "./routes/Landing.svelte";
@@ -62,11 +62,13 @@
   $effect(() => {
     void session.snapshot;
     void nostrSigner.resume();
-    void ethpq.resume();
+    for (const pq of pqApps) void pq.resume();
   });
 
   // what waits for the person, in the tab's title: seen from other tabs
-  const waiting = $derived(ethpq.pending + (session.touch ? 1 : 0));
+  const waiting = $derived(pqApps.reduce((n, pq) => n + pq.pending, 0) + (session.touch ? 1 : 0));
+  /** what an app's post-quantum account waits for */
+  const pqWaiting = (key: string) => pqApps.find((pq) => pq.app?.key === key)?.pending ?? 0;
   $effect(() => {
     document.title = waiting ? `(${waiting}) Tiffin` : "Tiffin";
   });
@@ -91,7 +93,7 @@
             <a href={href(`app/${a.key}`)} class:on={r.name === "app" && r.arg === a.key} aria-current={r.name === "app" && r.arg === a.key ? "page" : undefined}>
               <AppIcon appId={a.appId} devKey={a.devKey} title={a.title} icon={a.host?.icon} color={a.host?.color} size={22} />
               <span class="name">{a.title}</span>
-              {#if a.key === ethpq.app?.key && ethpq.pending}<span class="count" title="Waiting for you">{ethpq.pending}</span>
+              {#if pqWaiting(a.key)}<span class="count" title="Waiting for you">{pqWaiting(a.key)}</span>
               {:else if catalog.updateFor(a)}<span class="pip brand" title="Update available"></span>
               {:else if a.state === "stopped"}<span class="pip warn" title={a.status}></span>
               {:else if a.touchLeft}<span title="Unlocked"><Icon name="unlock" size={13} /></span>{/if}
@@ -188,7 +190,7 @@
 {/if}
 
 <FirmwareDialog bind:open={firmwareFlow.open} fresh={firmwareFlow.fresh} />
-<EthPqAsk />
+{#each pqApps as pq (pq.f.appId)}<EthPqAsk {pq} />{/each}
 <TouchPrompt />
 <Toasts />
 

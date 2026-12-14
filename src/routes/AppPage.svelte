@@ -23,7 +23,7 @@
   import SecurityKeyPanel from "../lib/ui/SecurityKeyPanel.svelte";
   import EthPanel from "../lib/ui/EthPanel.svelte";
   import EthPqPanel from "../lib/ui/EthPqPanel.svelte";
-  import { ETHPQ_APP_ID } from "../lib/tiffin/ethpq";
+  import { FLAVORS } from "../lib/tiffin/ethpq";
   import { isTiffinApp } from "../lib/tiffin/official";
   import NostrPanel from "../lib/ui/NostrPanel.svelte";
   import { NOSTR_APP_ID } from "../lib/tiffin/nostr";
@@ -133,7 +133,7 @@
           ? "ssh"
           : ours(NOSTR_APP_ID)
             ? "nostr"
-          : ours(ETHPQ_APP_ID)
+          : FLAVORS.some((f) => ours(f.appId))
             ? "ethpq"
           : a.host?.adapter === "browser"
             ? "fido"
@@ -212,7 +212,7 @@
   {:else if kind === "eth"}
     <EthPanel app={a} />
   {:else if kind === "ethpq"}
-    <EthPqPanel app={a} />
+    {#key a.appId}<EthPqPanel app={a} />{/key}
   {:else if kind === "page" && a.host?.page}
     <AppOwnPage app={a} host={{ ...a.host, page: a.host.page }} />
   {:else if kind === "screen" && a.host}

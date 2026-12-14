@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// The Ethereum PQ app, app-wide (tiffin docs/ethpq.md): the Dabao's post-quantum key, the browser wallet
+// A post-quantum account app (Ethereum PQ or PQ Account), app-wide: the Dabao's post-quantum key, the browser wallet
 // that submits and pays the gas, the smart account on the wallet's chain (without a wallet, on a chain
 // read through a public node: everything but sending), and WalletConnect, which keeps hearing from apps on
 // every page while this tab is open. The page (EthPqPanel) shows it and sends.
@@ -12,8 +12,9 @@ import { fromHex, fromUtf8, type Bytes } from "./tiffin/bytes";
 import { messageBytes, messageHash, typedDataHash, type TypedData } from "./tiffin/eip712";
 import {
   Chain,
-  ETHPQ_APP_ID,
+  ETHPQ,
   EthPqDevice,
+  LEANPQ,
   PqAccount,
   SEPOLIA,
   chainName,
@@ -26,6 +27,7 @@ import {
   toHex,
   type Call,
   type Funds,
+  type PqFlavor,
   type Receipt,
   type Wallet,
 } from "./tiffin/ethpq";
@@ -33,13 +35,13 @@ import { KNOWN, balanceOf, formatUnits, moved, readToken, tokenCall, type Token 
 import { ERRORS, WalletConnect, type Proposal, type Request, type Session } from "./tiffin/walletconnect";
 import { toasts } from "./ui/toast.svelte";
 
-const ACCOUNTS = "tiffin.ethpq.accounts"; // public key -> the account's address (the same on every chain)
-const WALLET = "tiffin.ethpq.wallet"; // the wallet last connected
-const CHAIN = "tiffin.ethpq.chain"; // the chain last shown
+// each app's under its own prefix (PqFlavor.store), but the WalletConnect project
+const ACCOUNTS = ".accounts"; // public key -> the account's address (the same on every chain)
+const WALLET = ".wallet"; // the wallet last connected
+const CHAIN = ".chain"; // the chain last shown
 const PROJECT = "tiffin.walletconnect.project";
-const WC_STORE = "tiffin.walletconnect";
-const TOKENS = "tiffin.ethpq.tokens"; // chain id -> tokens imported or seen in a transaction
-const HIDDEN = "tiffin.ethpq.hidden-tokens"; // chain id -> tokens removed (lowercase addresses)
+const TOKENS = ".tokens"; // chain id -> tokens imported or seen in a transaction
+const HIDDEN = ".hidden-tokens"; // chain id -> tokens removed (lowercase addresses)
 
 const METHODS = ["eth_sendTransaction", "personal_sign", "eth_signTypedData_v4", "wallet_sendCalls", "wallet_getCallsStatus", "wallet_getCapabilities", "wallet_switchEthereumChain", "eth_accounts", "eth_requestAccounts", "eth_chainId"];
 const ASKS = new Set(["eth_sendTransaction", "personal_sign", "eth_signTypedData_v4", "wallet_sendCalls"]);
@@ -146,9 +148,11 @@ const describeCall = (c: Call) => {
 
 class EthPq {
   /** the app on the Dabao, if it runs */
-  app = $derived<AppView | null>(session.snapshot?.apps.find((a) => isTiffinApp(a, ETHPQ_APP_ID) && a.state === "running") ?? null);
+  app = $derived<AppView | null>(session.snapshot?.apps.find((a) => isTiffinApp(a, this.f.appId) && a.state === "running") ?? null);
 
   key = $state<Bytes | null>(null);
+  /** signatures made, and how many the key may make (PQ Account) */
+  usage = $state<{ used: number; limit: number } | null>(null);
   making = $state<number | null>(null);
   keyError = $state("");
   private keyFor = "";
@@ -194,13 +198,18 @@ class EthPq {
   private batches = new Map<string, number>();
   private toldChain = 0;
 
-  constructor() {
+  constructor(readonly f: PqFlavor) {
     if (typeof localStorage !== "undefined") this.projectId = (import.meta.env.VITE_WC_PROJECT_ID as string | undefined) || localStorage.getItem(PROJECT) || "";
+  }
+
+  /** This app's localStorage key. */
+  private k(name: string): string {
+    return this.f.store + name;
   }
 
   private device(): EthPqDevice | null {
     const a = this.app;
-    return a && session.connected ? new EthPqDevice(session.tiffin.t, `${a.appId}@${a.key}`) : null;
+    return a && session.connected ? new EthPqDevice(session.tiffin.t, `${a.appId}@${a.key}`, this.f) : null;
   }
 
   /** The Dabao's public key (no touch), once per app instance; then the account's address, if known. */
@@ -218,7 +227,8 @@ class EthPq {
         this.key = k;
         this.making = null;
         this.loading = null;
-        this.setAddress(read<Record<string, string>>(ACCOUNTS, {})[toHex(k)] ?? "");
+        this.setAddress(read<Record<string, string>>(this.k(ACCOUNTS), {})[toHex(k)] ?? "");
+        void this.loadUsage();
         return k;
       },
       (e) => {
@@ -232,10 +242,16 @@ class EthPq {
     return this.loading;
   }
 
+  /** How many signatures the key has made, where the app counts them. */
+  async loadUsage(): Promise<void> {
+    const s = await this.device()?.status().catch(() => null);
+    if (s?.limit !== undefined) this.usage = { used: s.used ?? 0, limit: s.limit };
+  }
+
   private setAddress(a: string) {
     if (a === this.address) return;
     this.address = a;
-    if (a && this.key) write(ACCOUNTS, { ...read<Record<string, string>>(ACCOUNTS, {}), [toHex(this.key)]: a });
+    if (a && this.key) write(this.k(ACCOUNTS), { ...read<Record<string, string>>(this.k(ACCOUNTS), {}), [toHex(this.key)]: a });
     this.startWc();
   }
 
@@ -243,7 +259,7 @@ class EthPq {
    * it used, if it still lets this site in without asking. */
   async resume(): Promise<void> {
     if (!this.app || this.wc) return;
-    const s = read<{ sessions?: unknown[] }>(WC_STORE, {});
+    const s = read<{ sessions?: unknown[] }>(this.f.wcStore, {});
     if (!s.sessions?.length) return;
     if (!(await this.loadKey())) return;
     await this.reconnect();
@@ -264,7 +280,7 @@ class EthPq {
 
   /** The wallet last used, if it still has this site's permission (no prompt). */
   async reconnect(): Promise<void> {
-    const name = localStorage.getItem(WALLET);
+    const name = localStorage.getItem(this.k(WALLET));
     if (this.wallet || !name) return;
     await this.findWallets();
     const w = this.wallets?.find((x) => x.name === name);
@@ -275,7 +291,7 @@ class EthPq {
    * Sepolia), unless one is read already. */
   async look(id?: number): Promise<void> {
     if (this.wallet || (id === undefined && this.chain)) return;
-    const c = id !== undefined ? readChain(id) : (readChain(read<number>(CHAIN, SEPOLIA)) ?? readChain(SEPOLIA));
+    const c = id !== undefined ? readChain(id) : (readChain(read<number>(this.k(CHAIN), SEPOLIA)) ?? readChain(SEPOLIA));
     if (!c) return;
     this.chain = c;
     await this.refresh();
@@ -293,7 +309,7 @@ class EthPq {
       this.from = from;
       this.wallet = w;
       this.chain = c;
-      write(WALLET, w.name);
+      write(this.k(WALLET), w.name);
       w.provider.on?.("accountsChanged", this.onAccounts);
       w.provider.on?.("chainChanged", this.onChain);
       await this.refresh();
@@ -310,7 +326,7 @@ class EthPq {
     this.wallet = this.chain = null;
     this.from = "";
     try {
-      localStorage.removeItem(WALLET);
+      localStorage.removeItem(this.k(WALLET));
     } catch {
       /* no storage */
     }
@@ -333,14 +349,14 @@ class EthPq {
         this.tokens = [];
       }
       this.chainId = id;
-      write(CHAIN, id);
+      write(this.k(CHAIN), id);
       this.chainError = "";
-      const missing = (await PqAccount.missing(c)).length;
+      const missing = (await PqAccount.missing(c, this.f)).length;
       if (stale()) return;
       this.missing = missing;
       const key = this.key ?? (await this.loadKey());
       if (!missing && key) {
-        const acc = await PqAccount.of(c, key);
+        const acc = await PqAccount.of(c, key, this.f);
         if (stale()) return;
         this.account = acc;
         this.setAddress(acc.address);
@@ -383,7 +399,7 @@ class EthPq {
     if (!c || !this.wallet) return;
     this.busy = "setup";
     try {
-      await PqAccount.deploy(c, this.from, (name, i, n) => (this.step = `Confirm ${i + 1} of ${n} in your wallet: ${name}`));
+      await PqAccount.deploy(c, this.from, (name, i, n) => (this.step = `Confirm ${i + 1} of ${n} in your wallet: ${name}`), this.f);
       toasts.show(`Ready on ${chainName(this.chainId)}`);
       await this.refresh();
     } catch (e) {
@@ -474,19 +490,19 @@ class EthPq {
   // --- tokens ---
 
   private stored(): Token[] {
-    return read<Record<string, Token[]>>(TOKENS, {})[this.chainId] ?? [];
+    return read<Record<string, Token[]>>(this.k(TOKENS), {})[this.chainId] ?? [];
   }
 
   private store(list: Token[]): void {
-    write(TOKENS, { ...read<Record<string, Token[]>>(TOKENS, {}), [this.chainId]: list });
+    write(this.k(TOKENS), { ...read<Record<string, Token[]>>(this.k(TOKENS), {}), [this.chainId]: list });
   }
 
   private hidden(): string[] {
-    return read<Record<string, string[]>>(HIDDEN, {})[this.chainId] ?? [];
+    return read<Record<string, string[]>>(this.k(HIDDEN), {})[this.chainId] ?? [];
   }
 
   private setHidden(list: string[]): void {
-    write(HIDDEN, { ...read<Record<string, string[]>>(HIDDEN, {}), [this.chainId]: list });
+    write(this.k(HIDDEN), { ...read<Record<string, string[]>>(this.k(HIDDEN), {}), [this.chainId]: list });
   }
 
   /** What the token at `address` on this chain is, or null if it isn't one (asked once). */
@@ -573,7 +589,7 @@ class EthPq {
   /** Signs a hash with the Dabao, with `what` on the touch prompt. */
   private signer = (what: string) => async (h: Bytes) => {
     const d = this.device();
-    if (!d) throw new Error("The Ethereum PQ app isn’t running");
+    if (!d) throw new Error(`The ${this.f.name} app isn’t running`);
     this.go("touch");
     session.touch = { what, hold: false };
     try {
@@ -585,6 +601,7 @@ class EthPq {
     } finally {
       session.touch = null;
       this.signed = null;
+      void this.loadUsage();
     }
   };
 
@@ -648,6 +665,7 @@ class EthPq {
       metadata: { name: "Tiffin", description: "A post-quantum account on a Dabao", url: location.origin, icons: [`${location.origin}${import.meta.env.BASE_URL}icon-192.png`] },
       methods: METHODS,
       events: ["chainChanged", "accountsChanged"],
+      storage: wcStorage(this.f),
     });
     w.onSessions = (s) => (this.sessions = s);
     w.onRelay = (up) => (this.wcUp = up);
@@ -817,4 +835,17 @@ class EthPq {
   }
 }
 
-export const ethpq = new EthPq();
+/** WalletConnect's storage for an app: its own key, so the two apps' clients don't share an identity. */
+function wcStorage(f: PqFlavor): Pick<Storage, "getItem" | "setItem"> | undefined {
+  if (typeof localStorage === "undefined") return undefined;
+  if (f.wcStore === ETHPQ.wcStore) return localStorage;
+  return { getItem: () => localStorage.getItem(f.wcStore), setItem: (_, v) => localStorage.setItem(f.wcStore, v) };
+}
+
+export type PqApp = EthPq;
+export const ethpq = new EthPq(ETHPQ);
+export const leanpq = new EthPq(LEANPQ);
+/** Both apps, for what every page shows. */
+export const pqApps = [ethpq, leanpq];
+/** The app of an app id. */
+export const pqOf = (appId: string): PqApp => pqApps.find((p) => p.f.appId === appId) ?? ethpq;
