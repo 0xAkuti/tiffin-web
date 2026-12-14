@@ -9,7 +9,7 @@ Typer (`typer`) gives the Dabao a keyboard. It types where your cursor is, and o
 PB1:
 
 ```sh
-tiffin typer type Hello from the Dabao     # touch PB1, then it types
+tiffin typer type "Hello from the Dabao"   # touch PB1, then it types
 tiffin typer password                      # a new 20-character password
 tiffin typer password 32
 ```
@@ -31,6 +31,7 @@ typed until you touch PB1. To stop it, touch PC1 or run `tiffin lock`.
 
 ## Limits
 
-- It types as a US keyboard. With another layout some symbols come out differently, so `type`
-  accepts only characters a US keyboard has, and passwords use only letters and digits.
+- It types as a US keyboard. With another layout, such as German, symbols and some letters (y
+  and z) come out differently, so `type` accepts only characters a US keyboard has, and passwords
+  use only letters and digits.
 - Up to 256 characters at a time.

@@ -71,7 +71,7 @@ reply = { each = [{ str8 = "name" }, { u32 = "code" }, { u8 = "digits" }, { u16 
 | `option` | `true` makes it `--name VALUE` instead of positional |
 | `default` | Fills in a missing argument |
 | `secret` | `true` asks for a missing value without showing it |
-| `many` | `true` takes the rest of the line, for the last `text` argument |
+| `many` | `true` takes the rest of the line, for the last `text` argument; only for `filter`, never sent |
 | `filter` | With `many`, the values select reply records by this field |
 | `label`, `placeholder` | Text for forms in the manager and TUI |
 
