@@ -3,7 +3,7 @@
 import { base64 } from "@scure/base";
 import { describe, expect, it } from "vitest";
 import { bytes, utf8, type Bytes } from "../src/lib/tiffin/bytes";
-import { keyLine, PQ, PQ_PK_LEN, sshKeys } from "../src/lib/tiffin/ssh";
+import { fingerprint, keyLine, PQ, PQ_PK_LEN, sshKeys } from "../src/lib/tiffin/ssh";
 
 const ed = Uint8Array.from({ length: 32 }, (_, i) => i);
 const pq = Uint8Array.from({ length: PQ_PK_LEN }, (_, i) => (i * 7) & 0xff);
@@ -32,6 +32,10 @@ function parse(line: string): [string, Uint8Array] {
 }
 
 describe("ssh keys", () => {
+  it("matches ssh-keygen -lf for the public key regardless of comment", () => {
+    expect(fingerprint(keyLine("ssh-ed25519", ed, "other name"))).toBe("SHA256:ZkAslGjFiUHdGf/WUL8rQvkib4PTvQatUV0OUQSncCA");
+  });
+
   it("formats an ssh-ed25519 line as OpenSSH does", () => {
     // ssh-keygen's line for the key 00 01 … 1f
     expect(keyLine("ssh-ed25519", ed)).toBe("ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAABAgMEBQYHCAkKCwwNDg8QERITFBUWFxgZGhscHR4f dabao");

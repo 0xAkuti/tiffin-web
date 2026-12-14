@@ -84,26 +84,13 @@
               : a.method;
 </script>
 
-<h2 class="group-title">
-  Public key
-  <InfoTip>Made from your recovery phrase (NIP-06), so other apps with that phrase show the same key. The private key never leaves the Dabao.</InfoTip>
-</h2>
-{#if npubText}
-  <CopyField value={npubText} label="Public key" wrap />
-{:else if error}
-  <div class="callout danger"><Icon name="alert" /><span>{error}</span></div>
-{:else}
-  <div class="sk"></div>
-{/if}
-
-<h2 class="group-title">Sign in to Nostr apps</h2>
 <div class="group signer">
   <div class="row">
     <span class="row-ico"><Icon name="broadcast" /></span>
     <span class="row-text">
       <span>
         Remote signer
-        <InfoTip>Nostr apps send requests through relays. Touch PB1 to approve each one, or hold it for 2 seconds to approve all for 5 minutes.</InfoTip>
+        <InfoTip label="About remote signing">Nostr apps send requests through relays. Touch PB1 to approve each one, or hold it for 2 seconds to approve all for 5 minutes.</InfoTip>
       </span>
       <span class="sub">
         {#if ns.running}
@@ -127,7 +114,7 @@
 {#if ns.running}
   <p class="label">
     Paste this into your Nostr app’s bunker login
-    <InfoTip>Each address works for one app. A new one appears after an app connects.</InfoTip>
+    <InfoTip label="About bunker addresses">Each address works for one app. A new one appears after an app connects.</InfoTip>
   </p>
   <CopyField value={ns.uri} label="Bunker address" wrap />
 
@@ -144,6 +131,18 @@
       <button class="btn" disabled={!connectUri.startsWith("nostrconnect://")}>Connect</button>
     </div>
   </form>
+{/if}
+
+<h2 class="group-title">
+  Public key
+  <InfoTip>Made from your recovery phrase (NIP-06), so other apps with that phrase show the same key. The private key never leaves the Dabao.</InfoTip>
+</h2>
+{#if npubText}
+  <CopyField value={npubText} label="Public key" wrap />
+{:else if error}
+  <div class="callout danger"><Icon name="alert" /><span>{error}</span></div>
+{:else}
+  <div class="sk"></div>
 {/if}
 
 {#if clients.length}
@@ -177,7 +176,7 @@
   </div>
 {/if}
 
-<details class="more">
+<details class="tf-disclosure more">
   <summary>Relays</summary>
   {#if editingRelays}
     <textarea rows="3" bind:value={relayText}></textarea>

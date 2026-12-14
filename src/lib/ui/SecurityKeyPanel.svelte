@@ -9,39 +9,41 @@
   const SETTINGS = "chrome://settings/securityKeys";
 
   async function copy() {
-    await navigator.clipboard.writeText(SETTINGS).catch(() => undefined);
-    toasts.show("Link copied. Paste it in the address bar.");
+    try {
+      await navigator.clipboard.writeText(SETTINGS);
+      toasts.show("Link copied. Paste it in the address bar.");
+    } catch {
+      toasts.show("Copy the settings address manually.", "error");
+    }
     // (a link or window.open to chrome:// is blocked for web pages: it would do nothing)
   }
 </script>
 
-<div class="key">
-  <div class="row card">
+<div class="group tf-list">
+  <div class="row">
     <span class="row-ico ok"><Icon name="shield" /></span>
     <span class="row-text">
       <span>Ready for websites</span>
-      <span class="sub">Choose “security key” when a site asks</span>
+      <span class="sub">Choose “security key” when a site asks you to sign in.</span>
     </span>
-    <span class="row-end"><a class="btn sm" href="https://webauthn.io" target="_blank" rel="noopener">Try it <Icon name="external" size={14} /></a></span>
+    <a class="btn" href="https://webauthn.io" target="_blank" rel="noopener">Try it <Icon name="external" size={14} /></a>
   </div>
-  <button class="row card" onclick={copy}>
+  <div class="row">
     <span class="row-ico"><Icon name="key" /></span>
     <span class="row-text">
       <span>Passkeys and PIN</span>
-      <span class="sub">Manage in Chrome settings</span>
+      <span class="sub">Paste <code>{SETTINGS}</code> into Chrome’s address bar.</span>
     </span>
-    <span class="row-end">Copy settings link <Icon name="copy" size={16} /></span>
-  </button>
+    <button class="btn" onclick={copy}><Icon name="copy" size={15} /> Copy settings link</button>
+  </div>
 </div>
 
 <style>
-  .key { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); }
-  .key .row { align-items: flex-start; flex-direction: column; padding: 24px; gap: 16px; }
-  .key .row-ico { width: 44px; height: 44px; border-radius: 14px; }
-  .key .row-text { font-size: 1.1rem; gap: 4px; }
-  .key .row-end { min-height: 32px; color: var(--brand); font-size: .88rem; }
-  .ok {
-    background: var(--ok-soft);
-    color: var(--ok);
+  .row { padding: 18px; }
+  .ok { background: var(--ok-soft); color: var(--ok); }
+  code { user-select: all; }
+  @media(max-width: 580px) {
+    .row { display: grid; grid-template-columns: auto 1fr; align-items: start; padding: 16px; }
+    .btn { grid-column: 2; justify-self: start; }
   }
 </style>
