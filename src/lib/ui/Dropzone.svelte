@@ -5,7 +5,8 @@
     file = $bindable(null),
     label,
     accept = "",
-  }: { file?: File | null; label: string; accept?: string } = $props();
+    disabled = false,
+  }: { file?: File | null; label: string; disabled?: boolean; accept?: string } = $props();
 
   let over = $state(false);
   let input: HTMLInputElement | undefined = $state();
@@ -14,6 +15,7 @@
     e.preventDefault();
     e.stopPropagation();
     over = false;
+    if (disabled) return;
     const f = e.dataTransfer?.files[0];
     if (f) file = f;
   }
@@ -23,10 +25,11 @@
 
 <button
   type="button"
+  {disabled}
   class="dz"
   class:over
   class:has={!!file}
-  ondragover={(e) => { e.preventDefault(); over = true; }}
+  ondragover={(e) => { e.preventDefault(); over = !disabled; }}
   ondragleave={() => (over = false)}
   ondrop={drop}
   onclick={() => input?.click()}
@@ -40,7 +43,7 @@
     <span><strong>{label}</strong> <span class="faint">or drop it here</span></span>
   {/if}
 </button>
-<input bind:this={input} type="file" {accept} hidden onchange={(e) => (file = e.currentTarget.files?.[0] ?? file)} />
+<input {disabled} bind:this={input} type="file" {accept} hidden onchange={(e) => (file = e.currentTarget.files?.[0] ?? file)} />
 
 <style>
   .dz {
@@ -84,7 +87,7 @@
   }
   .dz.has {
     justify-content: flex-start;
-    min-height: 64px;
+    min-height: 106px;
     border-style: solid;
     border-color: var(--line);
     background: var(--surface);
@@ -94,10 +97,12 @@
   .fi {
     display: grid;
     place-items: center;
-    width: 36px;
-    height: 36px;
+    flex: none;
+    width: 44px;
+    height: 50px;
     border-radius: 10px;
-    background: var(--surface-2);
+    color: var(--brand);
+    background: var(--brand-soft);
     color: var(--ink-2);
   }
   .txt {
@@ -106,10 +111,10 @@
     display: flex;
     flex-direction: column;
   }
+  .dz:disabled { cursor: progress; }
+  .change { color: var(--brand); font-weight: 580; }
   .txt strong {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
     font-weight: 550;
   }
 </style>

@@ -22,6 +22,16 @@
   let text = $state("");
   let busy = $state(false);
   let armored = $state("");
+  let saved = $state("");
+  let processed = $state(0);
+
+  $effect(() => {
+    void mode;
+    void file;
+    void text;
+    void extra;
+    saved = armored = "";
+  });
 
   const extraList = $derived(
     extra
@@ -34,6 +44,8 @@
 
   async function encrypt() {
     busy = true;
+    processed = 0;
+    saved = "";
     armored = "";
     try {
       const e = new Encrypter();
@@ -41,9 +53,15 @@
       if (mode === "text") {
         armored = armor.encode(await e.encrypt(text));
       } else if (file) {
-        const out = await e.encrypt(file.stream());
+        const input = file.stream().pipeThrough(new TransformStream<Uint8Array, Uint8Array>({
+          transform(chunk, controller) {
+            processed += chunk.byteLength;
+            controller.enqueue(chunk);
+          },
+        }));
+        const out = await e.encrypt(input);
         save(new Uint8Array(await new Response(out).arrayBuffer()), `${file.name}.age`);
-        toasts.show(`Saved ${file.name}.age`);
+        saved = file.name + ".age";
       }
     } catch (e) {
       toasts.show(message(e), "error");
@@ -55,14 +73,14 @@
 
 <div class="enc">
   <div class="seg" role="tablist" aria-label="What to encrypt">
-    <button role="tab" aria-selected={mode === "file"} onclick={() => (mode = "file")}>File</button>
-    <button role="tab" aria-selected={mode === "text"} onclick={() => (mode = "text")}>Message</button>
+    <button disabled={busy} role="tab" aria-selected={mode === "file"} onclick={() => (mode = "file")}>File</button>
+    <button disabled={busy} role="tab" aria-selected={mode === "text"} onclick={() => (mode = "text")}>Message</button>
   </div>
 
   {#if mode === "file"}
-    <Dropzone bind:file label="Choose a file" />
+    <Dropzone disabled={busy} bind:file label="Choose a file" />
   {:else}
-    <label class="field"><span class="sr-only">Message</span><textarea bind:value={text} rows="5" placeholder="Write a message…" aria-label="Message"></textarea></label>
+    <label class="field"><span class="sr-only">Message</span><textarea disabled={busy} bind:value={text} rows="5" placeholder="Write a message…" aria-label="Message"></textarea></label>
   {/if}
 
   <div class="to">
@@ -72,6 +90,7 @@
     {/each}
     <input
       type="text"
+      disabled={busy}
       bind:value={extra}
       placeholder={fixed.length ? "Add recipients (age1…)" : "age1… or age1pq1…"}
       aria-label="Recipients"
@@ -88,7 +107,12 @@
     </button>
   </div>
 
-  {#if armored}
+  {#if busy}
+    <progress class="tf-progress" aria-label="Encrypting" max={file?.size || 1} value={mode === "file" && file?.size ? processed : undefined}></progress>
+  {:else if saved}
+    <div class="callout ok" role="status"><Icon name="check-circle" /><span>Encrypted and sent to downloads<br /><strong>{saved}</strong></span></div>
+  {:else if armored}
+    <strong role="status">Encrypted message</strong>
     <CopyField value={armored} label="Encrypted message" wrap />
   {/if}
 </div>
@@ -112,6 +136,7 @@
     flex: 1;
     min-width: 200px;
   }
+  .callout { overflow-wrap: anywhere; }
   .err {
     color: var(--danger);
   }

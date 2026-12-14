@@ -38,6 +38,9 @@
 
   $effect(() => {
     void file;
+    void pasted;
+    void pasting;
+    void tab;
     plain = null;
     decError = "";
   });
@@ -113,31 +116,37 @@
 </script>
 
 <div class="seg tabs" role="tablist" aria-label="age">
-  <button role="tab" aria-selected={tab === "decrypt"} onclick={() => (tab = "decrypt")}><Icon name="unlock" size={15} /> Decrypt</button>
-  <button role="tab" aria-selected={tab === "encrypt"} onclick={() => (tab = "encrypt")}><Icon name="lock" size={15} /> Encrypt</button>
-  <button role="tab" aria-selected={tab === "share"} onclick={() => (tab = "share")}><Icon name="link" size={15} /> Share</button>
+  <button disabled={busy} role="tab" aria-selected={tab === "decrypt"} onclick={() => (tab = "decrypt")}><Icon name="unlock" size={15} /> Decrypt</button>
+  <button disabled={busy} role="tab" aria-selected={tab === "encrypt"} onclick={() => (tab = "encrypt")}><Icon name="lock" size={15} /> Encrypt</button>
+  <button disabled={busy} role="tab" aria-selected={tab === "share"} onclick={() => (tab = "share")}><Icon name="link" size={15} /> Share</button>
 </div>
 
 {#if tab === "decrypt"}
   <div class="pane">
     {#if pasting}
-      <textarea bind:value={pasted} rows="6" placeholder={BEGIN} spellcheck="false" class="mono" aria-label="Encrypted message"></textarea>
+      <textarea disabled={busy} bind:value={pasted} rows="6" placeholder={BEGIN} spellcheck="false" class="mono" aria-label="Encrypted message"></textarea>
     {:else}
-      <Dropzone bind:file label="Choose an .age file" />
+      <Dropzone disabled={busy} bind:file label="Choose an .age file" />
     {/if}
     <div class="actions">
       <button class="btn primary" onclick={decrypt} disabled={busy || (pasting ? !pasted.trim() : !file)}>
         <Icon name="unlock" size={16} /> {busy ? "Decrypting…" : "Decrypt"}
       </button>
-      <button class="btn quiet" onclick={() => (pasting = !pasting)}>{pasting ? "Use a file" : "Paste a message"}</button>
+      <button disabled={busy} class="btn quiet" onclick={() => (pasting = !pasting)}>{pasting ? "Use a file" : "Paste a message"}</button>
       <span class="grow"></span>
       {#if app.touchLeft}<span class="badge brand"><Icon name="unlock" size={12} /> No touch needed now</span>{/if}
     </div>
+    {#if busy}
+      <progress class="tf-progress" aria-label="Decrypting"></progress>
+    {/if}
     {#if decError}<div class="callout danger" role="alert"><Icon name="alert" /><span>{decError}</span></div>{/if}
     {#if plain}
       <div class="result">
         <div class="rhead">
-          <span class="okline"><Icon name="check-circle" size={16} /> Decrypted{approval?.how === "opened" ? " · unlocked for 5 min" : ""}</span>
+          <div role="status">
+            <span class="okline"><Icon name="check-circle" size={16} /> Decrypted{approval?.how === "opened" ? " · unlocked for 5 min" : ""}</span>
+            <strong>{plain.name}</strong>
+          </div>
           <button class="btn sm" onclick={() => plain && save(plain.bytes, plain.name)}><Icon name="download" size={14} /> Save</button>
         </div>
         {#if plain.text !== null}<pre class="plain">{plain.text}</pre>{/if}
@@ -157,8 +166,8 @@
     {#if rec}
       {#if rec.pq}
         <div class="seg" role="tablist" aria-label="Kind of recipient">
-          <button role="tab" aria-selected={pq} onclick={() => (pq = true)}>Post-quantum</button>
-          <button role="tab" aria-selected={!pq} onclick={() => (pq = false)}>Classic</button>
+          <button disabled={busy} role="tab" aria-selected={pq} onclick={() => (pq = true)}>Post-quantum</button>
+          <button disabled={busy} role="tab" aria-selected={!pq} onclick={() => (pq = false)}>Classic</button>
         </div>
       {/if}
       <div class="field">
@@ -191,6 +200,7 @@
     padding: 5px;
   }
   .tabs button { justify-content: center; padding: 0 4px; height: 38px; }
+  @media(max-width: 360px) { .tabs button { font-size: .79rem; gap: 3px; } }
   .tabs button[aria-selected="true"] { color: light-dark(#6032b0, #c8b3ff); }
   .pane {
     display: flex;
@@ -220,11 +230,13 @@
   }
   .rhead {
     display: flex;
+    gap: 12px;
     align-items: center;
     justify-content: space-between;
     padding: 8px 8px 8px 14px;
     border-bottom: 1px solid var(--line);
   }
+  .rhead strong { display: block; overflow-wrap: anywhere; }
   .okline {
     display: inline-flex;
     align-items: center;
