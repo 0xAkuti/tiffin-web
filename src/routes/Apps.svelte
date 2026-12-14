@@ -55,7 +55,7 @@
 {/if}
 
 {#if s?.usb?.reconnect}
-  <div class="callout gap" role="status"><Icon name="board" /><span>Unplug your Dabao and plug it back in to apply USB changes.</span></div>
+  <div class="callout warn gap" role="status"><Icon name="usb" /><span><strong>Unplug your Dabao and plug it back in</strong> to apply USB changes.</span></div>
 {/if}
 
 {#if s?.release?.bench}

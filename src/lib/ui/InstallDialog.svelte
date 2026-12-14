@@ -190,10 +190,10 @@
       <div class="done" role="status">
         <span class="big"><Icon name="check" size={26} /></span>
         <p><strong>{title} {keptIt ? "is installed" : "is running"}</strong></p>
+        {#if !keptIt}<p class="muted small">It runs until the Dabao restarts.</p>{/if}
         {#if session.snapshot?.usb?.reconnect}
-          <p>Unplug your Dabao and plug it back in to apply USB changes.</p>
+          <div class="callout warn replug"><Icon name="usb" /><span><strong>Unplug your Dabao and plug it back in</strong> to apply USB changes.</span></div>
         {/if}
-        <p class="muted small">{keptIt ? "It starts with your Dabao." : "It runs until the Dabao restarts."}</p>
       </div>
     {/if}
   {/if}
@@ -303,6 +303,10 @@
     padding: 12px 0;
     font-size: 1rem;
     text-align: center;
+  }
+  .replug {
+    margin-top: 12px;
+    text-align: start;
   }
   .big {
     display: grid;
