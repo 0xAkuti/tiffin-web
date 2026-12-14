@@ -86,7 +86,6 @@
     {#if updates.length}
       <Notice
         icon="sparkle"
-        tone="brand"
         title={updates.length === 1 ? `${updates[0].title} has an update` : `${updates.length} updates`}
         href={href(`app/${updates[0].key}`)}
       />

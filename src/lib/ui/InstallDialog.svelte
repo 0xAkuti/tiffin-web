@@ -12,6 +12,7 @@
   import AppIcon from "./AppIcon.svelte";
   import Dialog from "./Dialog.svelte";
   import Icon from "./Icon.svelte";
+  import Illustration from "./Illustration.svelte";
   import InfoTip from "./InfoTip.svelte";
   import Permissions from "./Permissions.svelte";
 
@@ -188,7 +189,7 @@
       <p class="muted small">Keep your Dabao connected until the app is ready.</p>
     {:else if phase === "done"}
       <div class="done" role="status">
-        <span class="big"><Icon name="check" size={26} /></span>
+        <Illustration name="check" size={64} />
         <p><strong>{title} {keptIt ? "is installed" : "is running"}</strong></p>
         {#if !keptIt}<p class="muted small">It runs until the Dabao restarts.</p>{/if}
         {#if session.snapshot?.usb?.reconnect}
@@ -307,16 +308,6 @@
   .replug {
     margin-top: 12px;
     text-align: start;
-  }
-  .big {
-    display: grid;
-    place-items: center;
-    width: 52px;
-    height: 52px;
-    margin-bottom: 8px;
-    border-radius: 50%;
-    background: var(--ok-soft);
-    color: var(--ok);
   }
   .spinner {
     width: 16px;

@@ -5,6 +5,7 @@
   import { normalize, wordOf } from "../tiffin/bip39";
   import Dialog from "./Dialog.svelte";
   import Icon from "./Icon.svelte";
+  import Illustration from "./Illustration.svelte";
 
   let { open = $bindable(false) }: { open?: boolean } = $props();
 
@@ -49,7 +50,7 @@
 >
   {#if matched}
     <div class="done">
-      <span class="big"><Icon name="check" size={28} /></span>
+      <Illustration name="check" size={64} />
       <p><strong>Your recovery phrase matches this Dabao</strong></p>
     </div>
   {:else}
@@ -81,15 +82,5 @@
     text-align: center;
     gap: 4px;
     padding: 8px 0;
-  }
-  .big {
-    display: grid;
-    place-items: center;
-    width: 56px;
-    height: 56px;
-    margin-bottom: 8px;
-    border-radius: 50%;
-    background: var(--ok-soft);
-    color: var(--ok);
   }
 </style>

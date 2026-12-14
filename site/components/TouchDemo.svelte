@@ -1,6 +1,7 @@
 <script lang="ts">
   import AppIcon from "../../src/lib/ui/AppIcon.svelte";
   import Icon from "../../src/lib/ui/Icon.svelte";
+  import Illustration from "../../src/lib/ui/Illustration.svelte";
   import { TIFFIN_DEVELOPER } from "../../src/lib/tiffin/official";
   import DemoDice from "./DemoDice.svelte";
 
@@ -77,7 +78,7 @@
         {:else}
           <div class="status" class:denied={answer === "no"} class:success={answer === "yes"} role="status">
             {#if answer === "no"}
-              <Icon name="x"/> Request refused
+              <Illustration name="x" size={22} /> Request refused
             {:else if example.app === "totp"}
               <span class="digits" role="img" aria-label={code ? code.split("").join(" ") : "Code hidden"}>
                 {#each (code || "••••••").split("") as digit}
@@ -90,9 +91,9 @@
                 <span class="locked">{seconds ? "Locked" : "Expired"}</span>
               {/if}
             {:else if answer}
-              <Icon name="check-circle" size={23}/> Signed in with your passkey
+              <Illustration name="check" size={25} /> Signed in with your passkey
             {:else}
-              <span class="key"><Icon name="key" size={20}/></span>
+              <Illustration name="key" size={34} />
               <span class="route"></span>
               <Icon name="fingerprint" size={24}/>
               Waiting for touch
@@ -112,9 +113,9 @@
         </div>
       {:else}
         <div class="prompt">
-          <span class="gesture" class:approved={answer === "yes"} class:refused={answer === "no"}>
-            <Icon name={answer === "yes" ? "check" : answer ? "x" : "hand"} size={32}/>
-          </span>
+          <div class="gesture">
+            <Illustration name={answer === "yes" ? "check" : answer ? "x" : "hand"} size={68} />
+          </div>
           <h3>{answer === "yes" ? "Approved" : answer ? "Refused" : example.app === "fido" ? "Sign in to GitHub?" : "Show your code?"}</h3>
           {#if answer}
             <button class="again" onclick={reset} aria-label="Repeat demo"><Icon name="refresh" size={16}/> Try again</button>
@@ -157,7 +158,6 @@
   .status { padding: 10px 14px; background: #0e2b29; border-radius: 12px; color: #ffcaab; }
   .success { background: #0b3831; color: #acf7d8; }
   .denied { color: #ffc0a6; background: #412c25; }
-  .key { display: grid; place-items: center; background: #ffe5d4; color: #ad3b12; border-radius: 50%; width: 34px; height: 34px; }
   .route { flex: 1; background: repeating-linear-gradient(90deg, #ffcaab88 0 5px, transparent 5px 10px); height: 2px; }
   .digits { display: flex; flex: 1; gap: 4px; font: 600 22px var(--mono); color: #ddebe6; }
   .digits span { flex: 1; text-align: center; background: #ffffff14; padding-block: 6px; border-radius: 6px; }
@@ -188,14 +188,7 @@
     box-shadow: 0 16px 42px #041e1d66; border-radius: 24px;
     text-align: center;
   }
-  .gesture {
-    display: grid; place-items: center; margin: auto;
-    border-radius: 50%; width: 68px; height: 68px;
-    background: var(--brand-soft); color: var(--brand);
-    box-shadow: 0 0 0 9px color-mix(in srgb, var(--brand) 8%, transparent);
-  }
-  .refused { color: var(--danger); background: var(--danger-soft); box-shadow: none; }
-  .approved { color: var(--ok); background: var(--ok-soft); box-shadow: none; }
+  .gesture { display: grid; justify-items: center; }
   h3 { margin: 26px 0; font-size: 1.4rem; letter-spacing: -.03em; }
   .pads { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
   .prompt button {

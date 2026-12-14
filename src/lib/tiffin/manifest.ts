@@ -48,7 +48,7 @@ export interface PermInfo {
 export const PERM_INFO: Record<string, PermInfo> = {
   keys: { title: "Own keys", line: "Keys from your recovery phrase that only this app can use", icon: "key" },
   "usb-frames": { title: "Computer access", line: "Programs on this computer can send it requests", icon: "laptop" },
-  "user-presence": { title: "Touch approval", line: "Can ask you to touch the Dabao to approve something", icon: "pointer" },
+  "user-presence": { title: "Touch approval", line: "Can ask you to touch the Dabao to approve something", icon: "hand" },
   storage: { title: "Storage", line: "Keeps private data on the Dabao", icon: "database" },
   usb: { title: "USB devices", line: "Shows up on your computer as its own USB devices", icon: "usb" },
   "host-console": { title: "Console", line: "Uses the Dabao's console (built-in apps only)", icon: "terminal" },

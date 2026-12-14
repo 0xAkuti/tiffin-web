@@ -2,26 +2,26 @@
   // One line that asks for something: an icon, a few words, one action.
   import type { Snippet } from "svelte";
   import Icon from "./Icon.svelte";
+  import Illustration from "./Illustration.svelte";
 
   let {
     icon,
-    tone = "",
     title,
     text = "",
     href,
     children,
-  }: { icon: string; tone?: string; title: string; text?: string; href?: string; children?: Snippet } = $props();
+  }: { icon: string; title: string; text?: string; href?: string; children?: Snippet } = $props();
 </script>
 
 {#if href}
-  <a class="notice {tone}" {href}>
-    <span class="ico"><Icon name={icon} size={17} /></span>
+  <a class="notice" {href}>
+    <Illustration name={icon} />
     <span class="txt"><strong>{title}</strong>{#if text}<span class="muted">{` ${text}`}</span>{/if}</span>
     <Icon name="next" size={16} />
   </a>
 {:else}
-  <div class="notice {tone}">
-    <span class="ico"><Icon name={icon} size={17} /></span>
+  <div class="notice">
+    <Illustration name={icon} />
     <span class="txt"><strong>{title}</strong>{#if text}<span class="muted">{` ${text}`}</span>{/if}</span>
     {#if children}<span class="act">{@render children()}</span>{/if}
   </div>
@@ -47,24 +47,6 @@
   a.notice > :global(svg:last-child) {
     color: var(--ink-3);
     flex: none;
-  }
-  .ico {
-    display: grid;
-    place-items: center;
-    width: 32px;
-    height: 32px;
-    flex: none;
-    border-radius: 9px;
-    background: var(--surface-2);
-    color: var(--ink-2);
-  }
-  .accent .ico {
-    background: var(--accent-soft);
-    color: var(--warn);
-  }
-  .brand .ico {
-    background: var(--brand-soft);
-    color: var(--brand);
   }
   .txt {
     flex: 1;

@@ -6,6 +6,7 @@
   import { pickWords } from "../tiffin/core";
   import Dialog from "./Dialog.svelte";
   import Icon from "./Icon.svelte";
+  import Illustration from "./Illustration.svelte";
   import { toasts } from "./toast.svelte";
   import HelpLink from "./HelpLink.svelte";
 
@@ -142,12 +143,12 @@
   {#if step === "choose"}
     <div class="choices">
       <button class="choice" onclick={makeNew} disabled={busy}>
-        <span class="cico"><Icon name="sparkle" /></span>
+        <Illustration name="sparkle" size={36} />
         <span class="ct"><strong>New recovery phrase</strong><span class="faint small">Get pen and paper ready</span></span>
         <Icon name="next" size={16} />
       </button>
       <button class="choice" disabled={busy} onclick={() => { error = ""; step = "import"; }}>
-        <span class="cico"><Icon name="words" /></span>
+        <Illustration name="words" size={36} />
         <span class="ct"><strong>I have a phrase</strong><span class="faint small">From this or another Dabao</span></span>
         <Icon name="next" size={16} />
       </button>
@@ -180,7 +181,7 @@
     </label>
   {:else if step === "done"}
     <div class="done">
-      <span class="big"><Icon name="check" size={28} /></span>
+      <Illustration name="check" size={64} />
       <p><strong>Your Dabao is set up</strong></p>
       <p class="muted small">Keep your recovery phrase somewhere safe.</p>
     </div>
@@ -239,15 +240,6 @@
   .choice > :global(svg) {
     color: var(--ink-3);
   }
-  .cico {
-    display: grid;
-    place-items: center;
-    width: 36px;
-    height: 36px;
-    border-radius: 10px;
-    background: var(--brand-soft);
-    color: var(--brand);
-  }
   .ct {
     flex: 1;
     display: flex;
@@ -301,16 +293,6 @@
     text-align: center;
     gap: 4px;
     padding: 8px 0;
-  }
-  .big {
-    display: grid;
-    place-items: center;
-    width: 56px;
-    height: 56px;
-    margin-bottom: 8px;
-    border-radius: 50%;
-    background: var(--ok-soft);
-    color: var(--ok);
   }
   @media (max-width: 430px) { .checks { grid-template-columns: 1fr; } }
   .pairnote {

@@ -2,7 +2,7 @@
   // While the Dabao waits for its owner: which pad, tap or hold, and how to refuse. A modal
   // <dialog> of its own: opened after any other dialog, the browser stacks it on top of them
   // (the top layer goes by the order they open, not by z-index).
-  import Icon from "./Icon.svelte";
+  import Illustration from "./Illustration.svelte";
   import { session } from "../session.svelte";
   import { attention } from "../attention.svelte";
 
@@ -27,7 +27,7 @@
   {#if session.touch}
     {@const p = session.touch}
     <div class="panel" aria-live="polite">
-      <span class="gesture" aria-hidden="true"><Icon name="hand" size={30} /></span>
+      <div class="gesture"><Illustration name="hand" size={68} /></div>
       <h2 id="touch-title">{p.what}</h2>
       <p id="touch-how">
         {p.hold ? "Hold" : "Touch"} <strong>PB1</strong>{p.hold ? " for 2 seconds" : ""} on your Dabao to approve.
@@ -53,21 +53,13 @@
     backdrop-filter: blur(6px);
   }
   .panel { padding: 32px 24px 22px; text-align: center; animation: pop .2s var(--ease); }
-  .gesture {
-    width: 64px; height: 64px; margin: 0 auto 24px;
-    display: grid; place-items: center; border-radius: 50%;
-    color: var(--brand); background: var(--brand-soft);
-    animation: pulse 2s ease-out infinite;
-  }
+  .gesture { display: grid; justify-items: center; margin-bottom: 18px; animation: tap 2s ease-in-out infinite; }
   h2 { font-size: 1.3rem; text-wrap: balance; overflow-wrap: anywhere; }
   p { text-wrap: balance; color: var(--ink-2); }
   #touch-how { font-size: 1.02rem; margin: 12px auto 20px; line-height: 1.7; }
   #touch-refuse { padding-top: 16px; border-top: 1px solid var(--line); }
   strong { font: 700 1em var(--mono); color: var(--ink); }
   #touch-how strong { color: var(--brand); }
-  @keyframes pulse {
-    from { box-shadow: 0 0 0 0 color-mix(in srgb, var(--brand) 24%, transparent); }
-    to { box-shadow: 0 0 0 14px transparent; }
-  }
+  @keyframes tap { 20% { transform: translateY(3px); } 40% { transform: translateY(0); } }
   @keyframes pop { from { opacity: 0; transform: scale(.97); } }
 </style>

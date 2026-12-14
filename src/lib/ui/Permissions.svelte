@@ -4,6 +4,7 @@
   // path; USB access as the devices it declares.
   import { permInfo, permNames, usbInfo, walletInfo, walletPathString, type UsbDecl, type WalletPath } from "../tiffin/manifest";
   import Icon from "./Icon.svelte";
+  import Illustration from "./Illustration.svelte";
 
   // `wallets`, `usb`: the manifest's wallet paths and USB declarations (an installed app's aren't known)
   let { bits, wallets = [], usb = [] }: { bits: number; wallets?: WalletPath[]; usb?: UsbDecl[] } = $props();
@@ -20,9 +21,9 @@
 {#if perms.length}
   <ul class="perms" aria-label="What it can do">
     {#each perms as p (p.n)}
-      <li class:sensitive={p.sensitive}>
+      <li>
         <button class="perm" aria-expanded={!!shown[p.n]} onclick={() => (shown[p.n] = !shown[p.n])}>
-          <span class="ico"><Icon name={p.icon} size={15} /></span>
+          <Illustration name={p.icon} size={26} />
           <span class="title">{p.title}{#if p.sensitive}<span class="flag">Sensitive</span>{/if}</span>
           <span class="more" class:open={shown[p.n]}><Icon name="next" size={14} /></span>
         </button>
@@ -69,22 +70,6 @@
   }
   .perm:hover {
     background: var(--surface-2);
-  }
-  .ico {
-    display: grid;
-    place-items: center;
-    width: 26px;
-    height: 26px;
-    flex: none;
-    border-radius: 8px;
-    background: var(--surface);
-    border: 1px solid var(--line);
-    color: var(--ink-2);
-  }
-  .sensitive .ico {
-    background: var(--warn-soft, var(--surface));
-    color: var(--warn, var(--ink-2));
-    border-color: transparent;
   }
   .title {
     flex: 1;

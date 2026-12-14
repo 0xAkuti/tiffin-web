@@ -1,12 +1,14 @@
 <script lang="ts">
   import Icon from "./Icon.svelte";
+  import Illustration from "./Illustration.svelte";
   import { toasts } from "./toast.svelte";
 </script>
 
 <div class="toasts" role="status" aria-live="polite">
   {#each toasts.list as t (t.id)}
-    <div class="toast {t.kind}">
-      <span class="ic"><Icon name={t.kind === "error" ? "alert" : t.kind === "ok" ? "check-circle" : "info"} size={16} /></span>
+    <div class="toast">
+      {#if t.kind === "info"}<Icon name="info" size={20} />
+      {:else}<Illustration name={t.kind === "error" ? "alert" : "check"} size={20} />{/if}
       <span class="tx">{t.text}</span>
       {#if t.action}<a class="act" href={t.action.href} onclick={() => toasts.dismiss(t.id)}>{t.action.label}</a>{/if}
       <button class="close" aria-label="Dismiss" onclick={() => toasts.dismiss(t.id)}><Icon name="x" size={14} /></button>
@@ -48,17 +50,6 @@
     box-shadow: var(--shadow-lg);
     font-size: 0.92rem;
     animation: up 0.24s var(--ease);
-  }
-  .ic {
-    display: flex;
-    margin-top: 2px;
-    color: var(--ok);
-  }
-  .error .ic {
-    color: var(--danger);
-  }
-  .info .ic {
-    color: var(--ink-3);
   }
   .tx {
     flex: 1;

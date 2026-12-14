@@ -14,6 +14,7 @@
   import CopyField from "./CopyField.svelte";
   import Dialog from "./Dialog.svelte";
   import Icon from "./Icon.svelte";
+  import Illustration from "./Illustration.svelte";
   import InfoTip from "./InfoTip.svelte";
   import HelpLink from "./HelpLink.svelte";
 
@@ -253,7 +254,7 @@
     <p class="muted small">{phase === "starting" ? "Starting Tiffin…" : `${what}… ${pct}%`} Keep the Dabao plugged in.</p>
   {:else if phase === "done"}
     <div class="done">
-      <span class="big"><Icon name="check" size={26} /></span>
+      <Illustration name="check" size={64} />
       <p><strong>Tiffin {release?.version} is installed</strong></p>
       <p class="muted small">{fresh ? "Next, connect and set up your Dabao." : "Your apps start again on their own."}</p>
     </div>
@@ -336,16 +337,6 @@
     gap: 4px;
     padding: 12px 0;
     text-align: center;
-  }
-  .big {
-    display: grid;
-    place-items: center;
-    width: 52px;
-    height: 52px;
-    margin-bottom: 8px;
-    border-radius: 50%;
-    background: var(--ok-soft);
-    color: var(--ok);
   }
   .spinner {
     width: 16px;

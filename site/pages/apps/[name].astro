@@ -2,6 +2,7 @@
 import Site from "../../layouts/Site.astro";
 import AppIcon from "../../../src/lib/ui/AppIcon.svelte";
 import Icon from "../../../src/lib/ui/Icon.svelte";
+import Illustration from "../../../src/lib/ui/Illustration.svelte";
 import { catalogApps, kib, type CatalogApp } from "../../lib/catalog";
 
 export function getStaticPaths() {
@@ -65,13 +66,13 @@ if (app.adapter === "age-plugin") uses.push("age, through age-plugin-tiffin");
           <div class="group">
             {app.permissions.map((p) => (
               <div class="row">
-                <span class="row-ico"><Icon name={p.icon} size={18} /></span>
+                <Illustration name={p.icon} />
                 <span class="row-text"><span>{p.title}</span><span class="sub">{p.line}</span></span>
               </div>
             ))}
             {app.wallets.map((w) => (
               <div class="row">
-                <span class="row-ico"><Icon name={w.icon} size={18} /></span>
+                <Illustration name={w.icon} />
                 <span class="row-text"><span>{w.title}</span><span class="sub mono">{w.path}</span></span>
               </div>
             ))}

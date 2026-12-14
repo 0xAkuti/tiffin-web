@@ -307,5 +307,82 @@
       <use href="#laptop"/>
       <path d="M19 19H29M24 14V24" stroke="#fffaf0" stroke-width="3.6"/>
     </g>
+    <g id="sparkle">
+      <g transform="translate(0 3)">
+        <path d="M21 7Q23 19 35 23Q23 26 21 41Q18 26 5 23Q18 19 21 7" fill="#104d46" stroke="#104d46" stroke-width="3"/>
+      </g>
+      <path d="M21 7Q23 19 35 23Q23 26 21 41Q18 26 5 23Q18 19 21 7" fill="#24b79a" stroke="#24b79a" stroke-width="3"/>
+      <path d="M21 7Q18 19 5 23H21Z" fill="#9df2d5"/>
+      <path d="M35 23H21V41Q23 26 35 23" fill="#008470"/>
+      <g transform="translate(37 8) scale(1.25)">
+        <path d="M0-6Q1-1 6 0Q1 1 0 6Q-1 1-6 0Q-1-1 0-6" fill="#ff672b"/>
+      </g>
+      <g transform="translate(38 37) scale(0.83)">
+        <path d="M0-6Q1-1 6 0Q1 1 0 6Q-1 1-6 0Q-1-1 0-6" fill="#ffb846"/>
+      </g>
+    </g>
+    <g id="x">
+      <path d="M12 15L36 39M36 15L12 39" stroke="#bf4619" stroke-width="10"/>
+      <path d="M12 12L36 36M36 12L12 36" stroke="#e34832" stroke-width="10"/>
+      <path d="M36 12L12 36" stroke="#ff672b" stroke-width="10"/>
+      <path d="M35 10L11 34" stroke="#ffb846" stroke-width="2"/>
+    </g>
+    <g id="hand">
+      <path d="M12 16A9.4 9.4 0 1 1 29 16" stroke="#ff672b" stroke-width="3"/>
+      <path d="M5 10L2 9M36 10L39 9" stroke="#ffb846" stroke-width="2.5"/>
+      <g transform="translate(0 2)">
+        <path d="M19 41L7 28C4 24 8 20 12 23L17 27V12A3.5 3.5 0 0 1 24 12V21C24 16 30 16 30 21V23C30 18 36 19 36 24V26C36 22 42 23 42 27V31Q42 36 37 41Z" fill="#104d46" stroke="#104d46" stroke-width="1.5"/>
+      </g>
+      <path d="M19 41L7 28C4 24 8 20 12 23L17 27V12A3.5 3.5 0 0 1 24 12V21C24 16 30 16 30 21V23C30 18 36 19 36 24V26C36 22 42 23 42 27V31Q42 36 37 41Z" fill="#24b79a" stroke="#008470" stroke-width="1.2"/>
+      <path d="M37 24Q42 23 42 27V31Q42 36 37 41H27Z" fill="#008470"/>
+      <path d="M24 20V25M30 22V26M36 25V28" stroke="#008470" stroke-width="1.6"/>
+      <path d="M19 12V25" stroke="#9df2d5" stroke-width="1.5"/>
+      <rect x="17" y="39" width="22" height="7" rx="2" fill="#104d46"/>
+      <rect x="17" y="39" width="22" height="3" rx="1" fill="#ff672b"/>
+      <circle cx="35" cy="43" r="1.3" fill="#fffaf0"/>
+    </g>
+    <g id="key">
+      <g transform="rotate(45 24 24)">
+        <path d="M19 18H29V32H35V38H29V42H34V47H19Z" fill="#bf4619"/>
+        <path d="M19 18H28V30H35V36H28V40H34V45H19Z" fill="#ffb846"/>
+        <path d="M19 18H23V45H19Z" fill="#ff672b"/>
+        <circle cx="24" cy="14" r="13" fill="#104d46"/>
+        <circle cx="24" cy="12" r="12" fill="#24b79a"/>
+        <path d="M24 0A12 12 0 0 1 24 24Z" fill="#008470"/>
+        <circle cx="24" cy="10" r="5" fill="#104d46"/>
+        <circle cx="24" cy="9" r="3.8" fill="#fffaf0"/>
+      </g>
+    </g>
+    <g id="shield">
+      <path d="M5 10Q15 9 24 4Q33 9 43 10V24Q43 38 24 46Q5 38 5 24Z" fill="#104d46"/>
+      <path d="M5 8Q15 7 24 2Q33 7 43 8V21Q43 35 24 43Q5 35 5 21Z" fill="#24b79a"/>
+      <path d="M24 2Q33 7 43 8V21Q43 35 24 43Z" fill="#008470"/>
+      <path d="M15 22L21 28 33 15" stroke="#f9fff9" stroke-width="4.7"/>
+    </g>
+    <g id="diamond">
+      <path d="M24 1L6 25 24 33 42 25Z" fill="#24b79a"/>
+      <path d="M24 1V33L42 25Z" fill="#008470"/>
+      <path d="M6 25L24 17V33Z" fill="#008470"/>
+      <path d="M24 17V33L42 25Z" fill="#104d46"/>
+      <path d="M7 29L24 37 41 29 24 47Z" fill="#ffb846"/>
+      <path d="M24 37L41 29 24 47Z" fill="#ff672b"/>
+    </g>
+    <g id="coins">
+      <circle cx="30" cy="18" r="14" fill="#104d46"/>
+      <circle cx="30" cy="16" r="14" fill="#24b79a"/>
+      <circle cx="30" cy="16" r="10" fill="#008470"/>
+      <circle cx="17" cy="30" r="15" fill="#bf4619"/>
+      <circle cx="17" cy="28" r="15" fill="#ffb846"/>
+      <circle cx="17" cy="28" r="11" fill="#ff672b"/>
+      <path d="M17 20L23 28 17 36 11 28Z" fill="#fffaf0"/>
+    </g>
+    <g id="broadcast">
+      <path d="M15 11a11 11 0 0 0 0 17m18-17a11 11 0 0 1 0 17" stroke="#24b79a" stroke-width="4"/>
+      <path d="M9 5a20 20 0 0 0 0 29m30-29a20 20 0 0 1 0 29" stroke="var(--brand)" stroke-width="4"/>
+      <path d="M15 44L24 20 33 44M19 36H29" stroke="var(--metal)" stroke-width="4"/>
+      <circle cx="24" cy="20" r="6" fill="#bf4619"/>
+      <circle cx="24" cy="18" r="6" fill="#ff672b"/>
+      <circle cx="22" cy="16" r="2" fill="#ffb846"/>
+    </g>
   </defs>
 </svg>
