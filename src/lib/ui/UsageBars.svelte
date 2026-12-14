@@ -164,11 +164,13 @@
     padding: 18px 16px;
   }
   .usage:not(.compact) {
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 285px), 1fr));
+    display: flex;
+    flex-wrap: wrap;
     gap: 16px 24px;
   }
+  .usage:not(.compact) .block { flex: 1 1 285px; min-width: 0; }
   .legend {
-    grid-column: 1 / -1;
+    flex-basis: 100%;
     border-top: 1px solid var(--line);
     padding-top: 12px;
     overflow-wrap: anywhere;
