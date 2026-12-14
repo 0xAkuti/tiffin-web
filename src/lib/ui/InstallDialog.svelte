@@ -22,7 +22,7 @@
     onclose,
   }: { open?: boolean; entry?: CatalogApp | null; pkg?: Package | null; onclose?: () => void } = $props();
 
-  type Phase = "loading" | "review" | "installing" | "done" | "error";
+  type Phase = "loading" | "review" | "pairing" | "installing" | "done" | "error";
   let phase = $state<Phase>("loading");
   let p = $state<Package | null>(null);
   let plan = $state<InstallPlan | null>(null);
@@ -31,25 +31,34 @@
   let done = $state(0);
   let total = $state(1);
   let keptIt = $state(true);
+  let revision = 0;
+  const busy = $derived(phase === "pairing" || phase === "installing");
 
   // again when it opens or gets another package; prepare's own reads and writes are not this
   // effect's (with a package from a file nothing awaits first, and it looped on them)
   $effect(() => {
     void [pkg, entry];
     if (open) untrack(() => void prepare());
+    return () => { revision++; };
   });
 
   async function prepare() {
+    const request = ++revision;
+    const source = entry;
     phase = "loading";
     error = "";
     accepted = false;
     plan = null;
     p = null;
     try {
-      p = pkg ?? (entry ? await downloadEntry(entry) : null);
+      const candidate = pkg ?? (source ? await downloadEntry(source) : null);
+      if (request !== revision) return;
+      p = candidate;
       if (!p) throw new Error("Nothing to install");
       if (session.connected) {
-        plan = await session.tiffin.plan(p, entry?.developer ?? null);
+        const checked = await session.tiffin.plan(p, source?.developer ?? null);
+        if (request !== revision) return;
+        plan = checked;
       } else {
         try {
           p.check();
@@ -60,16 +69,20 @@
       }
       phase = "review";
     } catch (e) {
+      if (request !== revision) return;
       error = message(e);
       phase = "error";
     }
   }
 
   async function install(keep: boolean) {
-    if (!p) return;
+    if (!p || busy) return;
     keptIt = keep;
     try {
-      if (keep && !session.snapshot?.paired) await session.tiffin.pair();
+      if (keep && !session.snapshot?.paired) {
+        phase = "pairing";
+        await session.tiffin.pair();
+      }
       phase = "installing";
       done = 0;
       total = p.image.length + (keep ? p.hostPart().length : 0);
@@ -82,9 +95,9 @@
           total = t;
         },
       });
-      phase = "done";
       session.stoppedHere.delete(hex(p.identity.slice(0, 8)));
       await session.refresh();
+      phase = "done";
     } catch (e) {
       error = message(e);
       phase = "error";
@@ -114,16 +127,17 @@
   const verb = $derived(plan?.what ?? "Install");
 </script>
 
-<Dialog bind:open {onclose} title={title} subtitle={p ? `Version ${p.version}` : ""}>
-  {#snippet header()}<AppIcon appId={p?.appId ?? entry?.app_id ?? ""} devKey={p?.developerHex() ?? entry?.developer ?? ""} title={title} icon={p ? p.host.icon : entry?.icon} color={p ? p.host.color : entry?.color} size={44} />{/snippet}
+<Dialog bind:open {busy} {onclose} title={title} subtitle={p ? `Version ${p.version}` : ""}>
+  {#snippet header()}<AppIcon appId={p?.appId ?? entry?.app_id ?? ""} devKey={p?.developerHex() ?? entry?.developer ?? ""} title={title} icon={p ? p.host.icon : entry?.icon} color={p ? p.host.color : entry?.color} size={54} />{/snippet}
 
-  {#if phase === "loading"}
-    <div class="center"><span class="spinner"></span><span class="muted">Checking…</span></div>
+  {#if phase === "loading" || phase === "pairing"}
+    <div class="center" role="status"><span class="spinner"></span>
+      {phase === "pairing" ? "Pairing this browser…" : "Checking package…"}
+    </div>
   {:else if phase === "error"}
     <div class="callout danger" role="alert"><Icon name="alert" /><span>{error}</span></div>
   {:else if p && plan}
     {#if phase === "review"}
-      {#if p.about}<p>{p.about}</p>{/if}
       {#if plan.blocked}
         <div class="callout danger" role="alert"><Icon name="alert" /><span>{plan.blocked}</span></div>
       {:else}
@@ -132,16 +146,21 @@
           <span class="who">
             {#if signer?.url}<a href={signer.url} target="_blank" rel="noopener noreferrer">{signer.name}</a>{:else}{signer?.name ?? "Unknown developer"}{/if}
           </span>
+          <span class="small">{signer?.from ? "Verified by " + signer.from : signer ? "Unverified name" : "Name unavailable"}</span>
           <InfoTip label={signer?.from ? "Verified developer" : signer ? "Unverified name" : "Signed package"}>
             {signer?.from ? `Verified: ${signer.from} confirms who the key belongs to.` : signer ? "Not verified: the name comes from the developer." : "Not verified: the package doesn’t name its developer."}
             Signed with the developer’s key and unchanged since. Key <code>{p.developerHex().slice(0, 16)}</code>
           </InfoTip>
         </div>
       {/if}
+      {#if p.about}<p class="about">{p.about}</p>{/if}
       {#each plan.warnings as w (w)}
         <div class="callout warn"><Icon name="alert" /><span>{w}</span></div>
       {/each}
-      <Permissions bits={p.permissions} wallets={p.wallets} usb={p.usb} />
+      <section>
+        <h3>Permissions</h3>
+        <Permissions bits={p.permissions} wallets={p.wallets} usb={p.usb} />
+      </section>
       {#if session.snapshot?.usb && p.usb.length}
         <p class="small">Install this app and reconnect to use its USB devices. Temporary apps get none.</p>
       {/if}
@@ -159,12 +178,16 @@
         <label class="accept"><input type="checkbox" bind:checked={accepted} /> I know why the developer changed</label>
       {/if}
     {:else if phase === "installing"}
+      <div class="transfer" role="status">
+        <strong>{pct >= 100 ? "Starting app…" : keptIt ? "Installing…" : "Loading until restart…"}</strong>
+        <span>{pct}%</span>
+      </div>
       <div class="progress" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="Installing">
         <div style="width:{pct}%"></div>
       </div>
-      <p class="muted small">Installing… {pct}%</p>
+      <p class="muted small">Keep your Dabao connected until the app is ready.</p>
     {:else if phase === "done"}
-      <div class="done">
+      <div class="done" role="status">
         <span class="big"><Icon name="check" size={26} /></span>
         <p><strong>{title} {keptIt ? "is installed" : "is running"}</strong></p>
         {#if session.snapshot?.usb?.reconnect}
@@ -180,7 +203,7 @@
       {#if !session.connected}
         <button class="btn primary" onclick={() => session.connect()}><Icon name="usb" size={16} /> Connect to install</button>
       {:else}
-        <button class="btn quiet" onclick={() => install(false)} disabled={plan.needsForce && !accepted} title="Runs until the Dabao restarts">
+        <button class="btn" onclick={() => install(false)} disabled={plan.needsForce && !accepted} title="Runs until the Dabao restarts">
           Try until restart
         </button>
         <button class="btn primary" onclick={() => install(true)} disabled={plan.needsForce && !accepted}>
@@ -188,18 +211,21 @@
         </button>
       {/if}
     {:else if phase === "done"}
-      <button class="btn" onclick={() => (open = false)}>Close</button>
-      <button class="btn primary" onclick={openApp}>Open</button>
+      <button class="btn primary open" onclick={openApp}>Open <Icon name="arrow" size={16} /></button>
     {:else if phase === "error"}
       <button class="btn" onclick={() => (open = false)}>Close</button>
       <button class="btn primary" onclick={prepare}>Try again</button>
-    {:else if phase !== "installing"}
+    {:else if !busy}
       <button class="btn" onclick={() => (open = false)}>Cancel</button>
     {/if}
   {/snippet}
 </Dialog>
 
 <style>
+  .about { line-height: 1.55; }
+  h3 { font-size: .9rem; margin-bottom: 8px; }
+  .transfer { display: flex; justify-content: space-between; font-variant-numeric: tabular-nums; }
+  .open { width: 100%; }
   .center {
     display: flex;
     align-items: center;
@@ -208,9 +234,12 @@
   }
   .signed {
     display: flex;
+    flex-wrap: wrap;
+    font-size: .9rem;
     gap: 8px;
     align-items: center;
   }
+  .signed .small { color: var(--ink-3); margin-left: auto; }
   .signed > :global(svg) {
     flex: none;
   }
@@ -229,12 +258,12 @@
   .facts {
     margin: 0;
     display: grid;
-    gap: 4px;
-    font-size: 0.88rem;
+    gap: 8px;
+    font-size: 0.86rem;
   }
   .facts div {
     display: grid;
-    grid-template-columns: 112px 1fr;
+    grid-template-columns: 98px minmax(0, 1fr);
     gap: 8px;
   }
   .facts dt {
@@ -255,11 +284,11 @@
     font-weight: 550;
   }
   .progress {
-    height: 6px;
+    height: 8px;
     border-radius: 9px;
     background: var(--surface-3);
     overflow: hidden;
-    margin-top: 6px;
+    margin-top: -6px;
   }
   .progress div {
     height: 100%;
@@ -272,6 +301,7 @@
     align-items: center;
     gap: 4px;
     padding: 12px 0;
+    font-size: 1rem;
     text-align: center;
   }
   .big {

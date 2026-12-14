@@ -57,7 +57,8 @@
     gap: 10px;
     align-items: center;
     width: 100%;
-    padding: 6px 12px;
+    padding: 8px 12px;
+    min-height: 44px;
     background: none;
     border: 0;
     font: inherit;
@@ -87,8 +88,9 @@
   }
   .title {
     flex: 1;
-    font-weight: 600;
+    font-weight: 550;
     display: flex;
+    flex-wrap: wrap;
     gap: 8px;
     align-items: center;
     min-width: 0;
@@ -122,5 +124,6 @@
   .path {
     color: var(--ink-3);
     font-size: 0.8rem;
+    overflow-wrap: anywhere;
   }
 </style>
