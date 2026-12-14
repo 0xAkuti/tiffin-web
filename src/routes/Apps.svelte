@@ -64,13 +64,23 @@
 
 {#if s}
   <div class="notices">
-    {#if s.origin === 0}
-      <Notice icon="words" tone="accent" title="Set up your Dabao" text="to give apps their keys." href={href("dabao?setup")} />
-    {/if}
-    {#if !s.paired}
-      <Notice icon="laptop" tone="brand" title="Pair this browser" text="to install and remove apps.">
-        <button class="btn sm primary" onclick={pair} disabled={pairing}>Pair</button>
-      </Notice>
+    {#if !s.paired || s.origin === 0}
+      <div class="group onboarding">
+        {#if !s.paired}
+          <div class="row">
+            <span class="row-ico"><Icon name="laptop" /></span>
+            <span class="row-text"><span>Pair this browser</span><span class="sub">Allow it to install apps and change settings.</span></span>
+            <button class="btn sm primary" onclick={pair} disabled={pairing}>{pairing ? "Pairing…" : "Pair"}</button>
+          </div>
+        {/if}
+        {#if s.origin === 0}
+          <a class="row" href={href("dabao?setup")}>
+            <span class="row-ico"><Icon name="words" /></span>
+            <span class="row-text"><span>Set up your Dabao</span><span class="sub">Create or restore a recovery phrase for your keys.</span></span>
+            <Icon name="next" size={17} />
+          </a>
+        {/if}
+      </div>
     {/if}
     {#if updates.length}
       <Notice
@@ -152,6 +162,10 @@
   .spin.on {
     animation: spin 0.8s linear infinite;
   }
+  .onboarding .row { padding: 14px; }
+  .onboarding .row-ico { color: var(--brand); background: var(--brand-soft); }
+  .onboarding a .row-ico { color: var(--signal-ink); background: var(--accent-soft); }
+  .onboarding .btn { --h: 40px; }
   .notices {
     display: flex;
     flex-direction: column;

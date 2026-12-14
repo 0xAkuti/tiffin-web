@@ -32,9 +32,12 @@
           <span>This browser doesn’t support USB devices. Use Chrome or Edge on a computer to connect your Dabao.</span>
         </div>
       {:else}
-        <p class="lead muted">Plug in your board with a USB data cable. Choose your Dabao in the browser to manage apps and keys.</p>
+        <ol class="steps">
+          <li>Plug in your Dabao with a USB data cable.</li>
+          <li>Click Connect Dabao, then choose your device in the browser.</li>
+        </ol>
         <button class="btn primary lg" aria-live="polite" onclick={() => session.connect()} disabled={session.status === "connecting"}>
-          <Icon name="usb" size={20} />
+          <Icon name={session.status === "connecting" ? "refresh" : "usb"} size={20} />
           {session.status === "connecting" ? "Connecting…" : "Connect Dabao"}
         </button>
       {/if}
@@ -94,7 +97,7 @@
 <style>
   .welcome {
     max-width: 980px;
-    margin: clamp(0px, 16vh - 60px, 110px) auto 0;
+    margin: clamp(0px, 12vh - 60px, 90px) auto 0;
   }
   .connect {
     display: grid;
@@ -126,9 +129,30 @@
     line-height: 1.08;
     max-width: 12ch;
   }
-  .lead {
-    font-size: 1rem;
-    line-height: 1.6;
+  .steps {
+    display: grid;
+    gap: 14px;
+    padding: 0;
+    margin: 0;
+    list-style: none;
+    counter-reset: step;
+    text-align: left;
+    font-size: .99rem;
+    color: var(--ink-2);
+  }
+  .steps li { display: flex; align-items: baseline; gap: 12px; }
+  .steps li::before {
+    counter-increment: step;
+    content: counter(step);
+    color: var(--brand);
+    background: var(--brand-soft);
+    font-size: .84rem;
+    font-weight: 650;
+    line-height: 26px;
+    text-align: center;
+    width: 26px;
+    flex: none;
+    border-radius: 50%;
   }
   .btn {
     margin-top: 8px;
@@ -206,7 +230,7 @@
       grid-template-columns: 1fr;
     }
     .art {
-      padding: 16px max(16px, 50% - 135px);
+      padding: 12px max(16px, 50% - 112px);
     }
     .intro {
       padding: 24px 20px;
@@ -218,7 +242,7 @@
       font-size: 1.9rem;
       max-width: none;
     }
-    .lead {
+    .steps {
       font-size: .94rem;
     }
     .links {
