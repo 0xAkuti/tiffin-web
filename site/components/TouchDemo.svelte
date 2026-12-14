@@ -1,14 +1,12 @@
 <script lang="ts">
   import AppIcon from "../../src/lib/ui/AppIcon.svelte";
-  import { pb1, pc1 } from "../../src/lib/ui/boardView";
-  import Board from "../../src/lib/ui/Board.svelte";
   import Icon from "../../src/lib/ui/Icon.svelte";
   import { TIFFIN_DEVELOPER } from "../../src/lib/tiffin/official";
   import DemoDice from "./DemoDice.svelte";
 
   const examples = [
-    { name: "Sign in", app: "fido", title: "Security key", task: "Sign in to GitHub", hint: "Touch PB1 to sign in to GitHub with a passkey, or PC1 to refuse the request." },
-    { name: "Get a code", app: "totp", title: "Authenticator", task: "Two-factor code", hint: "Touch PB1 to reveal a six-digit code for 30 seconds, or PC1 to keep it hidden." },
+    { name: "Sign in", app: "fido", title: "Security key", task: "Sign in to GitHub", hint: "Try approving or refusing a passkey sign-in. On a real Dabao, you touch the pad on the device." },
+    { name: "Get a code", app: "totp", title: "Authenticator", task: "Two-factor code", hint: "Approve to reveal a six-digit code for 30 seconds, or refuse to keep it hidden." },
     { name: "Roll dice", app: "dice", title: "Dice", task: "Roll six-sided dice", hint: "Choose how many dice to roll. A real Dabao signs each roll so you can verify it." },
   ];
   let example = $state.raw(examples[0]);
@@ -66,9 +64,6 @@
             <strong>{example.task}</strong>
             <p>{example.title}</p>
           </div>
-          {#if answer}
-            <button class="repeat" aria-label="Repeat demo" onclick={reset}><Icon name="refresh" /></button>
-          {/if}
         </div>
         {#if example.app === "dice"}
           <div class="controls">
@@ -116,16 +111,19 @@
           </output>
         </div>
       {:else}
-        <div class="device">
-          <Board />
-          {#each ["yes","no"] as response}
-            {@const approve = response === "yes"}
-            {@const pin = approve ? pb1 : pc1}
-            <button style:left={pin.left} style:top={pin.top} class="pin" class:approve class:selected={answer === response}
-              disabled={answer !== null} onclick={() => respond(approve)}>
-              <span>{approve ? "PB1 · Approve" : "PC1 · Refuse"}</span>
-            </button>
-          {/each}
+        <div class="prompt">
+          <span class="gesture" class:approved={answer === "yes"} class:refused={answer === "no"}>
+            <Icon name={answer === "yes" ? "check" : answer ? "x" : "hand"} size={32}/>
+          </span>
+          <h3>{answer === "yes" ? "Approved" : answer ? "Refused" : example.app === "fido" ? "Sign in to GitHub?" : "Show your code?"}</h3>
+          {#if answer}
+            <button class="again" onclick={reset} aria-label="Repeat demo"><Icon name="refresh" size={16}/> Try again</button>
+          {:else}
+            <div class="pads">
+              <button onclick={() => respond(false)}>Refuse <kbd>PC1</kbd></button>
+              <button class="approve" onclick={() => respond(true)}>Approve <kbd>PB1</kbd></button>
+            </div>
+          {/if}
         </div>
       {/if}
     </div>
@@ -152,7 +150,6 @@
   .summary { display: flex; align-items: center; gap: 14px; }
   .summary strong { font-size: 17px; font-weight: 600; }
   .summary p { color: #bbcecb; margin-top: 2px; font-size: 14px; }
-  .repeat { display: grid; place-items: center; padding: 10px; margin-left: auto; }
   .status, .controls {
     display: flex; align-items: center; justify-content: center; gap: 10px;
     min-height: 64px; margin-top: 16px; font-size: 15px; font-weight: 550;
@@ -174,7 +171,7 @@
   .controls { justify-content: space-between; gap: 6px; }
   .controls div { display: flex; padding: 3px; border-radius: 12px; background: #0e2b29; }
   .controls button { min-width: 42px; height: 44px; border-radius: 9px; }
-  .controls button:hover, .repeat:hover { color: #ffbe9d; }
+  .controls button:hover { color: #ffbe9d; }
   .controls button[aria-pressed=true] { color: #15322e; background: #e4fff2; }
   .controls .roll { background: #ff804a; color: #112725; font-weight: 650; display: flex; align-items: center; justify-content: center; gap: 8px; padding-inline: 8%; }
   .controls .roll:hover { color: #102f2d; background: #ffa878; }
@@ -185,41 +182,42 @@
     border-radius: 40px; background: #071f1d; color: #c6e8df; font: 500 18px var(--mono);
   }
   output strong { color: #ff996b; font-size: 24px; }
-  .device { width: 82%; position: relative; margin: 86px 0; }
-  .pin {
-    position: absolute;
-    transform: translate(-50%, -50%);
-    width: 44px;
-    height: 44px;
-    --pin: #f5f4ed;
+  .prompt {
+    width: min(390px, 100%); margin: 58px auto; padding: 36px 20px 24px;
+    background: var(--surface); color: var(--ink); border: 1px solid var(--line);
+    box-shadow: 0 16px 42px #041e1d66; border-radius: 24px;
+    text-align: center;
   }
-  .approve { --pin: #ff7847; }
-  .pin::before, .pin::after, .pin span { position: absolute; content: ""; left: 50%; }
-  .pin::before {
-    width: 19px; height: 19px; top: 50%;
-    transform: translate(-50%,-50%); border-radius: 50%; border: 3px solid #fff;
-    background: var(--pin); box-shadow: 0 0 0 5px #11201c77;
+  .gesture {
+    display: grid; place-items: center; margin: auto;
+    border-radius: 50%; width: 68px; height: 68px;
+    background: var(--brand-soft); color: var(--brand);
+    box-shadow: 0 0 0 9px color-mix(in srgb, var(--brand) 8%, transparent);
   }
-  .pin::after { top: calc(50% + 10px); height: 43px; width: 2px; margin-left: -1px; background: var(--pin); }
-  .pin:not(.approve)::after { top: auto; bottom: calc(50% + 10px); }
-  .pin span {
-    top: calc(50% + 51px); transform: translateX(-50%); white-space: nowrap;
-    padding: 10px 18px; border-radius: 30px; background: var(--pin); color: #142422; font-weight: 640;
+  .refused { color: var(--danger); background: var(--danger-soft); box-shadow: none; }
+  .approved { color: var(--ok); background: var(--ok-soft); box-shadow: none; }
+  h3 { margin: 26px 0; font-size: 1.4rem; letter-spacing: -.03em; }
+  .pads { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .prompt button {
+    display: inline-flex; gap: 8px; align-items: center; justify-content: center;
+    font-weight: 580; min-height: 50px; border-radius: 13px; background: var(--surface-2);
+    transition: transform .15s var(--ease);
   }
-  .pin:not(.approve) span { top: auto; bottom: calc(50% + 51px); }
-  .pin:disabled { cursor: default; }
-  .pin:disabled:not(.selected) { opacity: .42; }
-  .pin:is(:hover,:focus-visible):enabled span { box-shadow: 0 0 0 5px #ffffff42; }
-  .pin:enabled::before { animation: pulse 2s 2; }
-  @keyframes pulse { from { box-shadow: 0 0 0 0 #ffffffbf; } to { box-shadow: 0 0 0 14px #ffffff00; } }
+  .prompt button:focus-visible { outline-color: var(--brand); }
+  .prompt button:hover { transform: translateY(-2px); }
+  .prompt .approve { background: var(--primary); color: var(--primary-ink); }
+  kbd { border: 1px solid color-mix(in srgb, currentColor 30%, transparent); border-radius: 5px; padding: 2px 4px; font: 550 .75rem var(--mono); }
+  .again { padding: 0 18px; }
   @media (max-width: 820px) {
     .layout { grid-template-columns: 1fr; gap: 28px; }
     .copy, .sim { width: 100%; max-width: 480px; margin: auto; }
     .tabletop { padding: 24px 0; }
-    .device { width: 93%; margin: 82px 0; }
+    .prompt { margin: 12px auto; }
     .options { gap: 16px; font-size: 14px; }
   }
   @media (max-width: 430px) {
+    .prompt { padding-inline: 12px; }
+    .prompt button { gap: 5px; font-size: 13px; }
     .request { padding: 12px; }
     .summary { gap: 9px; }
     .summary strong { font-size: 15px; }

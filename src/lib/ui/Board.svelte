@@ -4,10 +4,9 @@
 
   import { pb1, pc1, pinView } from "./boardView";
 
-  let { labels = false, overlay = false, focus = false, angled = false }: {
+  let { labels = false, overlay = false, angled = false }: {
     labels?: boolean;
     overlay?: boolean;
-    focus?: boolean;
     angled?: boolean;
   } = $props();
 </script>
@@ -16,8 +15,8 @@
   {#if !overlay}
     <img src={angled ? perspective : front} alt="Baochip Dabao with USB-C connector at the upper right" width={angled ? 1680 : pinView.width * 1.5} height={angled ? 1200 : pinView.height * 1.5} />
   {/if}
-  {#if !angled && (labels || focus)}
-    <div class="pin pb" style:left={pb1.left} style:top={pb1.top} class:focus><span>PB1 · Approve</span></div>
+  {#if !angled && labels}
+    <div class="pin pb" style:left={pb1.left} style:top={pb1.top}><span>PB1 · Approve</span></div>
     <div class="pin pc" style:left={pc1.left} style:top={pc1.top}><span>PC1 · Refuse</span></div>
   {/if}
 </div>
@@ -65,11 +64,4 @@
   }
   .pc::after { bottom: 100%; }
   .pb::after { top: 100%; }
-  .focus {
-    animation: pulse 1.7s ease-out infinite;
-  }
-  @keyframes pulse {
-    from { box-shadow: 0 0 0 0 #ff6a2a; }
-    to { box-shadow: 0 0 0 18px #ff6a2a00; }
-  }
 </style>
