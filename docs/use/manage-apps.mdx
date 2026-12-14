@@ -158,6 +158,16 @@ tiffin usage
 `usage`, and **Memory and storage** on the manager's **Dabao** tab, show what uses RAM and storage,
 including data left by removed apps. Delete such data from there, or with `tiffin remove APP_ID`.
 
+## USB devices
+
+Apps can give the Dabao USB devices of their own: a keyboard, a mouse, media keys, a smart card or
+a security key. **USB devices** on the manager's **Dabao** tab, and `tiffin list`, show each device
+your computer sees and the app behind it. Smart card apps share one reader.
+
+After you install or remove such an app, unplug the Dabao and plug it back in. A device the Dabao
+couldn't add shows as **Not connected**, with the reason: no room left, or another app has the same
+one.
+
 ## App sources
 
 The manager and the CLI find apps by name in **app indexes**: JSON files anyone can host. Tiffin's own
