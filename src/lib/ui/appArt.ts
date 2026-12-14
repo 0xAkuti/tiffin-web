@@ -12,6 +12,7 @@ const art = {
   age: { color: "#7448bb", category: categories[0] },
   eth: { color: "#476de3", category: categories[1] },
   ethpq: { color: "#454090", category: categories[1] },
+  leanpq: { color: "#0f766e", category: categories[1] },
   nostr: { color: "#a038b0", category: categories[1] },
   dice: { color: "#d94130", category: categories[2] },
   blackjack: { color: "#096855", category: categories[2] },

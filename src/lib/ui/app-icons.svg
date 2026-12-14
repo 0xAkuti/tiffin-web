@@ -98,6 +98,18 @@
       <path d="M32 55V60L51 42Z" fill="#b4a1ff"/>
     </g>
 
+    <g id="leanpq">
+      <path d="M32 6L12 29 32 40 52 29Z" fill="#f2fffb"/>
+      <path d="M32 6V40L52 29Z" fill="#8fe3cf"/>
+      <path d="M32 6L43 25 52 29Z" fill="#dcfaf1"/>
+      <path d="M12 29L32 20 52 29 32 40Z" fill="#7fd8c3"/>
+      <path d="M32 20V40L52 29Z" fill="#1f9e86"/>
+      <path d="M10 33L32 45 54 33 32 52Z" fill="url(#brass)"/>
+      <path d="M32 45V52L54 33Z" fill="#f3a330"/>
+      <path d="M13 42L32 55 51 42 32 60Z" fill="#fff"/>
+      <path d="M32 55V60L51 42Z" fill="#8fe3cf"/>
+    </g>
+
     <g id="nostr">
       <path d="M16 11a23 23 0 0 0 0 34m32-34a23 23 0 0 1 0 34" stroke="#70278c" stroke-width="4.5"/>
       <path d="M16 9a23 23 0 0 0 0 34m32-34a23 23 0 0 1 0 34" stroke="#efd3ff" stroke-width="4.5"/>
