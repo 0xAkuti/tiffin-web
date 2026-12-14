@@ -125,6 +125,20 @@ function cardApdu(apdu: Uint8Array): Promise<Uint8Array> {
   return r;
 }
 
+// the keyboard, mouse and media keys apps' pages: they press nothing here; the mouse app counts
+// its keep-awake time down
+const INPUT = ["io.github.0xakuti.tiffin.typer", "io.github.0xakuti.tiffin.mouse", "io.github.0xakuti.tiffin.media"];
+let awakeUntil = 0;
+
+function input(app: string, p: Uint8Array): Uint8Array {
+  if (app.endsWith(".mouse")) {
+    if (p[0] === 2) awakeUntil = Date.now() + getU16(p, 1) * 60_000;
+    if (p[0] === 3) awakeUntil = 0;
+    if (p[0] === 4) return bytes([0], u32(Math.max(0, Math.round((awakeUntil - Date.now()) / 1000))));
+  }
+  return Uint8Array.of(0);
+}
+
 async function fakeFrames(data: Uint8Array): Promise<Uint8Array[]> {
   const dir = join(root, ".dev-state");
   mkdirSync(dir, { recursive: true });
@@ -146,6 +160,9 @@ async function fakeFrames(data: Uint8Array): Promise<Uint8Array[]> {
     } else if (app === TOTP) {
       flush();
       out.push(frameEncode(FRAME_OK, r.seq, "", totp(r.payload)));
+    } else if (INPUT.includes(app)) {
+      flush();
+      out.push(frameEncode(FRAME_OK, r.seq, "", input(app, r.payload)));
     } else if (CARDS.includes(app)) {
       flush();
       const answer = r.payload[0] === 1 ? await cardApdu(r.payload.subarray(1)) : new Uint8Array();
