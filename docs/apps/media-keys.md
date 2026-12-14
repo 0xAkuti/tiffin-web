@@ -17,5 +17,8 @@ tiffin media mute
 tiffin media stop
 ```
 
+In the [web app](/manage/), **Media keys** (app version 1.1 or later) shows a remote with the same
+keys.
+
 Install with `tiffin install media`, hold PB1 to approve, then unplug the Dabao and plug it back in.
 Media keys need no touch. The app presses only these keys, never launch or power keys.

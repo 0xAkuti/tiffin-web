@@ -17,6 +17,11 @@ tiffin typer password 32
 `password` makes letters and digits from the Dabao's random number generator and types them. The
 password isn't kept anywhere: let your browser or password manager save it.
 
+In the [web app](/manage/), open **Typer** (app version 1.1 or later): type or paste the text,
+check the **Keyboard** layout, select **Type**, click where the text should go, then touch PB1
+within 20 seconds. The page picks the layout from your browser's language: English (US), English
+(UK) or German.
+
 ## Before you begin
 
 - Firmware `2026.12.13.6` or later.
@@ -31,7 +36,8 @@ typed until you touch PB1. To stop it, touch PC1 or run `tiffin lock`.
 
 ## Limits
 
-- It types as a US keyboard. With another layout, such as German, symbols and some letters (y
-  and z) come out differently, so `type` accepts only characters a US keyboard has, and passwords
-  use only letters and digits.
-- Up to 256 characters at a time.
+- `tiffin typer type` types as a US keyboard: with another layout, such as German, symbols and
+  some letters (y and z) come out differently, so it accepts only characters a US keyboard has. The
+  web app's page types for English (US), English (UK) and German keyboards.
+- Passwords use only letters and digits, so they type the same on any layout.
+- Up to 256 characters at a time from the command line, 500 from the web app.

@@ -17,6 +17,9 @@ tiffin mouse stop
 Open a paint app and put the pointer where the shape should go before you touch. `awake` moves the
 pointer one pixel and back every few seconds, so the computer doesn't sleep or lock.
 
+In the [web app](/manage/), open **Mouse** (app version 1.1 or later) to pick a shape and size and
+draw, or to keep the computer awake for a while, with the time left and **Stop**.
+
 ## Before you begin
 
 - Firmware `2026.12.13.6` or later.
