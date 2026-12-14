@@ -55,7 +55,7 @@ tiffin leanpq sign 0x<hash>    # tap PB1; a 6,772-byte signature
 
 ## Speed
 
-A signature takes about 2.3 seconds.
+A signature takes about 2.2 seconds.
 
 ## How many signatures
 
