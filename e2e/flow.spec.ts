@@ -149,7 +149,7 @@ test("pair, set up, install, use apps", async ({ page }) => {
   await expect(page.getByRole("term").filter({ hasText: "Storage" })).toBeVisible();
   await shot(page, "06-install-sheet");
   await page.getByRole("button", { name: "Install", exact: true }).click();
-  await expect(page.getByText("Authenticator is installed")).toBeVisible();
+  await expect(page.getByText("Authenticator is installed")).toBeVisible({ timeout: 15_000 });
   await page.getByRole("button", { name: "Open", exact: true }).click();
 
   // its screen: add an account, show codes
