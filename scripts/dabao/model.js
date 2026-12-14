@@ -272,12 +272,15 @@ function components(root, layout, pads) {
         : distance>26 ? [1.6,.8,.78,.28]
         : distance>17 ? [1,.5,.4,.19] : [.6,.3,.28,.13];
       const [length,width,height,end] = dims.map(n => n*mm);
-      block(body,type === "C" ? ceramic : epoxy,0,0,2,length,width,height,.8);
+      // Bury each end of the core halfway into the cap. A full-length core
+      // shares the cap's outer face and flickers as the board tilts.
+      const capCenter = (length-end)/2;
+      block(body,type === "C" ? ceramic : epoxy,0,0,2.3,2*capCenter,width,height-.3,.8);
+      const toe = (distance+end)/2;
       for (const dx of [-1,1]) {
-        const offset = (length-end)/2;
-        block(body,steel,dx*offset,0,2,end,width+.6,height+.6,.5);
-        // Low solder fillet between the package end and the land.
-        block(body,steel,dx*(offset+distance/2)/2,0,1.7,Math.abs(distance/2-offset)+end,width,3,.6);
+        block(body,steel,dx*capCenter,0,2,end,width+.6,height+.6,.5);
+        // Start the low solder fillet inside the cap, clear of the core's sides.
+        block(body,steel,dx*(capCenter+toe)/2,0,1.7,toe-capCenter,width,3,.6);
       }
     }
   }
