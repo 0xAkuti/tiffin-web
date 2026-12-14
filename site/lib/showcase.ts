@@ -80,6 +80,17 @@ export const SHOWCASE: Record<string, Showcase> = {
       { icon: "pointer", title: "A touch per signature", text: "Every transaction and message waits for PB1. PC1 refuses." },
     ],
   },
+  leanpq: {
+    tagline: "A post-quantum Ethereum smart account. The Dabao signs with leanSPHINCS, as ethereum/lean-sphincs specifies it.",
+    group: "crypto",
+    guide: "apps/pq-account/",
+    worksWith: ["ERC-4337 smart accounts", "WalletConnect", "MetaMask", "Rabby", "Sepolia"],
+    points: [
+      { icon: "shield", title: "Hash-based signatures", text: "Nothing but Keccak and SHAKE, so a quantum computer has nothing to break." },
+      { icon: "board", title: "Signed in about 2 seconds", text: "The SHA-3 engine, the BIO cores and the CPU hash together. The Dabao counts every signature." },
+      { icon: "globe", title: "Send from the browser", text: "Check the balance, send tokens and call contracts from the web app." },
+    ],
+  },
   ethpq: {
     tagline: "A post-quantum key for an Ethereum smart account, signing with leanSPHINCS on the Dabao.",
     group: "crypto",
