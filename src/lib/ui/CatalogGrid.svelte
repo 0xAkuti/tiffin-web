@@ -14,27 +14,33 @@
 
   let q = $state("");
   let category = $state("All");
+  const filters = ["All", ...categories];
   const group = (a: T) => appArt(a.app_id, a.developer)?.category ?? "Other";
   const shown = $derived(searchApps(apps, q).filter(a => category === "All" || group(a) === category));
 </script>
 
-<div class="filters">
+<div class="filters" class:compact={!!details}>
   <label>
     <Icon name="search" size={18} />
     <input type="search" aria-label="Search apps" placeholder="Search apps" bind:value={q} />
   </label>
   <div role="group" aria-label="Categories">
-    {#each ["All", ...categories] as name}
+    {#each filters as name}
       <button aria-pressed={category === name} onclick={() => category = name}>{name}</button>
     {/each}
   </div>
+  {#if details}
+    <select aria-label="Category" bind:value={category}>
+      {#each filters as name}<option value={name}>{name === "All" ? "All apps" : name}</option>{/each}
+    </select>
+  {/if}
 </div>
 
-<ul class="catalog">
+<ul class="catalog" class:list={!!details} class:group={!!details && !!shown.length}>
   {#each shown as a (a.app_id)}
     {@const title = a.title ?? a.name}
-    <li class="card">
-      <AppIcon appId={a.app_id} devKey={a.developer} {title} size={52} />
+    <li class:card={!details}>
+      <AppIcon appId={a.app_id} devKey={a.developer} {title} size={details ? 46 : 52} />
       <div>
         <h2>
           {#if details}
@@ -43,11 +49,15 @@
             <a href={`/apps/${a.name}/`}>{title}</a>
           {/if}
         </h2>
-        <span class="byline">{group(a)}{a.version ? " · " + a.version : ""}</span>
+        {#if details}
+          <p class="muted">{a.description || a.app_id}</p>
+        {:else}
+          <span class="byline">{group(a)}{a.version ? " · " + a.version : ""}</span>
+        {/if}
       </div>
       {#if action}<span class="action">{@render action(a)}</span>
       {:else}<Icon name="arrow" size={18} />{/if}
-      <p class="muted">{a.description || a.app_id}</p>
+      {#if !details}<p class="muted">{a.description || a.app_id}</p>{/if}
     </li>
   {/each}
 </ul>
@@ -103,5 +113,31 @@
     .filters { margin-bottom: 16px; }
     [role=group] { justify-content: center; }
     .catalog { gap: 12px; }
+  }
+  .filters select { display: none; }
+  .compact { margin-bottom: 14px; }
+  .list { display: flex; flex-direction: column; gap: 0; }
+  .list li { padding: 16px 18px; gap: 14px; }
+  .list li + li { border-top: 1px solid var(--line); }
+  .list li:is(:hover, :focus-within) { background: var(--surface-2); box-shadow: none; }
+  .list h2 { font-size: 1rem; letter-spacing: -.015em; }
+  .list p { font-size: .88rem; line-height: 1.45; }
+  .list .action :global(.btn) { border-radius: 20px; min-width: 76px; --h: 36px; }
+  .list .action :global(.primary) { background: var(--brand-soft); color: var(--brand); border-color: transparent; box-shadow: none; }
+  .list .action :global(.primary:hover) { background: var(--primary); color: var(--primary-ink); }
+  @media (max-width: 800px), (min-width: 960px) and (max-width: 1060px) {
+    .compact [role=group] { display: none; }
+    .compact select { display: block; width: auto; max-width: 38%; height: 42px; font-size: .88rem; padding: 0 6px; }
+    .compact label { min-width: 0; flex-basis: 0; }
+    .compact { gap: 8px; }
+    .list li { padding: 14px 12px; gap: 10px; }
+    .list .action :global(.btn) { min-width: 62px; --h: 40px; }
+  }
+  @media (max-width: 480px) {
+    .list li { align-items: start; }
+    .list p { font-size: .84rem; }
+    .list h2 { font-size: .95rem; }
+    .list .action { margin-top: 3px; }
+    .compact input[type=search] { padding-right: 4px; padding-left: 34px; }
   }
 </style>
