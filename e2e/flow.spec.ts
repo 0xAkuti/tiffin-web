@@ -290,6 +290,11 @@ test("pair, set up, install, use apps", async ({ page }) => {
   const address = await page.getByRole("dialog").locator(".copy code").innerText();
   await expect(page.getByRole("dialog").locator("svg.qr")).toHaveAttribute("data-qr", address);
   await page.keyboard.press("Escape");
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  const addressButton = page.getByRole("button", { name: `Copy address ${address}` });
+  await expect(addressButton).toHaveText(address, { useInnerText: true });
+  await addressButton.click();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(address);
   await page.getByRole("radio", { name: "Standard" }).click();
   await expect(page.getByText("m/44'/60'/0'/0/4")).toBeVisible();
   await page.getByRole("button", { name: "Show 5 more" }).click();
@@ -319,7 +324,6 @@ test("pair, set up, install, use apps", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Start", exact: true })).toBeVisible();
 
   // Passwords, on its own page: one the Dabao makes, one of my own, shown after a touch, copied, removed
-  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.goto("/?relay#/get/passwords");
   await page.getByRole("button", { name: "Install", exact: true }).click();
   await page.getByRole("button", { name: "Open", exact: true }).click();

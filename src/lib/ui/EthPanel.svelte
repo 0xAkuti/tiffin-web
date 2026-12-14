@@ -27,6 +27,7 @@
   let error = $state("");
   let selected = $state<Account | null>(null);
   let copied = $state("");
+  let copyTimer: ReturnType<typeof setTimeout>;
 
   async function fetchAccounts(s: Scheme, first: number): Promise<Account[]> {
     const r = await session.tiffin.t.request(`${app.appId}@${app.key}`, bytes([1, s === "ledger" ? 1 : 2], u32(first), [PAGE]));
@@ -70,7 +71,8 @@
     try {
       await navigator.clipboard.writeText(a.address);
       copied = a.address;
-      setTimeout(() => (copied = ""), 1600);
+      clearTimeout(copyTimer);
+      copyTimer = setTimeout(() => (copied = ""), 1600);
     } catch {
       selected = a;
     }
@@ -96,7 +98,10 @@
         <AccountIcon address={a.address} />
         <span class="row-text">
           <span>Account {a.n}</span>
-          <code title={a.address}>{a.address.slice(0,8)}…{a.address.slice(-6)}</code>
+          <button class="address" onclick={() => copy(a)} aria-label="Copy address {a.address}" title={a.address}>
+            <code class="full">{a.address}</code>
+            <code class="short">{a.address.slice(0, 8)}…{a.address.slice(-6)}</code>
+          </button>
           <span class="sub">{a.path}</span>
         </span>
         <span class="row-end">
@@ -130,16 +135,34 @@
   .seg button { height: 36px; }
   .seg button.on { background: var(--surface); color: var(--ink); box-shadow: var(--shadow-sm); }
   .row { padding: 14px; }
-  .row-text { display: grid; grid-template-columns: minmax(7rem, 1fr) 1.5fr; align-items: center; }
-  .row-text code { font-size: .92rem; color: var(--ink-2); }
+  .row-text { container-type: inline-size; display: grid; grid-template-columns: minmax(0, 1fr); align-items: center; }
+  .address {
+    justify-self: start;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--ink-2);
+    cursor: pointer;
+    font: inherit;
+    text-align: left;
+    min-height: 28px;
+  }
+  .address:is(:hover, :focus-visible) { color: var(--brand); text-decoration: underline; text-underline-offset: 3px; }
+  .full { font-size: .92rem; }
+  .short { display: none; font-size: .83rem; }
+  @container (min-width: 34rem) {
+    .address { grid-area: 1 / 2 / 3; min-height: 42px; }
+  }
+  @container (max-width: 24rem) {
+    .full { display: none; }
+    .short { display: inline; }
+  }
   .row-text .sub { font: .78rem var(--mono); }
   .more { justify-content: center; color: var(--brand); font-weight: 580; }
   .done { color: var(--ok); }
   .qr { display: grid; place-items: center; }
   @media (max-width: 580px) {
     .row { gap: 8px; padding: 12px 10px; }
-    .row-text { grid-template-columns: 1fr; gap: 2px; }
-    .row-text code { font-size: .83rem; }
     .row-end { gap: 0; }
   }
 </style>
