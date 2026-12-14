@@ -6,6 +6,7 @@
 // MessagePort: everything it asks for goes through it to AppFrame, which sends requests to the
 // page's own app only.
 
+import uiV1 from "./ui-v1.css?raw";
 import siteCss from "../../app.css?raw";
 import geistUrl from "@fontsource-variable/geist/files/geist-latin-wght-normal.woff2?url";
 import monoUrl from "@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2?url";
@@ -129,7 +130,10 @@ export function pageDocument(html: string, app: PageApp): string {
   meta.httpEquiv = "Content-Security-Policy";
   meta.content = policy();
   const style = doc.createElement("style");
-  style.textContent = css();
+  // Keep the original stylesheet for pages that did not opt in. New sets
+  // are additive and precede the signed page's own overrides.
+  const version = doc.head.querySelector('meta[name="tiffin-ui"]')?.getAttribute("content");
+  style.textContent = version === "1" ? css() + "\n" + uiV1 : css();
   const script = doc.createElement("script");
   const appJson = JSON.stringify(app).replace(/</g, "\\u003c");
   script.textContent = `(${bridge.toString()})()`.replace("__TIFFIN_APP__", () => appJson);

@@ -6,14 +6,14 @@
     title,
     subtitle = "",
     back = "",
-    accent,
+    app = false,
     lead,
     actions,
     below,
-  }: { title: string; accent?: string; subtitle?: string; back?: string; lead?: Snippet; actions?: Snippet; below?: Snippet } = $props();
+  }: { title: string; app?: boolean; subtitle?: string; back?: string; lead?: Snippet; actions?: Snippet; below?: Snippet } = $props();
 </script>
 
-<header class="ph" class:app={!!accent} style:--paint={accent}>
+<header class="ph" class:app>
   {#if back}
     <a class="back" href={back} aria-label="Back"><Icon name="back" size={20} /></a>
   {/if}
@@ -35,12 +35,17 @@
     min-height: 40px;
   }
   .app {
-    padding: 22px 18px 22px 24px;
-    background: linear-gradient(110deg, color-mix(in srgb, var(--paint) 13%, var(--surface)), var(--surface) 72%);
-    border: 1px solid color-mix(in srgb, var(--paint) 18%, var(--line));
-    border-radius: var(--r-lg);
+    gap: 12px;
+    padding-bottom: 20px;
+    border-bottom: 1px solid var(--line);
   }
-  .app h1 { white-space: normal; overflow-wrap: anywhere; }
+  .app h1 { white-space: normal; overflow-wrap: anywhere; font-size: 1.65rem; }
+  .app .actions :global(button[popovertarget]) {
+    background: transparent;
+    border-color: transparent;
+    box-shadow: none;
+  }
+  .app .actions :global(button[popovertarget]:hover) { background: var(--surface-2); }
   .titles {
     flex: 1;
     min-width: 0;
@@ -56,6 +61,7 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+  .below:empty { display: none; }
   .below {
     display: flex;
     align-items: center;
@@ -82,11 +88,22 @@
     background: var(--surface-2);
     color: var(--ink);
   }
-  @media (max-width: 660px) {
-    .app { display: grid; grid-template-columns: auto 1fr auto; padding: 12px 14px; gap: 8px; }
-    .app .titles { grid-row: 2; grid-column: 1 / -1; }
-    .app .actions { grid-column: 3; gap: 4px; }
-    .app .back { margin-left: -6px; }
+  @media (max-width: 959px) {
+    .app {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: var(--surface);
+      gap: 9px;
+      margin: 0 calc(-1 * var(--gutter)) 18px;
+      padding: calc(12px + env(safe-area-inset-top, 0px)) var(--gutter) 12px;
+    }
+    .app h1 { font-size: 1.25rem; }
+    .app .actions { gap: 0; }
+    .app :global(.tin) { width: 34px; height: 34px; }
+    .app .back, .app .actions :global(.btn) { width: 40px; height: 40px; }
+    .app .back { margin: 0 -4px 0 -9px; }
+    .app .actions { margin-right: -6px; }
   }
   @media (min-width: 960px) {
     .back {

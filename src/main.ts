@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { mount } from "svelte";
 import "./app.css";
+import "./lib/page/ui-v1.css";
 import App from "./App.svelte";
 
 export default mount(App, { target: document.getElementById("app")! });

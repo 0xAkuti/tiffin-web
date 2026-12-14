@@ -62,6 +62,29 @@ Tiffin's classes work as in the manager, in light and dark: `btn` (with `primary
 `group-title`, `badge`, `callout`, `field`, `seg`, `muted`, `faint`, `small`, and the colour variables
 such as `--brand`, `--ok`, `--danger` and `--surface`.
 
+For the shared app controls, opt into version 1 in the head of your HTML page.
+The manager adds the versioned styles after the base styles and before your own CSS.
+
+```html
+<meta name="tiffin-ui" content="1">
+```
+
+| Pattern | Markup |
+| --- | --- |
+| Search and primary action | `.tf-toolbar` with an `input[type=search]` and `.btn.primary` |
+| Grouped list | `.group.tf-list` containing `.row` elements with `.row-text` and `.row-end` |
+| Copyable value | `.tf-value` containing `code` and a button calling `tiffin.copy` |
+| Inline confirmation | `.tf-actions` containing Cancel followed by the primary or destructive action |
+| Secondary information | `details.tf-disclosure` with a descriptive `summary` |
+| Empty or loading state | `.tf-empty` with a heading and action, or `progress.tf-progress` with an accessible label |
+| Feedback | `.tf-note` for context, `.badge` for status and `.callout` for errors |
+
+The toolbar, actions and list use larger button targets on narrow screens and touch devices.
+These classes style ordinary HTML. Your page still handles interaction, focus and announcements.
+Pages with no version or an unknown version get the base styles. Keep the markup usable
+with those styles alone for older managers. Incompatible changes will use a new version.
+Check the layout at 320px and with long labels. Content wider than the frame can be clipped.
+
 Open dialogs in place in the page: a modal in a frame sized to its content has no room.
 
 ## What a page can't do

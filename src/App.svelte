@@ -72,7 +72,7 @@
 
 {#if session.connected}
   <QuickOpen {apps} bind:this={finder} />
-  <div class="frame">
+  <div class="frame" class:inside={r.name === "app"}>
     <aside class="side" aria-label="Tiffin">
       <a class="wordmark" href={href("")}><Logo size={30} /><span>Tiffin</span></a>
       <button class="find" onclick={() => finder?.show()} aria-keyshortcuts="Meta+k Control+k">
@@ -213,6 +213,10 @@
     max-width: 1040px;
     margin: 0 auto;
     padding: 24px var(--gutter) calc(96px + env(safe-area-inset-bottom, 0px));
+  }
+  @media (max-width: 959px) {
+    .inside .mbar { display: none; }
+    .inside .main { padding-top: 0; }
   }
   .tabs {
     position: fixed;
