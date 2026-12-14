@@ -1,5 +1,6 @@
 <script lang="ts">
   import AppIcon from "../../src/lib/ui/AppIcon.svelte";
+  import TouchGesture from "../../src/lib/ui/TouchGesture.svelte";
   import Icon from "../../src/lib/ui/Icon.svelte";
   import Illustration from "../../src/lib/ui/Illustration.svelte";
   import { TIFFIN_DEVELOPER } from "../../src/lib/tiffin/official";
@@ -114,7 +115,11 @@
       {:else}
         <div class="prompt">
           <div class="gesture">
-            <Illustration name={answer === "yes" ? "check" : answer ? "x" : "hand"} size={68} />
+            {#if answer}
+              <Illustration name={answer === "yes" ? "check" : "x"} size={68} />
+            {:else}
+              <TouchGesture />
+            {/if}
           </div>
           <h3>{answer === "yes" ? "Approved" : answer ? "Refused" : example.app === "fido" ? "Sign in to GitHub?" : "Show your code?"}</h3>
           {#if answer}
@@ -188,7 +193,7 @@
     box-shadow: 0 16px 42px #041e1d66; border-radius: 24px;
     text-align: center;
   }
-  .gesture { display: grid; justify-items: center; }
+  .gesture { display: grid; place-items: center; height: 80px; }
   h3 { margin: 26px 0; font-size: 1.4rem; letter-spacing: -.03em; }
   .pads { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
   .prompt button {

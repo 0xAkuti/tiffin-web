@@ -2,7 +2,7 @@
   // While the Dabao waits for its owner: which pad, tap or hold, and how to refuse. A modal
   // <dialog> of its own: opened after any other dialog, the browser stacks it on top of them
   // (the top layer goes by the order they open, not by z-index).
-  import Illustration from "./Illustration.svelte";
+  import TouchGesture from "./TouchGesture.svelte";
   import { session } from "../session.svelte";
   import { attention } from "../attention.svelte";
 
@@ -27,7 +27,7 @@
   {#if session.touch}
     {@const p = session.touch}
     <div class="panel" aria-live="polite">
-      <div class="gesture"><Illustration name="hand" size={68} /></div>
+      <div class="gesture"><TouchGesture hold={p.hold} /></div>
       <h2 id="touch-title">{p.what}</h2>
       <p id="touch-how">
         {p.hold ? "Hold" : "Touch"} <strong>PB1</strong>{p.hold ? " for 2 seconds" : ""} on your Dabao to approve.
@@ -53,13 +53,12 @@
     backdrop-filter: blur(6px);
   }
   .panel { padding: 32px 24px 22px; text-align: center; animation: pop .2s var(--ease); }
-  .gesture { display: grid; justify-items: center; margin-bottom: 18px; animation: tap 2s ease-in-out infinite; }
+  .gesture { display: grid; justify-items: center; margin-bottom: 12px; }
   h2 { font-size: 1.3rem; text-wrap: balance; overflow-wrap: anywhere; }
   p { text-wrap: balance; color: var(--ink-2); }
   #touch-how { font-size: 1.02rem; margin: 12px auto 20px; line-height: 1.7; }
   #touch-refuse { padding-top: 16px; border-top: 1px solid var(--line); }
   strong { font: 700 1em var(--mono); color: var(--ink); }
   #touch-how strong { color: var(--brand); }
-  @keyframes tap { 20% { transform: translateY(3px); } 40% { transform: translateY(0); } }
   @keyframes pop { from { opacity: 0; transform: scale(.97); } }
 </style>

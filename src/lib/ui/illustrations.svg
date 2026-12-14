@@ -330,6 +330,9 @@
     <g id="hand">
       <path d="M12 16A9.4 9.4 0 1 1 29 16" stroke="#ff672b" stroke-width="3"/>
       <path d="M5 10L2 9M36 10L39 9" stroke="#ffb846" stroke-width="2.5"/>
+      <use href="#finger"/>
+    </g>
+    <g id="finger">
       <g transform="translate(0 2)">
         <path d="M19 41L7 28C4 24 8 20 12 23L17 27V12A3.5 3.5 0 0 1 24 12V21C24 16 30 16 30 21V23C30 18 36 19 36 24V26C36 22 42 23 42 27V31Q42 36 37 41Z" fill="#104d46" stroke="#104d46" stroke-width="1.5"/>
       </g>
