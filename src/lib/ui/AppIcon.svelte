@@ -42,15 +42,20 @@
         <path d="M32 31v14" stroke="#fc5622" stroke-width="2"/>
         <circle cx="32" cy="31" r="3" fill="#e24f1a"/>
       {:else if art.name === "passwords"}
-        <rect x="10" y="10" width="44" height="45" rx="9" stroke="#143f79" stroke-width="2" fill="#afc7dc"/>
-        <rect x="11" y="10" width="42" height="41" rx="8" fill="#f2f8ff"/>
-        <circle cx="32" cy="31" r="15" fill="#224769" stroke="#acc3d6" stroke-width="2"/>
+        <rect x="9" y="10" width="46" height="46" rx="9" fill="#10396c"/>
+        <rect x="9" y="9" width="46" height="45" rx="9" fill="#92b6d6"/>
+        <rect x="9" y="8" width="46" height="43" rx="9" fill="#f3faff"/>
+        <rect x="13" y="12" width="38" height="35" rx="6" fill="#d8e9f8" stroke="#90afce" stroke-width="1.5"/>
+        <path d="M12 19v5m0 11v5" stroke="#4878a8" stroke-width="5"/>
+        <path d="M11 18v5m0 11v5" stroke="#abcde9" stroke-width="3"/>
+        <circle cx="32" cy="31" r="15" fill="#8daecb"/>
+        <circle cx="32" cy="29.5" r="15" fill="#173955"/>
         {#each Array(12) as _,i}
-          <path d="M32 19v2" transform={`rotate(${30*i} 32 31)`} stroke="#dae7f6" stroke-width="1.4"/>
+          <path d="M32 17.5v2" transform={`rotate(${30*i} 32 29.5)`} stroke="#cbe2f6" stroke-width="1.5"/>
         {/each}
-        <circle cx="32" cy="31" r="8" fill="#bed5e8"/>
-        <path d="M32 31l4-5" stroke="#142f46" stroke-width="3"/>
-        <path d="M11 19v6m0 12v6" stroke="#8ba9c9" stroke-width="4"/>
+        <circle cx="32" cy="30.5" r="8" fill="#8bb1d5"/>
+        <circle cx="32" cy="28.5" r="8" fill="#fff"/>
+        <path d="M32 28.5l4-5" stroke="#2365ac" stroke-width="2.8"/>
       {:else if art.name === "age"}
         <path d="M30 33a13 13 0 1 1 7 6L23 53h-11v-9h6v-6h7z" fill="#d49831" transform="translate(0 3)"/>
         <path d="M30 33a13 13 0 1 1 7 6L23 53h-11v-9h6v-6h7z" fill="#ffe299" stroke="#fff1ba" stroke-width="2"/>
@@ -68,10 +73,21 @@
         <path d="M23 19a13 13 0 0 0 0 20m18-20a13 13 0 0 1 0 20M24 53l8-24 8 24m-13-7h10" stroke="white" stroke-width="4"/>
         <circle cx="32" cy="29" r="6" fill="#ffe383"/>
       {:else if art.name === "dice"}
-        <g transform="rotate(-14 32 32)">
-          <rect x="12" y="14" width="40" height="40" rx="9" fill="#ecbba3"/>
-          <rect x="12" y="10" width="40" height="40" rx="9" fill="#fff9ea"/>
-          {#each [[21,19],[43,19],[32,30],[21,41],[43,41]] as [cx,cy]}<circle {cx} {cy} r="3.7" fill="#c33d2c"/>{/each}
+        <g transform="rotate(-10 32 32)">
+          <path d="M28 8q4-2 8 0l15 8q3 1.5 3 6v20q0 3-3 5L36 56q-4 2-8 0L13 47q-3-2-3-5V22q0-4.5 3-6Z" fill="#fffaf0"/>
+          <path d="M10 21q0-3 3-1l16 9q3 1.6 3 5v23q-2 0-4-1L13 47q-3-2-3-5Z" fill="#ffe1c9"/>
+          <path d="M54 21q0-3-3-1l-16 9q-3 1.6-3 5v23q2 0 4-1l15-9q3-2 3-5Z" fill="#efb59b"/>
+          <ellipse cx="32" cy="17.5" rx="5.6" ry="3.6" fill="#d64129"/>
+          <g transform="translate(21 38) skewY(29)" fill="#b33324">
+            {#each [[-5,-6],[5,-6],[0,0],[-5,6],[5,6]] as [cx,cy]}
+              <ellipse {cx} {cy} rx="2.6" ry="3"/>
+            {/each}
+          </g>
+          <g transform="translate(43 38) skewY(-29)" fill="#932817">
+            {#each [-1,0,1] as i}
+              <ellipse cx={i*5} cy={i*6} rx="2.6" ry="3"/>
+            {/each}
+          </g>
         </g>
       {:else if art.name === "openpgp" || art.name === "piv"}
         <rect x="8" y="17" width="48" height="34" rx="5" fill={art.name === "piv" ? "#27313d" : "#0a4d60"}/>
@@ -102,13 +118,17 @@
         <circle cx="32" cy="32" r="21" fill="#f7f2ff"/>
         <path d="M27 22.5l13 9.5-13 9.5z" fill="#6d28d9" stroke="#6d28d9" stroke-width="4"/>
       {:else if art.name === "blackjack"}
-        <g transform="rotate(-15 25 32)">
-          <rect x="10" y="11" width="28" height="39" rx="4" fill="#fff4e3"/>
-          <path d="M19 18l5 8-5 8-5-8z" fill="#dc3f22"/>
+        <g transform="rotate(-16 24 32)">
+          <rect x="10" y="12" width="29" height="41" rx="4" fill="#ddb89b"/>
+          <rect x="10" y="10" width="29" height="41" rx="4" fill="#fff4e1"/>
+          <path d="M19 16l6 9-6 9-6-9z" fill="#da3b25"/>
         </g>
         <g transform="rotate(13 39 34)">
-          <rect x="24" y="13" width="29" height="41" rx="4" fill="white" stroke="#c4d2cd"/>
-          <path d="M38 23c-3 5-9 7-9 12a5 5 0 0 0 8 4l-3 5h9l-3-5a5 5 0 0 0 8-4c0-5-6-7-10-12" fill="#213531"/>
+          <rect x="23" y="13" width="30" height="42" rx="4" fill="#153d32" opacity=".25"/>
+          <rect x="24" y="12" width="30" height="42" rx="4" fill="#c2d7cf"/>
+          <rect x="24" y="10" width="30" height="42" rx="4" fill="white" stroke="#d6e5de"/>
+          <path d="M28 21l2.5-7 2.5 7m-4-2h3" stroke="#172c2a" stroke-width="1.8"/>
+          <path d="M39 21c-3 5-10 8-10 14 0 5 5.5 7 9 3q-.5 4-4 6h10q-3.5-2-4-6c3.5 4 9 2 9-3 0-6-7-9-10-14Z" fill="#172c2a"/>
         </g>
       {:else}
         <path d="M10 15h44v30H33L20 54v-9H10z" fill="white" stroke="white" stroke-width="4"/>
