@@ -31,7 +31,25 @@ so a [backup](/docs/use/backup/) brings them back.
 - Don't install the [Ethereum app](/docs/apps/ethereum/) as well: with it, the Dabao takes a Ledger's
   USB IDs, and Linux's smart card service doesn't see its reader.
 
-## Make your keys
+## Set up in the web app
+
+Open **OpenPGP card** in the [web app](/manage/) (app version 1.1 or later):
+
+1. Change the **PIN** and the **Admin PIN**. A new card's are `123456` and `12345678`.
+2. Select **Make keys** and enter your name, email and both PINs. The card makes the three keys,
+   then signs your public key: touch PB1 three times, or hold it for 2 seconds once.
+3. The page saves the public key as `openpgp-KEYID.asc`. Import it and link it to the card:
+
+   ```sh
+   gpg --import openpgp-KEYID.asc
+   gpg --card-status
+   ```
+
+**Public key** makes the file again on another computer, and **Copy SSH key** copies the
+authentication key for `authorized_keys`. A PIN you type in the page counts only there: GnuPG still
+asks for it.
+
+## Make your keys with GnuPG
 
 ```sh
 gpg --card-status          # shows the card, with no keys yet
@@ -70,7 +88,8 @@ ssh user@server                # touch PB1
 
 ## Start over
 
-`factory-reset` in `gpg --card-edit` (after `admin`) deletes the keys and PINs. Generating again
+**Reset card** in the web app, or `factory-reset` in `gpg --card-edit` (after `admin`), deletes the
+keys and PINs. Generating again
 makes **new** keys. The old ones don't come back, so keep what you encrypted to them readable first.
 
 ## Limits

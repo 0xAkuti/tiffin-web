@@ -30,6 +30,15 @@ opensc-tool -n         # Personal Identity Verification Card
 pkcs11-tool --list-objects
 ```
 
+## Set up in the web app
+
+Open **PIV card** in the [web app](/manage/) (app version 1.1 or later) to change the PIN and PUK,
+unblock the PIN, copy the SSH key for `authorized_keys`, or save a slot's certificate. A PIN you type
+in the page counts only there.
+
+**Reset card** gives new keys, certificates, PIN and PUK. It blocks the PIN and PUK itself first,
+since the card only resets once both are blocked.
+
 ## Log in with SSH
 
 ```sh
@@ -47,7 +56,7 @@ The module's path depends on your system, such as `/usr/lib/x86_64-linux-gnu/ope
 | PIN | `123456` | Every key |
 | PUK | `12345678` | Unblocking the PIN |
 
-Change the PIN right away:
+Change both right away, in the web app or with OpenSC:
 
 ```sh
 pkcs11-tool --login --pin 123456 --change-pin --new-pin YOUR_PIN
