@@ -6,7 +6,7 @@ import { randomU32, hex, fromHex, type Bytes } from "./bytes";
 import * as dev from "./device";
 import { encode, interpret, parseValues, command, CommandError, type Cli, type Result } from "./appcli";
 import { toEntropy, toWords, normalize, Bip39Error, wordOf } from "./bip39";
-import { fallbackTitle, PERMS, semver, permBit } from "./manifest";
+import { fallbackTitle, PERMS, semver, permBit, USB_INFO, type UsbKind } from "./manifest";
 import { openHostPart, Package, PackageError, type Host } from "./package";
 import * as prefs from "./prefs";
 import { keepPage } from "./pages";
@@ -53,6 +53,35 @@ export interface AppView {
   touchLeft: number | null;
   /** the computer side, checked against the developer; null if this browser doesn't know it */
   host: Host | null;
+}
+
+/** One device the Dabao shows the computer, and the apps behind it ("tiffin": its own). */
+export interface UsbDevice {
+  what: string;
+  title: string;
+  icon: string;
+  apps: string[];
+}
+
+const USB_OFF_TEXT: Record<string, string> = { "no-room": "No room left", conflict: "Another app has the same one" };
+
+/** The USB devices for an overview, from the firmware's list and the apps' titles (by identity
+ * prefix): one row each, the smart card's applets on one row (they share a reader), and the
+ * apps' devices the Dabao left off. */
+export function usbDevices(usb: dev.UsbStatus, apps: { key: string; title: string }[]): { rows: UsbDevice[]; off: { app: string; why: string }[] } {
+  const names = new Map(apps.map((a) => [a.key, a.title]));
+  const name = (identity: string) => names.get(identity) ?? "Unknown app";
+  const rows: UsbDevice[] = [{ what: "tiffin", title: "Tiffin", icon: "board", apps: [] }];
+  for (const i of [...usb.interfaces].sort((a, b) => a.interface - b.interface)) {
+    const shared = i.what === "smart-card" ? rows.find((r) => r.what === i.what) : undefined;
+    if (shared) {
+      if (!shared.apps.includes(name(i.identity))) shared.apps.push(name(i.identity));
+    } else {
+      const info = USB_INFO[i.what as UsbKind];
+      rows.push({ what: i.what, title: info?.title ?? i.what, icon: info?.icon ?? "usb", apps: [name(i.identity)] });
+    }
+  }
+  return { rows, off: usb.off.map((o) => ({ app: name(o.identity), why: USB_OFF_TEXT[o.why] ?? o.why })) };
 }
 
 export interface Snapshot {

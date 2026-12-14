@@ -2,9 +2,8 @@
   import { session, message, RELAY } from "../lib/session.svelte";
   import { router } from "../lib/router.svelte";
   import { backupParse } from "../lib/tiffin/device";
-  import { USB_INFO, type UsbKind } from "../lib/tiffin/manifest";
   import { kib, size, save, readFile, shortKey } from "../lib/format";
-  import { defaultName, type UsageView } from "../lib/tiffin/core";
+  import { defaultName, usbDevices, type UsageView } from "../lib/tiffin/core";
   import UsageBars from "../lib/ui/UsageBars.svelte";
   import { firmwareFlow } from "../lib/firmware.svelte";
   import { isNewer, latest, loadFirmware, type FirmwareRelease } from "../lib/tiffin/firmware";
@@ -19,6 +18,7 @@
   import { toasts } from "../lib/ui/toast.svelte";
 
   const s = $derived(session.snapshot);
+  const usb = $derived(s?.usb ? usbDevices(s.usb, [...s.apps, ...s.firmware]) : null);
 
   let setup = $state(router.route.query.has("setup"));
   let verifying = $state(false);
@@ -258,15 +258,36 @@
     </div>
   {/if}
 
+  {#if usb}
+    <h2 class="group-title">USB devices<HelpLink kind="inline" page="use/manage-apps/#usb-devices" label="Help: USB devices" /></h2>
+    <div class="group">
+      {#each usb.rows as d (d.what)}
+        <div class="row">
+          <span class="row-ico"><Icon name={d.icon} /></span>
+          <span class="row-text">
+            <span>{d.title}</span>
+            <span class="sub">{d.apps.length ? d.apps.join(", ") : "Built in"}</span>
+          </span>
+        </div>
+      {/each}
+      {#each usb.off as o, i (i)}
+        <div class="row">
+          <span class="row-ico"><Icon name="alert" /></span>
+          <span class="row-text">
+            <span>{o.app}</span>
+            <span class="sub">Not connected · {o.why}</span>
+          </span>
+        </div>
+      {/each}
+    </div>
+  {/if}
+
   <h2 class="group-title">Firmware<HelpLink kind="inline" page="use/install-firmware/" label="Help: firmware" /></h2>
   <div class="group">
     <div class="row">
       <span class="row-ico"><Icon name="board" /></span>
       <span class="row-text">
         <span>Tiffin {s.release?.version ?? ""}</span>
-        {#if s.usb}
-          <span class="sub">Connected as {["Tiffin", ...s.usb.interfaces.map((i) => USB_INFO[i.what as UsbKind]?.title ?? i.what)].join(", ")}</span>
-        {/if}
         <span class="sub">
           {#if !s.release}Older version
           {:else if update}{update.version} is out
