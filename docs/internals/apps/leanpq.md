@@ -100,8 +100,8 @@ to 204 KiB of its 240.
 The scheme's bound counts signing requests, also refused and repeated ones. So the app counts a request
 before it asks for the touch, and refuses with "used up" at 130,687.
 
-- The count is kept in app data, written ahead in blocks of 64, so that not every signature writes flash.
-  After a restart the whole block counts as used: at most 63 signatures lost per restart.
+- The count is written to app data before the touch is asked for, so a restart never loses one and never
+  forgets one.
 - The count belongs to the Dabao, not to the key. Another Dabao restored from the same recovery words starts
   at zero, and so does one whose app data is restored from an older backup. The key should be used from one
   Dabao only.
