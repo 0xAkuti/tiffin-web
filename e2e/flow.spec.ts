@@ -271,6 +271,10 @@ test("pair, set up, install, use apps", async ({ page }) => {
   await page.getByRole("button", { name: "Install", exact: true }).click();
   await page.getByRole("button", { name: "Open", exact: true }).click();
   await expect(page.getByText("m/44'/60'/4'/0/0")).toBeVisible();
+  await page.getByRole("button", { name: "Full address and QR code for account 0" }).click();
+  const address = await page.getByRole("dialog").locator(".copy code").innerText();
+  await expect(page.getByRole("dialog").locator("svg.qr")).toHaveAttribute("data-qr", address);
+  await page.keyboard.press("Escape");
   await page.getByRole("radio", { name: "Standard" }).click();
   await expect(page.getByText("m/44'/60'/0'/0/4")).toBeVisible();
   await page.getByRole("button", { name: "Show 5 more" }).click();

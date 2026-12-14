@@ -4,6 +4,10 @@
   import { session, message } from "../session.svelte";
   import { bytes, fromUtf8, getU32, u32 } from "../tiffin/bytes";
   import type { AppView } from "../tiffin/core";
+  import AccountIcon from "./AccountIcon.svelte";
+  import Dialog from "./Dialog.svelte";
+  import QrCode from "./QrCode.svelte";
+  import CopyField from "./CopyField.svelte";
   import Icon from "./Icon.svelte";
   import InfoTip from "./InfoTip.svelte";
 
@@ -21,6 +25,7 @@
   let accounts = $state<Account[]>([]);
   let loading = $state(false);
   let error = $state("");
+  let selected = $state<Account | null>(null);
   let copied = $state("");
 
   async function fetchAccounts(s: Scheme, first: number): Promise<Account[]> {
@@ -56,35 +61,25 @@
   $effect(() => {
     void app.key;
     void scheme;
+    selected = null;
     accounts = [];
     void load();
   });
 
-  async function copy(a: string) {
+  async function copy(a: Account) {
     try {
-      await navigator.clipboard.writeText(a);
-      copied = a;
+      await navigator.clipboard.writeText(a.address);
+      copied = a.address;
       setTimeout(() => (copied = ""), 1600);
     } catch {
-      /* select it instead */
+      selected = a;
     }
   }
 </script>
 
-<div class="group">
-  <div class="row">
-    <span class="row-ico"><Icon name="diamond" /></span>
-    <span class="row-text">
-      <span>Use it as a Ledger</span>
-      <span class="sub">In MetaMask, Rabby or Foundry, choose Ledger</span>
-    </span>
-  </div>
-</div>
-
-<div class="head">
-  <h2 class="group-title">
-    Accounts
-    <InfoTip>Wallets number accounts in one of two ways. Ledger Live matches “Ledger Live” in wallets. Standard matches MetaMask and “BIP44”.</InfoTip>
+<div class="tf-toolbar">
+  <h2>Accounts
+    <InfoTip>Ledger Live and Standard use different paths. Choose the one your wallet uses. Standard corresponds to MetaMask and BIP44.</InfoTip>
   </h2>
   <div class="seg" role="radiogroup" aria-label="Derivation path">
     <button role="radio" aria-checked={scheme === "ledger"} class:on={scheme === "ledger"} onclick={() => (scheme = "ledger")}>Ledger Live</button>
@@ -95,91 +90,56 @@
 {#if error}
   <div class="callout danger"><Icon name="alert" /><span>{error}</span></div>
 {:else}
-  <div class="accounts">
+  <ol class="group tf-list">
     {#each accounts as a (a.path)}
-      <div class="row card">
-        <span class="row-ico num">{a.n}</span>
+      <li class="row">
+        <AccountIcon address={a.address} />
         <span class="row-text">
-          <code class="addr">{a.address}</code>
+          <span>Account {a.n}</span>
+          <code title={a.address}>{a.address.slice(0,8)}…{a.address.slice(-6)}</code>
           <span class="sub">{a.path}</span>
         </span>
         <span class="row-end">
-          <button class="btn sm" class:done={copied === a.address} onclick={() => copy(a.address)} aria-label="Copy account {a.n}'s address">
-            <Icon name={copied === a.address ? "check" : "copy"} size={14} />
+          <button class="btn quiet icon" onclick={() => selected = a} aria-label="Full address and QR code for account {a.n}">
+            <Icon name="qr" size={19} />
+          </button>
+          <button class="btn icon" class:done={copied === a.address} onclick={() => copy(a)} aria-label="Copy account {a.n}'s address">
+            <Icon name={copied === a.address ? "check" : "copy"} size={17} />
           </button>
         </span>
-      </div>
+      </li>
     {/each}
     {#if loading}
-      <div class="row"><span class="row-ico"><span class="spinner"></span></span><span class="row-text muted">Loading…</span></div>
+      <li class="row"><progress class="tf-progress" aria-label="Loading accounts"></progress></li>
+    {:else if accounts.length}
+      <li><button class="row more" onclick={() => load(true)}>Show {PAGE} more</button></li>
     {/if}
-  </div>
-  {#if accounts.length && !loading}
-    <button class="btn more" onclick={() => load(true)}>Show {PAGE} more</button>
-  {/if}
+  </ol>
 {/if}
+<p class="tf-note">To use your Dabao in MetaMask, Rabby or Foundry, choose Ledger.</p>
+
+<Dialog open={selected !== null} onclose={() => selected = null} title={"Account " + selected?.n} subtitle={selected?.path}>
+  {#if selected}
+    <div class="qr"><QrCode text={selected.address} label="Ethereum address for account {selected.n}" /></div>
+    <CopyField value={selected.address} label="Address" wrap />
+  {/if}
+</Dialog>
 
 <style>
-  .head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    flex-wrap: wrap;
-    margin-bottom: 8px;
-  }
-  .head .group-title {
-    margin-bottom: 0;
-  }
-  .seg {
-    display: inline-flex;
-    border: 1px solid var(--line);
-    border-radius: 9px;
-    padding: 2px;
-    background: var(--surface-2);
-    margin-top: 18px;
-  }
-  .seg button {
-    border: 0;
-    background: transparent;
-    font: inherit;
-    font-size: 0.82rem;
-    padding: 4px 10px;
-    border-radius: 7px;
-    color: var(--ink-3);
-    cursor: pointer;
-  }
-  .seg button.on {
-    background: var(--surface);
-    color: var(--ink);
-    box-shadow: var(--shadow-sm, 0 1px 2px oklch(0 0 0 / 0.1));
-  }
-  .accounts { display: grid; gap: 10px; }
-  .accounts .row { padding: 16px; }
-  .num {
-    border-radius: 50%;
-    font: 600 .88rem var(--mono);
-    color: light-dark(#2247a8, #acc6ff);
-    background: light-dark(#e4ecff, #233151);
-  }
-  .addr {
-    font-size: 0.9rem;
-    overflow-wrap: anywhere;
-  }
-  .more {
-    margin-top: 10px;
-  }
-  .spinner {
-    width: 14px;
-    height: 14px;
-    border-radius: 50%;
-    border: 2px solid var(--line-strong);
-    border-top-color: var(--ink);
-    animation: spin 0.7s linear infinite;
-  }
-  @keyframes spin {
-    to {
-      transform: rotate(360deg);
-    }
+  h2 { font-size: 1.15rem; }
+  .seg button { height: 36px; }
+  .seg button.on { background: var(--surface); color: var(--ink); box-shadow: var(--shadow-sm); }
+  .row { padding: 14px; }
+  .row-text { display: grid; grid-template-columns: minmax(7rem, 1fr) 1.5fr; align-items: center; }
+  .row-text code { font-size: .92rem; color: var(--ink-2); }
+  .row-text .sub { font: .78rem var(--mono); }
+  .more { justify-content: center; color: var(--brand); font-weight: 580; }
+  .done { color: var(--ok); }
+  .qr { display: grid; place-items: center; }
+  @media (max-width: 580px) {
+    .row { gap: 8px; padding: 12px 10px; }
+    .row-text { grid-template-columns: 1fr; gap: 2px; }
+    .row-text code { font-size: .83rem; }
+    .row-end { gap: 0; }
   }
 </style>

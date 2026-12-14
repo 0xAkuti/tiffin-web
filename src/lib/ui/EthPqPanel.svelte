@@ -14,6 +14,7 @@
   import { fromHex } from "../tiffin/bytes";
   import { formatUnits, parseUnits, plainUnits, transfer, type Token } from "../tiffin/erc20";
   import { toasts } from "./toast.svelte";
+  import AccountIcon from "./AccountIcon.svelte";
   import Addr from "./Addr.svelte";
   import Dialog from "./Dialog.svelte";
   import Icon from "./Icon.svelte";
@@ -338,6 +339,7 @@
     {/if}
     {#if pq.address}
       <div class="addr-row">
+        <AccountIcon address={pq.address} size={28} />
         <Addr address={pq.address} chainId={pq.chainId} label="the account's address" />
         {#if pq.chainId}<button class="btn sm quiet icon" onclick={() => addFunds(true)} aria-label="Show the account's QR code"><Icon name="qr" size={13} /></button>{/if}
       </div>
@@ -850,6 +852,8 @@
     flex-wrap: wrap;
   }
   .addr-row {
+    gap: 4px;
+    flex-wrap: wrap;
     display: flex;
     align-items: center;
   }
