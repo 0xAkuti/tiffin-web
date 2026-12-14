@@ -29,6 +29,36 @@ about = "One-time login codes"      # 160 characters; default: the package descr
 developer = "Jane Doe"              # 48 characters; shown as yours until an index names your key
 ```
 
+## Icon
+
+Your app shows as a rounded square, its tin. Without an icon, the tin shows the title's first
+letter. With one, it shows your drawing:
+
+```toml title="Cargo.toml"
+[package.metadata.tiffin]
+icon = "icon.svg"    # next to Cargo.toml, 1 KiB at most
+color = "#f59e0b"    # the tin's paint
+```
+
+```xml title="icon.svg"
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <circle cx="32" cy="32" r="12" fill="#fff3c4"/>
+  <circle cx="32" cy="32" r="21" fill="none" stroke="#fff3c4" stroke-width="5" stroke-dasharray="3 8"/>
+</svg>
+```
+
+The drawing sits on the tin, so leave its background empty. `cargo tiffin build` refuses an icon
+that breaks these rules:
+
+- One `<svg>` with exactly `xmlns="http://www.w3.org/2000/svg"` and `viewBox="0 0 64 64"`.
+- Only `g`, `path`, `rect`, `circle`, `ellipse`, `line`, `polyline` and `polygon`.
+- Only shape, fill, stroke, opacity and `transform` attributes, with numbers, colours and plain
+  words as values. No styles, links, `url(…)`, text, comments or `<?xml …?>`.
+
+An SVG optimizer such as [SVGO](https://github.com/svg/svgo) gets most icons under 1 KiB. The icon is
+part of what you sign, the Dabao keeps it with your app, and `cargo tiffin index` copies it to your
+index so the catalog shows it before anyone installs the app.
+
 ## Commands
 
 Each command says how its arguments are read, how they become a request, and how the answer is shown:

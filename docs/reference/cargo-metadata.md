@@ -25,6 +25,8 @@ them, and writes the manifest and `host.json`. A package with this table must ha
 | `adapter` | No | `"age-plugin"` or `"browser"`. See [Computer side](/docs/develop/computer-side/#adapters) |
 | `page` | No | An HTML file next to `Cargo.toml`. See [App pages](/docs/develop/app-pages/) |
 | `page-url` | No | Where browsers download the page; `{ref}` and `{version}` are filled in |
+| `icon` | No | An SVG file next to `Cargo.toml`, at most 1 KiB. See [Icon](/docs/develop/computer-side/#icon) |
+| `color` | No | The icon's tin colour, `#rrggbb` |
 
 The package's `version`, `description`, `homepage`, `repository` and `license` go into the package
 metadata too.

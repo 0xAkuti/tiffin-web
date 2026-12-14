@@ -43,12 +43,15 @@ sources** in the manager. `cargo tiffin index` writes entries from built package
 | `developer_name` | No | The name the index gives the key, up to 48 characters |
 | `developer_url` | No | Where that name links, https, up to 200 characters |
 | `url` | No | A direct link to the package, for browsers |
+| `icon`, `color` | No | The app's [icon](/docs/develop/computer-side/#icon) and tin colour, for the catalog; `cargo tiffin index` copies them from the package |
 
 ## Trust
 
 - An index vouches for **who develops each app**. The CLI and manager refuse a package for that app
   unless the named developer signed it.
 - Only an index can give a developer link: a package can't vouch for itself.
+- An icon never vouches for anything: the manager draws Tiffin's own icons only for apps Tiffin signed,
+  and shows an app's own icon only if it follows the icon rules.
 - If two indexes disagree about an app's developer, its name is ambiguous, and the user installs by
   source instead.
 - A user's own pins win over an index: once a computer has installed an app, it expects the same
