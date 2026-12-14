@@ -161,7 +161,23 @@
   .usage {
     display: grid;
     gap: 18px;
-    padding: 14px 16px;
+    padding: 18px 16px;
+  }
+  .usage:not(.compact) {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 285px), 1fr));
+    gap: 16px 24px;
+  }
+  .legend {
+    grid-column: 1 / -1;
+    border-top: 1px solid var(--line);
+    padding-top: 12px;
+    overflow-wrap: anywhere;
+  }
+  .usage:not(.compact) .bar { height: 16px; }
+  .usage:not(.compact) .head { font-variant-numeric: tabular-nums; gap: 4px 8px; }
+  .usage:not(.compact) .part:is(button) { cursor: help; }
+  .legend span {
+    min-width: 0;
   }
   .compact { gap: 14px; padding: 0; }
   .compact .head { font-size: .82rem; gap: 3px 8px; margin-bottom: 6px; }

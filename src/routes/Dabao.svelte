@@ -10,7 +10,6 @@
   import Dialog from "../lib/ui/Dialog.svelte";
   import Icon from "../lib/ui/Icon.svelte";
   import InfoTip from "../lib/ui/InfoTip.svelte";
-  import Notice from "../lib/ui/Notice.svelte";
   import PageHeader from "../lib/ui/PageHeader.svelte";
   import HelpLink from "../lib/ui/HelpLink.svelte";
   import SetupDialog from "../lib/ui/SetupDialog.svelte";
@@ -146,12 +145,12 @@
     }, "");
   }
 
-  const appCount = $derived(s ? s.firmware.length + s.apps.length : 0);
 </script>
 
-<PageHeader title="Dabao" subtitle={s ? `${appCount === 1 ? "1 app" : `${appCount} apps`} · ${session.label}` : session.label}>
+<PageHeader title="Dabao" subtitle={s ? `Connected · ${session.label}` : session.label}>
+  {#snippet lead()}<span class="device"><Icon name="board" size={27} /></span>{/snippet}
   {#snippet actions()}
-    <button class="btn quiet" onclick={() => session.disconnect()}><Icon name="logout" size={16} /><span class="hide-sm">Disconnect</span></button>
+    <button class="btn" aria-label="Disconnect" onclick={() => session.disconnect()}><Icon name="logout" size={16} /><span class="hide-sm">Disconnect</span></button>
   {/snippet}
 </PageHeader>
 
@@ -164,72 +163,14 @@
 {/if}
 
 {#if s}
-  {#if !s.paired}
-    <div class="notices">
-      <Notice icon="laptop" tone="brand" title="Pair this browser" text="to make changes.">
-        <button class="btn sm primary" onclick={pair} disabled={busy}>Pair</button>
-      </Notice>
-    </div>
-  {/if}
-  <h2 class="group-title">Security<HelpLink kind="inline" page="use/set-up/" label="Help: recovery phrase and pairing" /></h2>
-  <div class="group">
-    <div class="row">
-      <span class="row-ico"><Icon name="words" /></span>
-      <span class="row-text">
-        <span>Recovery phrase</span>
-        {#if s.origin === 0}<span class="sub">Apps need it for their keys</span>{/if}
-      </span>
-      <span class="row-end">
-        {#if s.origin === 0}
-          <button class="btn sm primary" onclick={() => (setup = true)}>Set up</button>
-        {:else}
-          <span class="badge ok"><Icon name="check" size={12} /> Set up</span>
-          <button class="btn sm" onclick={() => (verifying = true)}>Check</button>
-        {/if}
-      </span>
-    </div>
-    <div class="row">
-      <span class="row-ico"><Icon name="laptop" /></span>
-      <span class="row-text">
-        <span>This browser</span>
-        <span class="sub">{s.paired ? `Paired as “${nameOf(s.thisComputer)}”` : "Not paired"}</span>
-      </span>
-    </div>
-    <button class="row" onclick={() => (computers = true)}>
-      <span class="row-ico"><Icon name="users" /></span>
-      <span class="row-text">
-        <span>Paired computers</span>
-        <span class="sub">{s.computers.length ? s.computers.map(nameOf).join(", ") : "None yet"} · {s.computers.length} of 4</span>
-      </span>
-      <span class="row-end"><Icon name="next" size={16} /></span>
-    </button>
-    <button class="row" onclick={lock} disabled={busy}>
-      <span class="row-ico"><Icon name="lock" /></span>
-      <span class="row-text"><span>Lock now</span><span class="sub">Apps ask for a touch again</span></span>
-    </button>
+  <div class="capacity">
+    <h2 class="group-title">Memory and storage<HelpLink kind="inline" page="use/manage-apps/#memory-and-storage" label="Help: memory and storage" /></h2>
+    <span class="small muted">{s.storedCount} of 16 app slots used</span>
   </div>
-
-  <h2 class="group-title">Data<HelpLink kind="inline" page="use/backup/" label="Help: back up and restore" /></h2>
-  <div class="group">
-    <button class="row" onclick={backup} disabled={busy || !s.paired || s.origin === 0}>
-      <span class="row-ico"><Icon name="download" /></span>
-      <span class="row-text">
-        <span>{backupPct !== null ? `Backing up… ${backupPct}%` : "Back up"}</span>
-        <span class="sub">Passkeys, PIN and authenticator accounts</span>
-      </span>
-    </button>
-    <button class="row" onclick={() => restoreInput?.click()} disabled={busy || !s.paired}>
-      <span class="row-ico"><Icon name="restore" /></span>
-      <span class="row-text"><span>Restore</span><span class="sub">From a .tfb backup</span></span>
-    </button>
-  </div>
-  <input bind:this={restoreInput} type="file" accept=".tfb" hidden onchange={(e) => { void pickRestore(e.currentTarget.files?.[0]); e.currentTarget.value = ""; }} />
-
-  <h2 class="group-title">Memory and storage<HelpLink kind="inline" page="use/manage-apps/#memory-and-storage" label="Help: memory and storage" /></h2>
   {#if usage && usage.ram && usage.store && usage.data && usage.rram}
     <div class="group"><UsageBars {usage} /></div>
     {#if usage.orphans.length}
-      <div class="group">
+      <div class="group orphans">
         {#each usage.orphans as o (o.identity)}
           <div class="row">
             <span class="row-ico"><Icon name="database" /></span>
@@ -242,7 +183,6 @@
         {/each}
       </div>
     {/if}
-    <p class="faint small note">{s.storedCount} of 16 app slots used</p>
   {:else}
     <div class="group">
       <div class="row">
@@ -250,78 +190,136 @@
         <span class="row-text"><span>Memory free</span>{#if usageError}<span class="sub">Update the firmware to see more</span>{/if}</span>
         <span class="row-end">{kib(s.ramRoom)}</span>
       </div>
-      <div class="row">
-        <span class="row-ico"><Icon name="package" /></span>
-        <span class="row-text"><span>Installed apps</span></span>
-        <span class="row-end">{s.storedCount} of 16</span>
+    </div>
+  {/if}
+
+  <div class="settings">
+    <section>
+      <h2 class="group-title">Access and recovery<HelpLink kind="inline" page="use/set-up/" label="Help: recovery phrase and pairing" /></h2>
+      <div class="group">
+        <div class="row">
+          <span class="row-ico"><Icon name="laptop" /></span>
+          <span class="row-text">
+            <span>{s.paired ? "This browser" : "Pair this browser"}</span>
+            <span class="sub">{s.paired ? `Paired as “${nameOf(s.thisComputer)}”` : "Pair to manage apps and settings"}</span>
+          </span>
+          {#if !s.paired}
+            <button class="btn sm primary" onclick={pair} disabled={busy}>Pair</button>
+          {/if}
+        </div>
+        <div class="row">
+          <span class="row-ico" class:ready={s.origin !== 0}><Icon name="words" /></span>
+          <span class="row-text">
+            <span>Recovery phrase</span>
+            <span class="sub">{s.origin === 0 ? "Apps need it for their keys" : "Set up"}</span>
+          </span>
+          <span class="row-end">
+            {#if s.origin === 0}
+              <button class="btn sm primary" onclick={() => (setup = true)}>Set up</button>
+            {:else}
+              <button class="btn sm" onclick={() => (verifying = true)}>Check</button>
+            {/if}
+          </span>
+        </div>
+        <button class="row" onclick={() => (computers = true)}>
+          <span class="row-ico"><Icon name="users" /></span>
+          <span class="row-text">
+            <span>Paired computers</span>
+            <span class="sub">{s.computers.length ? s.computers.map(nameOf).join(", ") : "None yet"} · {s.computers.length} of 4</span>
+          </span>
+          <span class="row-end"><Icon name="next" size={16} /></span>
+        </button>
+        <button class="row" onclick={lock} disabled={busy}>
+          <span class="row-ico"><Icon name="lock" /></span>
+          <span class="row-text"><span>Lock now</span><span class="sub">Apps ask for a touch again</span></span>
+        </button>
       </div>
-    </div>
-  {/if}
 
-  {#if usb}
-    <h2 class="group-title">USB devices<HelpLink kind="inline" page="use/manage-apps/#usb-devices" label="Help: USB devices" /></h2>
-    <div class="group">
-      {#each usb.rows as d (d.what)}
-        <div class="row">
-          <span class="row-ico"><Icon name={d.icon} /></span>
+      <h2 class="group-title">Backups<HelpLink kind="inline" page="use/backup/" label="Help: back up and restore" /></h2>
+      <div class="group">
+        <button class="row" onclick={backup} disabled={busy || !s.paired || s.origin === 0}>
+          <span class="row-ico"><Icon name="download" /></span>
           <span class="row-text">
-            <span>{d.title}</span>
-            <span class="sub">{d.apps.length ? d.apps.join(", ") : "Built in"}</span>
+            <span>{backupPct !== null ? `Backing up… ${backupPct}%` : "Back up"}</span>
+            <span class="sub">Passkeys, PIN and authenticator accounts</span>
+            {#if backupPct !== null}<progress class="tf-progress" aria-label="Backing up" value={backupPct} max="100"></progress>{/if}
+          </span>
+        </button>
+        <button class="row" onclick={() => restoreInput?.click()} disabled={busy || !s.paired}>
+          <span class="row-ico"><Icon name="restore" /></span>
+          <span class="row-text"><span>Restore</span><span class="sub">From a .tfb backup</span></span>
+        </button>
+      </div>
+      <input bind:this={restoreInput} type="file" accept=".tfb" hidden onchange={(e) => { void pickRestore(e.currentTarget.files?.[0]); e.currentTarget.value = ""; }} />
+    </section>
+    <section class="hardware">
+      <h2 class="group-title">Firmware<HelpLink kind="inline" page="use/install-firmware/" label="Help: firmware" /></h2>
+      <div class="group">
+        <div class="row">
+          <span class="row-ico"><Icon name="board" /></span>
+          <span class="row-text">
+            <span>Tiffin {s.release?.version ?? ""}</span>
+            <span class="sub">
+              {#if !s.release}Older version
+              {:else if update}{update.version} is out
+              {:else if !published.length}Couldn’t check for updates
+              {:else}Up to date{/if}{s.release?.build === "ledger" ? " · wallet build" : ""}
+            </span>
+          </span>
+          <span class="row-end">
+            {#if update || !s.release}
+              <button class="btn sm primary" onclick={() => firmwareFlow.start(false)} disabled={busy || !s.paired}>Update</button>
+            {:else if published.length}
+              <button class="btn sm quiet" onclick={() => firmwareFlow.start(false)} disabled={busy || !s.paired}>Reinstall</button>
+            {/if}
           </span>
         </div>
-      {/each}
-      {#each usb.off as o, i (i)}
-        <div class="row">
-          <span class="row-ico"><Icon name="alert" /></span>
+        <label class="row" class:disabled={s.bootWait === null || !s.paired || busy}>
+          <span class="row-ico"><Icon name="power" /></span>
           <span class="row-text">
-            <span>{o.app}</span>
-            <span class="sub">Not connected · {o.why}</span>
+            <span>
+              Start Tiffin straight away
+              <InfoTip>When off, the Dabao waits in its bootloader at every start, so installing firmware needs no PB1 hold. For developers.</InfoTip>
+            </span>
+            {#if s.bootWait === null}<span class="sub">Needs newer firmware</span>{/if}
           </span>
-        </div>
-      {/each}
-    </div>
-  {/if}
+          <span class="row-end">
+            <input
+              class="switch"
+              type="checkbox"
+              role="switch"
+              checked={s.bootWait === false}
+              disabled={s.bootWait === null || !s.paired || busy}
+              onchange={(e) => { const on = e.currentTarget.checked; e.currentTarget.checked = !on; void setStraight(on); }}
+            />
+          </span>
+        </label>
+      </div>
 
-  <h2 class="group-title">Firmware<HelpLink kind="inline" page="use/install-firmware/" label="Help: firmware" /></h2>
-  <div class="group">
-    <div class="row">
-      <span class="row-ico"><Icon name="board" /></span>
-      <span class="row-text">
-        <span>Tiffin {s.release?.version ?? ""}</span>
-        <span class="sub">
-          {#if !s.release}Older version
-          {:else if update}{update.version} is out
-          {:else}Up to date{/if}{s.release?.build === "ledger" ? " · wallet build" : ""}
-        </span>
-      </span>
-      <span class="row-end">
-        {#if update || !s.release}
-          <button class="btn sm primary" onclick={() => firmwareFlow.start(false)} disabled={busy || !s.paired}>Update</button>
-        {:else if published.length}
-          <button class="btn sm quiet" onclick={() => firmwareFlow.start(false)} disabled={busy || !s.paired}>Reinstall</button>
-        {/if}
-      </span>
-    </div>
-    <label class="row" class:disabled={s.bootWait === null || !s.paired || busy}>
-      <span class="row-ico"><Icon name="power" /></span>
-      <span class="row-text">
-        <span>
-          Start Tiffin straight away
-          <InfoTip>When off, the Dabao waits in its bootloader at every start, so installing firmware needs no PB1 hold. For developers.</InfoTip>
-        </span>
-        {#if s.bootWait === null}<span class="sub">Needs newer firmware</span>{/if}
-      </span>
-      <span class="row-end">
-        <input
-          class="switch"
-          type="checkbox"
-          role="switch"
-          checked={s.bootWait === false}
-          disabled={s.bootWait === null || !s.paired || busy}
-          onchange={(e) => { const on = e.currentTarget.checked; e.currentTarget.checked = !on; void setStraight(on); }}
-        />
-      </span>
-    </label>
+      {#if usb}
+        <h2 class="group-title">USB devices<HelpLink kind="inline" page="use/manage-apps/#usb-devices" label="Help: USB devices" /></h2>
+        <div class="group">
+          {#each usb.rows as d (d.what)}
+            <div class="row">
+              <span class="row-ico"><Icon name={d.icon} /></span>
+              <span class="row-text">
+                <span>{d.title}</span>
+                <span class="sub">{d.apps.length ? d.apps.join(", ") : "Built in"}</span>
+              </span>
+            </div>
+          {/each}
+          {#each usb.off as o, i (i)}
+            <div class="row">
+              <span class="row-ico"><Icon name="alert" /></span>
+              <span class="row-text">
+                <span>{o.app}</span>
+                <span class="sub">Not connected · {o.why}</span>
+              </span>
+            </div>
+          {/each}
+        </div>
+      {/if}
+    </section>
   </div>
 
   <div class="group danger-group">
@@ -409,14 +407,45 @@
 </Dialog>
 
 <style>
-  .danger-group {
-    margin-top: 28px;
+  .device {
+    display: grid;
+    place-items: center;
+    width: 52px;
+    height: 52px;
+    flex: none;
+    border-radius: 16px;
+    color: var(--brand);
+    background: var(--brand-soft);
   }
-  .note {
-    margin: 8px 4px 0;
+  .capacity {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 4px 12px;
+    margin: 0 4px 10px;
   }
-  .notices {
-    margin-bottom: 8px;
+  .capacity .group-title { margin: 0; }
+  .group-title { font-size: .94rem; font-weight: 600; color: var(--ink-2); }
+  .settings {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+    gap: 24px;
+    margin-top: 24px;
+  }
+  .settings .row { min-height: 68px; gap: 10px; }
+  .settings .row-ico { color: var(--brand); background: var(--brand-soft); }
+  .hardware .row-ico { color: light-dark(#375d95, #b0cdf9); background: light-dark(#e9f0fd, #253449); }
+  .settings .ready { background: var(--ok-soft); color: var(--ok); }
+  .settings .row-text { overflow-wrap: anywhere; }
+  .settings .row-end { flex-wrap: wrap; justify-content: end; }
+  .settings .btn.sm { --h: 38px; }
+  .orphans, .gap { margin-block: 12px; }
+  .danger-group { margin-top: 28px; }
+  @media (max-width: 430px) {
+    .settings .row { padding: 12px 10px; }
+    .settings .btn.sm { --h: 42px; }
+    .device { width: 42px; height: 42px; border-radius: 12px; }
   }
   label.row.disabled {
     opacity: 0.6;
