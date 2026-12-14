@@ -33,14 +33,24 @@
   let done = $state(0);
   let total = $state(1);
   let keptIt = $state(true);
+  /** the app installed, for Open */
+  let installedKey = "";
   let revision = 0;
   const busy = $derived(phase === "pairing" || phase === "installing");
 
   // again when it opens or gets another package; prepare's own reads and writes are not this
-  // effect's (with a package from a file nothing awaits first, and it looped on them)
+  // effect's (with a package from a file nothing awaits first, and it looped on them). Once an
+  // install has started it keeps its package until closed: an app page's update entry is gone
+  // as soon as the update is in.
+  let wasOpen = false;
   $effect(() => {
     void [pkg, entry];
-    if (open) untrack(() => void prepare());
+    const isOpen = open;
+    untrack(() => {
+      const opening = isOpen && !wasOpen;
+      wasOpen = isOpen;
+      if (isOpen && (opening || (!busy && phase !== "done"))) void prepare();
+    });
     return () => { revision++; };
   });
 
@@ -81,6 +91,7 @@
     if (!p || busy) return;
     const chosen = p;
     keptIt = keep;
+    installedKey = hex(chosen.identity.slice(0, 8));
     try {
       if (keep && !session.snapshot?.paired) {
         phase = "pairing";
@@ -111,9 +122,8 @@
   }
 
   function openApp() {
-    const key = p ? hex(p.identity.slice(0, 8)) : "";
     open = false;
-    go(`app/${key}`);
+    go(`app/${installedKey}`);
   }
 
   const fp = $derived(p ? p.footprint() : null);
@@ -130,6 +140,8 @@
   const pct = $derived(Math.floor((100 * done) / Math.max(1, total)));
   const title = $derived(p?.title ?? entry?.title ?? entry?.name ?? "App");
   const verb = $derived(plan?.what ?? "Install");
+  // an update ends with a message: the app is open already, or a tap away
+  const updated = $derived(plan?.what === "Update");
 </script>
 
 <Dialog bind:open {busy} {onclose} title={title} subtitle={p ? `Version ${p.version}` : ""}>
@@ -194,7 +206,7 @@
     {:else if phase === "done"}
       <div class="done" role="status">
         <Illustration name="check" size={64} />
-        <p><strong>{title} {keptIt ? "is installed" : "is running"}</strong></p>
+        <p><strong>{title} {updated ? "is updated" : keptIt ? "is installed" : "is running"}</strong></p>
         {#if !keptIt}<p class="muted small">It runs until the Dabao restarts.</p>{/if}
         {#if session.snapshot?.usb?.reconnect}
           <div class="callout warn replug"><Icon name="usb" /><span><strong>Unplug your Dabao and plug it back in</strong> to apply USB changes.</span></div>
@@ -215,6 +227,8 @@
           {session.snapshot?.paired ? verb : `Pair and ${verb.toLowerCase()}`}
         </button>
       {/if}
+    {:else if phase === "done" && updated}
+      <button class="btn primary open" onclick={() => (open = false)}>Done</button>
     {:else if phase === "done"}
       <button class="btn primary open" onclick={openApp}>Open <Icon name="arrow" size={16} /></button>
     {:else if phase === "error"}
