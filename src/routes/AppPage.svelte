@@ -9,6 +9,7 @@
   import { readFile, kib, minutes } from "../lib/format";
   import AppIcon from "../lib/ui/AppIcon.svelte";
   import Icon from "../lib/ui/Icon.svelte";
+  import Loading from "../lib/ui/Loading.svelte";
   import Illustration from "../lib/ui/Illustration.svelte";
   import Dialog from "../lib/ui/Dialog.svelte";
   import Menu, { type MenuItem } from "../lib/ui/Menu.svelte";
@@ -94,7 +95,7 @@
 
   let starting = $state(false);
   async function start() {
-    if (!a) return;
+    if (!a || starting) return;
     starting = true;
     try {
       await session.tiffin.start(a.key);
@@ -103,9 +104,9 @@
     } catch (e) {
       toasts.show(message(e), "error");
     } finally {
+      await session.refresh();
       starting = false;
     }
-    await session.refresh();
   }
 
   async function learn(f: File | undefined) {
@@ -156,7 +157,7 @@
           { label: "Details", icon: "info", onselect: () => (details = true) },
           ...(a.state === "running" && a.pid !== null
             ? [{ label: "Stop until restart", icon: "stop", onselect: stop }]
-            : a.place === "kept" && !session.isStarting(a)
+            : a.place === "kept" && !starting && !session.isStarting(a)
               ? [{ label: "Start", icon: "play", onselect: start }]
               : []),
           { label: "Remove", icon: "trash", danger: true, onselect: () => (confirmRemove = true) },
@@ -166,8 +167,10 @@
 </script>
 
 {#if !a}
-  <PageHeader title="Not found" back={href("")} />
-  {#if !session.loading}
+  {#if session.loading}
+    <Loading label="Opening app…" />
+  {:else}
+    <PageHeader title="Not found" back={href("")} />
     <p class="muted">This app isn’t on your Dabao any more.</p>
   {/if}
 {:else}
@@ -187,14 +190,14 @@
   </PageHeader>
 
   {#if a.state !== "running"}
-    {#if session.isStarting(a)}
-      <div class="callout"><span class="spinner"></span><span>Starting…</span></div>
+    {#if starting || session.isStarting(a)}
+      <Loading label="Starting {a.title}…" />
     {:else}
       {@const plain = a.status === "Not running"}
       <div class="callout stopped" class:warn={!plain}>
         <Icon name={plain ? "stop" : "alert"} /><span>{plain ? `${a.title} isn’t running.` : a.status}</span>
         {#if a.place === "kept"}
-          <button class="btn sm primary" onclick={start} disabled={starting}>{starting ? "Starting…" : "Start"}</button>
+          <button class="btn sm primary" onclick={start}>Start</button>
         {/if}
       </div>
     {/if}
@@ -292,22 +295,6 @@
 <InstallDialog bind:open={installing} entry={learnPkg ? null : (update ?? null)} pkg={learnPkg} onclose={() => (learnPkg = null)} />
 
 <style>
-
-  .spinner {
-    width: 14px;
-    height: 14px;
-    margin-top: 3px;
-    flex: none;
-    border-radius: 50%;
-    border: 2px solid var(--line-strong);
-    border-top-color: var(--ink-2);
-    animation: spin 0.7s linear infinite;
-  }
-  @keyframes spin {
-    to {
-      transform: rotate(360deg);
-    }
-  }
   .stopped {
     align-items: center;
   }

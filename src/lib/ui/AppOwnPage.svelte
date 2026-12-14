@@ -11,6 +11,7 @@
   import { readFile } from "../format";
   import AppFrame from "./AppFrame.svelte";
   import Icon from "./Icon.svelte";
+  import Loading from "./Loading.svelte";
   import Illustration from "./Illustration.svelte";
 
   let { app, host }: { app: AppView; host: Host & { page: NonNullable<Host["page"]> } } = $props();
@@ -93,7 +94,7 @@
 {#if html !== null}
   <AppFrame {app} {html} />
 {:else if looking}
-  <div class="callout"><span class="spinner"></span><span>Opening {app.title}…</span></div>
+  <Loading label="Opening {app.title}…" />
 {:else}
   <div class="empty card">
     <Illustration name="package" size={48} />
@@ -106,21 +107,6 @@
 {/if}
 
 <style>
-  .spinner {
-    width: 14px;
-    height: 14px;
-    margin-top: 3px;
-    flex: none;
-    border-radius: 50%;
-    border: 2px solid var(--line-strong);
-    border-top-color: var(--ink-2);
-    animation: spin 0.7s linear infinite;
-  }
-  @keyframes spin {
-    to {
-      transform: rotate(360deg);
-    }
-  }
   .empty {
     display: flex;
     flex-direction: column;

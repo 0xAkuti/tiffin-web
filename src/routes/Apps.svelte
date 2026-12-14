@@ -8,12 +8,14 @@
   import { minutes, kib } from "../lib/format";
   import AppIcon from "../lib/ui/AppIcon.svelte";
   import Icon from "../lib/ui/Icon.svelte";
+  import Loading from "../lib/ui/Loading.svelte";
   import Illustration from "../lib/ui/Illustration.svelte";
   import Notice from "../lib/ui/Notice.svelte";
   import { toasts } from "../lib/ui/toast.svelte";
 
   const s = $derived(session.snapshot);
   const apps = $derived([...(s?.apps ?? [])].sort((a, b) => a.title.localeCompare(b.title)));
+  const startingApps = $derived(apps.some(a => session.isStarting(a)));
   const unlocked = $derived(apps.filter((a) => a.touchLeft));
   const updates = $derived(apps.filter((a) => catalog.updateFor(a)));
   let pairing = $state(false);
@@ -69,7 +71,7 @@
       <div class="group onboarding">
         {#if !s.paired}
           <div class="row">
-            <Illustration name="pair" />
+            {#if pairing}<Loading kind="connect" size={24} />{:else}<Illustration name="pair" />{/if}
             <span class="row-text"><span>Pair this browser</span><span class="sub">Allow it to install apps and change settings.</span></span>
             <button class="btn sm primary" onclick={pair} disabled={pairing}>{pairing ? "Pairing…" : "Pair"}</button>
           </div>
@@ -104,8 +106,14 @@
         <h2><a href={href("dabao")}>Dabao</a></h2>
         <p>Tiffin {s.release?.version ?? ""}</p>
       </div>
-      <button class="btn icon refresh" aria-label="Refresh" title="Refresh" onclick={() => session.refresh()} disabled={session.loading}>
-        <span class="spin" class:on={session.loading}><Icon name="refresh" size={17} /></span>
+      <button class="btn icon refresh" aria-label="Refresh" title={startingApps ? "Starting apps…" : "Refresh"} onclick={() => session.refresh()} disabled={session.loading}>
+        {#if startingApps}
+          <Loading size={28} />
+        {:else if session.loading}
+          <Loading kind="data" size={26} />
+        {:else}
+          <Icon name="refresh" size={17} />
+        {/if}
       </button>
     </div>
     <div class="stats">
@@ -145,9 +153,7 @@
     </li>
   </ul>
 {:else if session.loading}
-  <ul class="grid" aria-busy="true">
-    {#each [1, 2, 3, 4] as i (i)}<li><div class="tile"><span class="sk icon-sk"></span><span class="sk line"></span></div></li>{/each}
-  </ul>
+  <Loading kind="data" label="Loading installed apps…" />
 {:else}
   <button class="btn" onclick={() => session.refresh()}><Icon name="refresh" /> Refresh</button>
 {/if}
@@ -155,12 +161,6 @@
 <style>
   .gap {
     margin-bottom: 16px;
-  }
-  .spin {
-    display: inline-flex;
-  }
-  .spin.on {
-    animation: spin 0.8s linear infinite;
   }
   .onboarding .row { padding: 14px; }
   .onboarding .btn { --h: 40px; }
@@ -194,6 +194,7 @@
     background: #ffffff10;
     border-color: #ffffff30;
   }
+  .refresh:disabled { opacity: 1; }
   .refresh:hover { background: #ffffff25; }
   .refresh:focus-visible { outline-color: white; }
   .hardware {
@@ -237,7 +238,7 @@
     text-align: center;
     -webkit-tap-highlight-color: transparent;
   }
-  .tile .icon, .icon-sk {
+  .tile .icon {
     position: relative;
     display: grid;
     place-items: center;
@@ -288,16 +289,6 @@
   .warning { color: var(--warn); }
   .add .icon :global(svg) { width: 100%; height: 100%; }
   .add .title { color: var(--brand); }
-  .sk {
-    display: block;
-    background: var(--surface-2);
-    animation: pulse 1.2s ease-in-out infinite;
-  }
-  .line {
-    width: var(--app-size);
-    height: 10px;
-    border-radius: 4px;
-  }
   @media (max-width: 760px) {
     .grid {
       --app-size: clamp(56px, 16vw, 66px);
@@ -314,15 +305,5 @@
   }
   @media (max-width: 359px) {
     .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  }
-  @keyframes spin {
-    to {
-      transform: rotate(360deg);
-    }
-  }
-  @keyframes pulse {
-    50% {
-      opacity: 0.5;
-    }
   }
 </style>

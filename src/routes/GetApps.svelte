@@ -9,6 +9,7 @@
   import CatalogGrid from "../lib/ui/CatalogGrid.svelte";
   import Dialog from "../lib/ui/Dialog.svelte";
   import Icon from "../lib/ui/Icon.svelte";
+  import Loading from "../lib/ui/Loading.svelte";
   import Illustration from "../lib/ui/Illustration.svelte";
   import InstallDialog from "../lib/ui/InstallDialog.svelte";
   import Menu from "../lib/ui/Menu.svelte";
@@ -108,7 +109,7 @@
 {/each}
 
 {#if catalog.loading && !catalog.loaded}
-  <div class="group">{#each [1, 2, 3] as i (i)}<div class="row"><span class="sk"></span></div>{/each}</div>
+  <Loading kind="data" label="Loading apps…" />
 {:else}
   <CatalogGrid apps={catalog.apps} details={show}>
     {#snippet action(a)}
@@ -158,12 +159,6 @@
 <style>
   .gap {
     margin-bottom: 12px;
-  }
-  .sk {
-    height: 14px;
-    width: 50%;
-    border-radius: 4px;
-    background: var(--surface-2);
   }
   .dropping {
     position: fixed;

@@ -2,6 +2,7 @@
   import { session, RELAY } from "../lib/session.svelte";
   import { href } from "../lib/router.svelte";
   import Icon from "../lib/ui/Icon.svelte";
+  import Loading from "../lib/ui/Loading.svelte";
   import Illustration from "../lib/ui/Illustration.svelte";
   import Board from "../lib/ui/Board.svelte";
   import CopyField from "../lib/ui/CopyField.svelte";
@@ -38,8 +39,11 @@
           <li>Click Connect Dabao, then choose your device in the browser.</li>
         </ol>
         <button class="btn primary lg" aria-live="polite" onclick={() => session.connect()} disabled={session.status === "connecting"}>
-          <Icon name={session.status === "connecting" ? "refresh" : "usb"} size={20} />
-          {session.status === "connecting" ? "Connecting…" : "Connect Dabao"}
+          {#if session.status === "connecting"}
+            <Loading kind="connect" size={26} /> Connecting…
+          {:else}
+            <Icon name="usb" size={20} /> Connect Dabao
+          {/if}
         </button>
       {/if}
     </div>
@@ -96,6 +100,7 @@
 </section>
 
 <style>
+  .connect .btn:disabled { opacity: 1; color: var(--ink); background: var(--surface); border-color: var(--line); }
   .welcome {
     max-width: 980px;
     margin: clamp(0px, 12vh - 60px, 90px) auto 0;

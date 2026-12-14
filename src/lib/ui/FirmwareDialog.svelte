@@ -14,6 +14,7 @@
   import CopyField from "./CopyField.svelte";
   import Dialog from "./Dialog.svelte";
   import Icon from "./Icon.svelte";
+  import Loading from "./Loading.svelte";
   import Illustration from "./Illustration.svelte";
   import InfoTip from "./InfoTip.svelte";
   import HelpLink from "./HelpLink.svelte";
@@ -182,7 +183,7 @@
 
 <Dialog bind:open title={fresh ? "Install Tiffin" : "Update the firmware"} subtitle={release ? `Tiffin ${release.version}` : ""}>
   {#if phase === "loading"}
-    <div class="center"><span class="spinner"></span><span class="muted">Looking for firmware…</span></div>
+    <Loading kind="data" label="Looking for firmware…" />
   {:else if phase === "error"}
     <div class="callout danger" role="alert"><Icon name="alert" /><span>{error}</span></div>
     <p class="muted small">Nothing was lost. You can try again.</p>
@@ -199,7 +200,7 @@
     {#if straightKnown}{@render straightAway()}{/if}
     <p class="faint small">{size(release.size)}</p>
   {:else if phase === "restarting"}
-    <div class="center"><span class="spinner"></span><span class="muted">Restarting into the bootloader…</span></div>
+    <Loading kind="stack" label="Restarting into the bootloader…" />
   {:else if phase === "connect"}
     <ol class="steps">
       {#if restarted}
@@ -222,7 +223,7 @@
     {/if}
     <p class="faint small">Chrome said: {error}</p>
   {:else if phase === "checking"}
-    <div class="center"><span class="spinner"></span><span class="muted">Checking the Dabao…</span></div>
+    <Loading kind="connect" label="Checking the Dabao…" />
   {:else if phase === "confirm"}
     {#if board?.developerMode}
       <p>This Dabao is in developer mode already.</p>
@@ -247,11 +248,14 @@
         </dd>
       </dl>
     {/if}
-  {:else if phase === "flashing" || phase === "starting"}
-    <div class="progress" role="progressbar" aria-valuenow={phase === "starting" ? 100 : pct} aria-valuemin={0} aria-valuemax={100} aria-label="Installing">
-      <div style="width:{phase === 'starting' ? 100 : pct}%"></div>
+  {:else if phase === "starting"}
+    <Loading label="Starting Tiffin…" />
+    <p class="muted small">Keep the Dabao plugged in.</p>
+  {:else if phase === "flashing"}
+    <div class="progress" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="Installing">
+      <div style="width:{pct}%"></div>
     </div>
-    <p class="muted small">{phase === "starting" ? "Starting Tiffin…" : `${what}… ${pct}%`} Keep the Dabao plugged in.</p>
+    <p class="muted small">{what}… {pct}% Keep the Dabao plugged in.</p>
   {:else if phase === "done"}
     <div class="done">
       <Illustration name="check" size={64} />
@@ -282,12 +286,6 @@
 </Dialog>
 
 <style>
-  .center {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    padding: 20px 0;
-  }
   .check {
     display: flex;
     gap: 10px;
@@ -337,18 +335,5 @@
     gap: 4px;
     padding: 12px 0;
     text-align: center;
-  }
-  .spinner {
-    width: 16px;
-    height: 16px;
-    border-radius: 50%;
-    border: 2px solid var(--line-strong);
-    border-top-color: var(--ink);
-    animation: spin 0.7s linear infinite;
-  }
-  @keyframes spin {
-    to {
-      transform: rotate(360deg);
-    }
   }
 </style>

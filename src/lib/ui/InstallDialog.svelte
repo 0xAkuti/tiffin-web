@@ -12,6 +12,7 @@
   import AppIcon from "./AppIcon.svelte";
   import Dialog from "./Dialog.svelte";
   import Icon from "./Icon.svelte";
+  import Loading from "./Loading.svelte";
   import Illustration from "./Illustration.svelte";
   import InfoTip from "./InfoTip.svelte";
   import Permissions from "./Permissions.svelte";
@@ -126,7 +127,7 @@
       return { name: entry.developer_name, from: entry.indexName, url: entry.developer_url };
     return catalog.developer(dev, p.developerName);
   });
-  const pct = $derived(Math.round((100 * done) / Math.max(1, total)));
+  const pct = $derived(Math.floor((100 * done) / Math.max(1, total)));
   const title = $derived(p?.title ?? entry?.title ?? entry?.name ?? "App");
   const verb = $derived(plan?.what ?? "Install");
 </script>
@@ -134,10 +135,10 @@
 <Dialog bind:open {busy} {onclose} title={title} subtitle={p ? `Version ${p.version}` : ""}>
   {#snippet header()}<AppIcon appId={p?.appId ?? entry?.app_id ?? ""} devKey={p?.developerHex() ?? entry?.developer ?? ""} title={title} icon={p ? p.host.icon : entry?.icon} color={p ? p.host.color : entry?.color} size={54} />{/snippet}
 
-  {#if phase === "loading" || phase === "pairing"}
-    <div class="center" role="status"><span class="spinner"></span>
-      {phase === "pairing" ? "Pairing this browser…" : "Checking package…"}
-    </div>
+  {#if phase === "loading"}
+    <Loading kind="scan" label="Checking package…" />
+  {:else if phase === "pairing"}
+    <Loading kind="connect" label="Pairing this browser…" />
   {:else if phase === "error"}
     <div class="callout danger" role="alert"><Icon name="alert" /><span>{error}</span></div>
   {:else if p && plan}
@@ -178,9 +179,12 @@
       {#if plan.needsForce}
         <label class="accept"><input type="checkbox" bind:checked={accepted} /> I know why the developer changed</label>
       {/if}
+    {:else if phase === "installing" && pct >= 100}
+      <Loading label="Starting app…" />
+      <p class="muted small">Keep your Dabao connected until the app is ready.</p>
     {:else if phase === "installing"}
       <div class="transfer" role="status">
-        <strong>{pct >= 100 ? "Starting app…" : keptIt ? "Installing…" : "Loading until restart…"}</strong>
+        <strong>{keptIt ? "Installing…" : "Loading until restart…"}</strong>
         <span>{pct}%</span>
       </div>
       <div class="progress" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="Installing">
@@ -227,12 +231,6 @@
   h3 { font-size: .9rem; margin-bottom: 8px; }
   .transfer { display: flex; justify-content: space-between; font-variant-numeric: tabular-nums; }
   .open { width: 100%; }
-  .center {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    padding: 20px 0;
-  }
   .signed {
     display: flex;
     flex-wrap: wrap;
@@ -308,18 +306,5 @@
   .replug {
     margin-top: 12px;
     text-align: start;
-  }
-  .spinner {
-    width: 16px;
-    height: 16px;
-    border-radius: 50%;
-    border: 2px solid var(--line-strong);
-    border-top-color: var(--ink);
-    animation: spin 0.7s linear infinite;
-  }
-  @keyframes spin {
-    to {
-      transform: rotate(360deg);
-    }
   }
 </style>
