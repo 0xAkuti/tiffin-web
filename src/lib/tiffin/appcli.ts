@@ -189,6 +189,8 @@ export function validate(cli: unknown): Cli {
         throw new SchemaError(`${what}.request: a number goes in u8, u16, u32, u64 or i64`);
       if (typeof val === "string" && val !== NOW && !names.has(val))
         throw new SchemaError(`${what}.request: ${JSON.stringify(val)} is not an argument`);
+      if (typeof val === "string" && args.some((a) => a.name === val && a.many))
+        throw new SchemaError(`${what}.request: ${JSON.stringify(val)} takes many values, which only filter the reply`);
       if (val === NOW && e !== "u64" && e !== "i64")
         throw new SchemaError(`${what}.request: @now (the time) goes in u64 or i64`);
       if (e === "bytes" && j !== req.length - 1) throw new SchemaError(`${what}.request: bytes (the rest) must be last`);
