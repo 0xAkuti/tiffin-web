@@ -25,6 +25,9 @@ export interface IndexEntry {
   package?: string;
   /** browser downloads: the package file (absolute, or relative to the index) */
   url?: string;
+  /** the app's icon and tin colour (host.json `icon`, `color`), as the index copies them from the package */
+  icon?: string;
+  color?: string;
   /** the package's version, when the index says */
   version?: string;
   app_version?: number;
@@ -137,7 +140,7 @@ export function catalogApps(indexes: LoadedIndex[]): { apps: CatalogApp[]; confl
   return { apps, conflicts };
 }
 
-export type CatalogItem = Pick<IndexEntry, "name" | "app_id" | "title" | "description" | "version" | "developer">;
+export type CatalogItem = Pick<IndexEntry, "name" | "app_id" | "title" | "description" | "version" | "developer" | "icon" | "color">;
 
 export function searchApps<T extends CatalogItem>(apps: T[], words: string): T[] {
   const ws = words.toLowerCase().split(/\s+/).filter(Boolean);

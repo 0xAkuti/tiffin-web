@@ -8,7 +8,8 @@
 //   node scripts/catalog.mjs                        # from ../tiffin-apps (index.json, target/tiffin)
 //   node scripts/catalog.mjs --index URL --github   # from the published index and its GitHub releases
 //
-// Each entry gains `url` (the package, relative to the index), `version`, `app_version` and `title`.
+// Each entry gains `url` (the package, relative to the index), `version`, `app_version` and `title`,
+// and the package's `icon` and `color` if it has them (the site checks the icon before showing it).
 
 import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
@@ -106,6 +107,8 @@ for (const a of index.apps) {
     version: p.meta.version,
     app_version: p.meta.app_version,
     title: p.host.title,
+    ...(typeof p.host.icon === "string" ? { icon: p.host.icon } : {}),
+    ...(typeof p.host.color === "string" ? { color: p.host.color } : {}),
     sha256: createHash("sha256").update(p.data).digest("hex"),
   });
   console.log(`${a.name}: ${p.file}`);

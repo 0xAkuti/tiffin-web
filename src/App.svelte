@@ -88,7 +88,7 @@
         <nav class="applist" aria-label="Your apps">
           {#each apps as a (a.key)}
             <a href={href(`app/${a.key}`)} class:on={r.name === "app" && r.arg === a.key} aria-current={r.name === "app" && r.arg === a.key ? "page" : undefined}>
-              <AppIcon appId={a.appId} devKey={a.devKey} title={a.title} size={22} />
+              <AppIcon appId={a.appId} devKey={a.devKey} title={a.title} icon={a.host?.icon} color={a.host?.color} size={22} />
               <span class="name">{a.title}</span>
               {#if a.key === ethpq.app?.key && ethpq.pending}<span class="count" title="Waiting for you">{ethpq.pending}</span>
               {:else if catalog.updateFor(a)}<span class="pip brand" title="Update available"></span>

@@ -40,7 +40,7 @@
   {#each shown as a (a.app_id)}
     {@const title = a.title ?? a.name}
     <li class:card={!details}>
-      <AppIcon appId={a.app_id} devKey={a.developer} {title} size={details ? 46 : 52} />
+      <AppIcon appId={a.app_id} devKey={a.developer} {title} icon={a.icon} color={a.color} size={details ? 46 : 52} />
       <div>
         <h2>
           {#if details}

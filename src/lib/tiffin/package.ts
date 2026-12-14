@@ -58,6 +58,9 @@ export interface Host {
   screen?: Screen;
   /** the app's page here: page.html's SHA-512 (hex) and length, and where to download it */
   page?: PageRef;
+  /** the app's icon: an SVG drawing on its tin (tiffin/icon.ts), and the tin's colour (#rrggbb) */
+  icon?: string;
+  color?: string;
 }
 
 /** RAM an image's code and data take when loaded into RAM (tiffin-sdk `image_span`). */

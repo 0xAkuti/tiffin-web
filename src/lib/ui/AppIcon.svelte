@@ -1,8 +1,14 @@
 <script lang="ts">
   import { appArt } from "./appArt";
+  import { shownColor, shownIcon } from "../tiffin/icon";
 
-  let { appId, devKey, title, size = 48 }: { appId: string; devKey: string; title: string; size?: number } = $props();
+  // `icon` and `color`: the developer's own (host.json, or an index entry), for apps without
+  // Tiffin's drawings; shown only if they keep to the icon rules (tiffin/icon.ts)
+  let { appId, devKey, title, size = 48, icon = null, color = null }:
+    { appId: string; devKey: string; title: string; size?: number; icon?: string | null; color?: string | null } = $props();
   const art = $derived(appArt(appId, devKey));
+  const own = $derived(art ? null : shownIcon(icon));
+  const ownSrc = $derived(own ? `data:image/svg+xml;charset=utf-8,${encodeURIComponent(own)}` : null);
   function fallback(s: string) {
     let n = 0;
     for (const c of s) n = (n * 31 + c.charCodeAt(0)) >>> 0;
@@ -10,7 +16,7 @@
   }
 </script>
 
-<span class="tin" style:--paint={art?.color ?? fallback(devKey.toLowerCase().slice(0, 16) + appId)} style:--s={size+"px"} aria-hidden="true">
+<span class="tin" style:--paint={art?.color ?? shownColor(color) ?? fallback(devKey.toLowerCase().slice(0, 16) + appId)} style:--s={size+"px"} aria-hidden="true">
   {#if art}
     <svg viewBox="0 0 64 64" fill="none" stroke-linecap="round" stroke-linejoin="round">
       {#if art.name === "fido"}
@@ -81,6 +87,8 @@
         <path d="M24 25v3m16-3v3m-14 7q6 6 12 0" stroke="#754c17" stroke-width="3.5"/>
       {/if}
     </svg>
+  {:else if ownSrc}
+    <img src={ownSrc} alt="" />
   {:else}
     {(title || "?").slice(0, 1).toUpperCase()}
   {/if}
@@ -102,7 +110,7 @@
     box-shadow: inset 0 1px 1px #ffffff90, inset 0 -2px 2px #10171630,
       0 1px 2px #17212130, 0 calc(var(--s)*.06) calc(var(--s)*.12) #17212115;
   }
-  svg {
+  svg, img {
     display: block;
     width: 100%;
     filter: drop-shadow(0 1.5px 1.5px #14262755);

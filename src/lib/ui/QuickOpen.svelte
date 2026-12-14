@@ -63,7 +63,7 @@
     {#each matches as item, i (item.path)}
       <button role="option" aria-selected={i === index} tabindex="-1" id="match-{i}" onclick={() => go(item.path)}>
         {#if "app" in item}
-          <AppIcon appId={item.app.appId} devKey={item.app.devKey} title={item.title} size={26} />
+          <AppIcon appId={item.app.appId} devKey={item.app.devKey} title={item.title} icon={item.app.host?.icon} color={item.app.host?.color} size={26} />
         {:else}
           <span><Icon name={item.icon} size={19} /></span>
         {/if}

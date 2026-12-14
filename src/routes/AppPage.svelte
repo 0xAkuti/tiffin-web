@@ -164,7 +164,7 @@
   {/if}
 {:else}
   <PageHeader title={a.title} back={href("")} app>
-    {#snippet lead()}<AppIcon appId={a.appId} devKey={a.devKey} title={a.title} size={44} />{/snippet}
+    {#snippet lead()}<AppIcon appId={a.appId} devKey={a.devKey} title={a.title} icon={a.host?.icon} color={a.host?.color} size={44} />{/snippet}
     {#snippet actions()}
       {#if guide}
         <a class="btn quiet icon guide" href={guide} target="_blank" rel="noopener" aria-label="Guide for {a.title}" title="Guide"><Icon name="book" size={18} /></a>
@@ -221,7 +221,7 @@
   {/if}
 
   <Dialog bind:open={details} title={a.title} subtitle={a.about}>
-    {#snippet header()}<AppIcon appId={a.appId} devKey={a.devKey} title={a.title} size={40} />{/snippet}
+    {#snippet header()}<AppIcon appId={a.appId} devKey={a.devKey} title={a.title} icon={a.host?.icon} color={a.host?.color} size={40} />{/snippet}
     {#if a.permissions != null}
       <section>
         <h3 class="label">Permissions</h3>
