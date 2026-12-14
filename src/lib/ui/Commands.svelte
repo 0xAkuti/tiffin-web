@@ -38,9 +38,9 @@
   }
 </script>
 
-<div class="cmds">
+<div class="cmds group">
   {#each cmds as c (c.name)}
-    <form class="cmd card" onsubmit={(e) => { e.preventDefault(); void run(c); }}>
+    <form class="cmd" onsubmit={(e) => { e.preventDefault(); void run(c); }}>
       <div class="head">
         <span class="t">
           <h3>{title(c)}</h3>
@@ -52,7 +52,7 @@
         <CommandForm command={c} bind:values={() => (values[c.name] ??= {}), (v) => (values[c.name] = v)} idPrefix={c.name} />
       {/if}
       <div>
-        <button class="btn" type="submit" disabled={busy !== null}>{busy === c.name ? "Working…" : "Run"}</button>
+        <button class="btn primary" type="submit" disabled={busy !== null}>{busy === c.name ? "Working…" : "Run"}</button>
       </div>
       {#if results[c.name]}
         {@const r = results[c.name]}
@@ -73,17 +73,13 @@
 </div>
 
 <style>
-  .cmds {
-    display: grid;
-    gap: 12px;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
-    align-items: start;
-  }
+  .cmd + .cmd { border-top: 1px solid var(--line); }
   .cmd {
     display: flex;
     flex-direction: column;
     gap: 12px;
-    padding: 16px;
+    padding: 18px;
+    overflow-wrap: anywhere;
   }
   .head {
     display: flex;

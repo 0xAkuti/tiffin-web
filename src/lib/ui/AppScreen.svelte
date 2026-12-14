@@ -8,6 +8,7 @@
   import type { AppView } from "../tiffin/core";
   import type { Host } from "../tiffin/package";
   import CommandForm from "./CommandForm.svelte";
+  import Menu from "./Menu.svelte";
   import Dialog from "./Dialog.svelte";
   import Icon from "./Icon.svelte";
   import QrScan from "./QrScan.svelte";
@@ -26,6 +27,8 @@
   const takesSecret = $derived(!!addCmd?.args?.some((a) => a.type === "base32"));
 
   let rows = $state<Record_[]>([]);
+  let query = $state("");
+  const filtered = $derived(rows.filter((r) => !query.trim() || value(r, nameCol).toLowerCase().includes(query.trim().toLowerCase())));
   let loaded = $state(false);
   let error = $state("");
   let busy = $state(false);
@@ -249,7 +252,12 @@
   async function copy(row: Record_) {
     const v = value(row, codeCol);
     if (!v) return;
-    await navigator.clipboard.writeText(v).catch(() => undefined);
+    try {
+      await navigator.clipboard.writeText(v);
+    } catch {
+      toasts.show("Couldn’t copy the code", "error");
+      return;
+    }
     copiedKey = String(row[screen.key]);
     setTimeout(() => copiedKey === String(row[screen.key]) && (copiedKey = ""), 1500);
   }
@@ -259,8 +267,10 @@
 </script>
 
 {#if rows.length}
-  <div class="toolbar">
-    <span class="count faint small">{loaded && rows.length ? `${rows.length} ${(listCmd.label ?? "items").toLowerCase()}` : ""}</span>
+  <div class="tf-toolbar toolbar">
+    {#if nameCol && (rows.length > 5 || query)}
+      <input type="search" bind:value={query} aria-label="Search by name" placeholder="Search by name" />
+    {/if}
     {#if addCmd}
       <button class="btn" onclick={() => (adding = true)}><Icon name="plus" size={16} /> {addCmd.label ?? "Add"}</button>
     {/if}
@@ -283,11 +293,11 @@
     {#if addCmd}<button class="btn primary" onclick={() => (adding = true)}><Icon name="plus" size={16} /> {addCmd.label ?? "Add"}</button>{/if}
   </div>
 {:else}
-  <ul class="list" class:codes={!!codeCol && (screen.actions?.length ?? 0) <= 1}>
-    {#each rows as row (String(row[screen.key]))}
+  <ul class="list group tf-list" class:codes={!!codeCol}>
+    {#each filtered as row (String(row[screen.key]))}
       {@const k = String(row[screen.key])}
       {@const code = value(row, codeCol)}
-      <li class="row card" class:live={!!fresh[k]}>
+      <li class="row" class:live={!!fresh[k]}>
         <span class="row-text">
           <span class="nm">{value(row, nameCol)}</span>
           {#if extra.length}<span class="sub">{extra.map((c) => value(row, c)).filter(Boolean).join(" · ")}</span>{/if}
@@ -306,12 +316,19 @@
             {#if left[k]}<span>{left[k]}</span>{/if}
           </span>
         {/if}
-        {#each screen.actions ?? [] as action (action.command)}
-          <button class="btn quiet icon act" aria-label="{action.label ?? action.command} {k}" title={action.label ?? action.command} onclick={() => ask(row, action)}>
-            <Icon name={/remov|delet/i.test(action.command + (action.label ?? "")) ? "trash" : "next"} size={16} />
-          </button>
-        {/each}
+        {#if screen.actions?.length}
+          <span class="act">
+            <Menu label={"More for " + k} items={screen.actions.map(action => ({
+              label: action.label ?? action.command,
+              danger: /remov|delet/i.test(action.command),
+              disabled: busy,
+              onselect: () => ask(row, action),
+            }))} />
+          </span>
+        {/if}
       </li>
+    {:else}
+      <li class="tf-empty">No matches<button class="btn" onclick={() => query = ""}>Clear search</button></li>
     {/each}
   </ul>
   {#if refreshCmd?.touch && !Object.keys(fresh).length}
@@ -369,45 +386,19 @@
 </Dialog>
 
 <style>
-  .toolbar {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px;
-    margin-bottom: 12px;
-  }
-  .count {
-    flex: 1;
-    font-weight: 550;
-  }
-  .list {
-    display: grid;
-    gap: 14px;
-    list-style: none;
-    margin: 0;
-    padding: 0;
-  }
-  .codes { grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); }
-  .list .row {
-    min-height: 64px;
-    padding: 8px 8px 8px 16px;
-  }
+  .toolbar { justify-content: flex-end; gap: 8px; }
+  .toolbar input { max-width: 24rem; margin-right: auto; }
+  .list .row { padding: 14px 16px; }
   .codes .row {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 10px 6px;
-    padding: 13px 18px 18px;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: 4px 12px;
   }
-  .codes .nm { font-size: 1rem; font-weight: 620; }
-  .codes .act { grid-row: 1; grid-column: 2; }
-  .codes .code { grid-row: 2; grid-column: 1; }
-  .codes .ring { grid-row: 2; grid-column: 2; justify-self: center; }
-  .nm {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .codes .nm { white-space: normal; overflow-wrap: anywhere; }
+  .codes .row-text { grid-area: 1 / 1; }
+  .codes .code { grid-area: 2 / 1; }
+  .codes .ring { grid-area: 1 / 2 / 3; }
+  .codes .act { grid-area: 1 / 3 / 3; }
+  .nm { font-size: 1rem; font-weight: 580; overflow-wrap: anywhere; }
   .code {
     border: 0;
     background: none;
@@ -418,7 +409,7 @@
     padding: 6px 0;
     border-radius: var(--r-sm);
     color: var(--ink);
-    font: 600 clamp(1.5rem, 3vw, 1.95rem)/1 var(--mono);
+    font: 600 1.55rem/1.1 var(--mono);
     letter-spacing: 0.02em;
     font-variant-numeric: tabular-nums;
     cursor: pointer;
@@ -465,17 +456,17 @@
     color: var(--ink-2);
     font-variant-numeric: tabular-nums;
   }
-  .act {
-    color: var(--ink-3);
+  .act :global(button[popovertarget]) {
+    background: transparent;
+    border-color: transparent;
+    box-shadow: none;
+    color: var(--ink-2);
   }
-  @media (hover: hover) {
-    .act {
-      opacity: 0;
-    }
-    .row:hover .act,
-    .act:focus-visible {
-      opacity: 1;
-    }
+  .act :global(button[popovertarget]:hover) { background: var(--surface-2); }
+  @media (max-width: 600px) {
+    .toolbar input { flex-basis: 100%; max-width: none; }
+    .toolbar .btn { flex: 1; padding-inline: 8px; font-size: .88rem; }
+    .list .row { padding: 12px 8px 12px 14px; gap: 3px 6px; }
   }
   .hint {
     display: flex;
@@ -564,9 +555,8 @@
   .fname .why {
     color: var(--danger);
   }
-  @media (max-width: 480px) {
-    .code {
-      font-size: 1.25rem;
-    }
+  @media (max-width: 380px) {
+    .code { font-size: 1.2rem; }
+    .toolbar .btn { font-size: .81rem; }
   }
 </style>
