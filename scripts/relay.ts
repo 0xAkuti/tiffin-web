@@ -7,8 +7,8 @@
 //                      Authenticator apps
 //   TIFFIN_RELAY=board ../tiffin/tools/board frames: a Dabao on the board bridge
 
-import { execFileSync } from "node:child_process";
-import { mkdirSync } from "node:fs";
+import { execFileSync, spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
+import { existsSync, mkdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 import type { Plugin } from "vite";
 import { bytes, fromAscii, fromHex, getU16, getU32, hex, u16, u32, utf8 } from "../src/lib/tiffin/bytes";
@@ -87,7 +87,45 @@ function totp(p: Uint8Array): Uint8Array {
   return Uint8Array.of(1);
 }
 
-function fakeFrames(data: Uint8Array): Uint8Array[] {
+// the OpenPGP and PIV card apps' pages: [1, APDU…] to tiffin-apps' virtual card (tiffin-vicc
+// --stdio, `cargo build -p tiffin-vicc`), one process for the dev server so PINs verified in one
+// request count in the next, with its records in .dev-state
+const CARDS = ["io.github.0xakuti.tiffin.openpgp", "io.github.0xakuti.tiffin.piv"];
+let vicc: { p: ChildProcessWithoutNullStreams; queue: Promise<unknown>; buf: Buffer; waiting: ((r: Uint8Array) => void) | null } | null = null;
+
+function cardApdu(apdu: Uint8Array): Promise<Uint8Array> {
+  if (!vicc) {
+    const bin = resolve(root, "../tiffin-apps/target/debug/tiffin-vicc");
+    if (!existsSync(bin)) return Promise.resolve(new Uint8Array());
+    const p = spawn(bin, ["--stdio"], { env: { ...process.env, TIFFIN_VICC_RECORDS: join(root, ".dev-state", "cards") } });
+    const v = { p, queue: Promise.resolve() as Promise<unknown>, buf: Buffer.alloc(0), waiting: null as ((r: Uint8Array) => void) | null };
+    p.stdout.on("data", (d: Buffer) => {
+      v.buf = Buffer.concat([v.buf, d]);
+      if (v.waiting && v.buf.length >= 2 && v.buf.length >= 2 + v.buf.readUInt16BE(0)) {
+        const n = v.buf.readUInt16BE(0);
+        const r = new Uint8Array(v.buf.subarray(2, 2 + n));
+        v.buf = v.buf.subarray(2 + n);
+        const w = v.waiting;
+        v.waiting = null;
+        w(r);
+      }
+    });
+    p.on("exit", () => (vicc = null));
+    vicc = v;
+  }
+  const v = vicc;
+  const r = v.queue.then(
+    () =>
+      new Promise<Uint8Array>((ok) => {
+        v.waiting = ok;
+        v.p.stdin.write(Buffer.concat([Buffer.from([apdu.length >> 8, apdu.length & 255]), Buffer.from(apdu)]));
+      }),
+  );
+  v.queue = r.catch(() => undefined);
+  return r;
+}
+
+async function fakeFrames(data: Uint8Array): Promise<Uint8Array[]> {
   const dir = join(root, ".dev-state");
   mkdirSync(dir, { recursive: true });
   const env = { FAKE_STATE: join(dir, "state.json") };
@@ -108,6 +146,10 @@ function fakeFrames(data: Uint8Array): Uint8Array[] {
     } else if (app === TOTP) {
       flush();
       out.push(frameEncode(FRAME_OK, r.seq, "", totp(r.payload)));
+    } else if (CARDS.includes(app)) {
+      flush();
+      const answer = r.payload[0] === 1 ? await cardApdu(r.payload.subarray(1)) : new Uint8Array();
+      out.push(frameEncode(FRAME_OK, r.seq, "", answer));
     } else {
       batch.push(r);
     }
@@ -130,10 +172,10 @@ export function relay(): Plugin {
       server.middlewares.use("/__tiffin/frames", (req, res) => {
         const chunks: Buffer[] = [];
         req.on("data", (c: Buffer) => chunks.push(c));
-        req.on("end", () => {
+        req.on("end", async () => {
           try {
             const data = new Uint8Array(Buffer.concat(chunks));
-            const frames = mode === "board" ? boardFrames(data) : fakeFrames(data);
+            const frames = mode === "board" ? boardFrames(data) : await fakeFrames(data);
             // each reply checked like the device's own
             for (const [i, r] of split(data).entries())
               if (!frames[i] || !frameFind(frames[i], r.seq).frame) throw new Error("a reply is missing or damaged");
