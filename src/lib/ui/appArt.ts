@@ -15,6 +15,11 @@ const art = {
   nostr: { color: "#a038b0", category: categories[1] },
   dice: { color: "#d94130", category: categories[2] },
   blackjack: { color: "#096855", category: categories[2] },
+  openpgp: { color: "#0e7490", category: categories[0] },
+  piv: { color: "#475569", category: categories[0] },
+  typer: { color: "#b45309", category: categories[3] },
+  mouse: { color: "#be185d", category: categories[3] },
+  media: { color: "#6d28d9", category: categories[3] },
   hello: { color: "#ea9b18", category: categories[3] },
 } satisfies Record<string, Art>;
 

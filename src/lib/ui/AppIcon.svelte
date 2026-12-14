@@ -73,6 +73,34 @@
           <rect x="12" y="10" width="40" height="40" rx="9" fill="#fff9ea"/>
           {#each [[21,19],[43,19],[32,30],[21,41],[43,41]] as [cx,cy]}<circle {cx} {cy} r="3.7" fill="#c33d2c"/>{/each}
         </g>
+      {:else if art.name === "openpgp" || art.name === "piv"}
+        <rect x="8" y="17" width="48" height="34" rx="5" fill={art.name === "piv" ? "#27313d" : "#0a4d60"}/>
+        <rect x="8" y="14" width="48" height="34" rx="5" fill={art.name === "piv" ? "#f4f7fa" : "#effbff"}/>
+        <rect x="14" y="21" width="12" height="10" rx="2" fill="#f2c14e"/>
+        <path d="M14 26h12M20 21v10" stroke="#b8891f" stroke-width="1.2"/>
+        {#if art.name === "piv"}
+          <circle cx="42" cy="25" r="5" fill="#475569"/>
+          <path d="M34 41q8-13 16 0z" fill="#475569"/>
+          <path d="M14 39h12" stroke="#a6b3c2" stroke-width="2.5"/>
+        {:else}
+          <path d="M38 29v-3a4 4 0 0 1 8 0v3" stroke="#0e7490" stroke-width="2.5"/>
+          <rect x="35" y="29" width="14" height="11" rx="2" fill="#0e7490"/>
+          <path d="M14 39h12" stroke="#9cc7d4" stroke-width="2.5"/>
+        {/if}
+      {:else if art.name === "typer"}
+        <rect x="7" y="21" width="50" height="28" rx="6" fill="#7a3606"/>
+        <rect x="7" y="18" width="50" height="28" rx="6" fill="#fff8f0"/>
+        <path d="M13 26h38M13 32.5h38" stroke="#d6a77d" stroke-width="4" stroke-linecap="butt" stroke-dasharray="4 2.4"/>
+        <path d="M21 39.5h22" stroke="#b45309" stroke-width="4"/>
+      {:else if art.name === "mouse"}
+        <rect x="19" y="12" width="26" height="44" rx="13" fill="#7a0f3a"/>
+        <rect x="19" y="9" width="26" height="44" rx="13" fill="#fff5f8"/>
+        <path d="M19.5 25h25M32 9.5v15.5" stroke="#efc3d4" stroke-width="2"/>
+        <rect x="30" y="14" width="4" height="7" rx="2" fill="#be185d"/>
+      {:else if art.name === "media"}
+        <circle cx="32" cy="35" r="21" fill="#3b1286"/>
+        <circle cx="32" cy="32" r="21" fill="#f7f2ff"/>
+        <path d="M27 22.5l13 9.5-13 9.5z" fill="#6d28d9" stroke="#6d28d9" stroke-width="4"/>
       {:else if art.name === "blackjack"}
         <g transform="rotate(-15 25 32)">
           <rect x="10" y="11" width="28" height="39" rx="4" fill="#fff4e3"/>
