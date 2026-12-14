@@ -4,6 +4,7 @@ import "../../src/app.css";
 import "../styles/site.css";
 import SiteHeader from "../components/SiteHeader.astro";
 import SiteFooter from "../components/SiteFooter.astro";
+import appearanceUrl from "../../public/appearance.js?url&no-inline";
 
 interface Props {
   title: string;
@@ -28,7 +29,7 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
     <meta name="theme-color" content="#f8f7f2" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#141817" media="(prefers-color-scheme: dark)" />
     <meta name="color-scheme" content="light dark" />
-    <script is:inline src="/appearance.js"></script>
+    <script is:inline src={appearanceUrl}></script>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <slot name="head" />
