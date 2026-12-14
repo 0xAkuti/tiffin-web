@@ -116,6 +116,9 @@ function bridge(): void {
     copy(text: string): Promise<void> {
       return call("copy", { text: String(text) }) as Promise<void>;
     },
+    save(name: string, text: string): Promise<void> {
+      return call("save", { name: String(name), text: String(text) }) as Promise<void>;
+    },
     onapp(f: (a: PageApp) => void): () => void {
       listeners.add(f);
       return () => listeners.delete(f);

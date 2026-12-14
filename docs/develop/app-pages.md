@@ -46,6 +46,7 @@ The manager adds a content policy, Tiffin's styles and `window.tiffin` before an
 | `await tiffin.request(bytes)` | Sends a `Uint8Array` to your app and returns its answer |
 | `await tiffin.request(bytes, { touch: "Show GitHub" })` | The same, while the manager shows "Touch PB1" and your line |
 | `await tiffin.copy(text)` | Copies to the clipboard, and the manager says "Copied" |
+| `await tiffin.save(name, text)` | Saves text as a file, such as a public key: a plain name ending in `.asc`, `.pem`, `.pub` or `.txt`, up to 64 KiB. Older managers don't have it: check `tiffin.save` first |
 | `tiffin.onapp((app) => ...)` | Called when the app's state changes, such as a touch window opening |
 
 - Requests go to your app by app ID and identity; the manager names the target, never the page. Up to

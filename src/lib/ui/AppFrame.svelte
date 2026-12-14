@@ -18,6 +18,9 @@
 
   const MAX_TOUCH_TEXT = 60;
   const MAX_COPY = 4096;
+  const MAX_SAVE = 65536;
+  /** what a page may save: a plain name, and text kinds a computer opens as text */
+  const SAVE_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,59}\.(asc|pem|pub|txt)$/;
   const MAX_IN_FLIGHT = 8;
   /** how long the page's bridge has to answer after its frame loads */
   const PONG_TIMEOUT = 3000;
@@ -141,6 +144,16 @@
     toasts.show("Copied");
   }
 
+  function save(name: unknown, text: unknown): void {
+    if (typeof name !== "string" || !SAVE_NAME.test(name)) throw new Error("save: a file name ending in .asc, .pem, .pub or .txt");
+    if (typeof text !== "string" || text.length > MAX_SAVE) throw new Error("save: text up to 64 KiB");
+    const url = URL.createObjectURL(new Blob([text], { type: "text/plain" }));
+    const a = Object.assign(document.createElement("a"), { href: url, download: name });
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    toasts.show(`Saved ${name}`);
+  }
+
   async function handle(e: MessageEvent) {
     const d = e.data;
     if (!d || typeof d !== "object") return;
@@ -160,6 +173,7 @@
     try {
       if (d.op === "request") answer({ ok: true, value: await request(d.payload, d.touch) });
       else if (d.op === "copy") answer({ ok: true, value: await copy(d.text) });
+      else if (d.op === "save") answer({ ok: true, value: save(d.name, d.text) });
       else answer({ ok: false, error: `Tiffin has no ${String(d.op).slice(0, 20)}` });
     } catch (err) {
       answer({ ok: false, error: message(err) });
