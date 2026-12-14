@@ -1,0 +1,259 @@
+<svg xmlns="http://www.w3.org/2000/svg">
+  <!-- Original artwork for Tiffin's apps. All drawings use a 64 × 64 canvas
+       and the same light from the upper left. AppIcon supplies the coloured tin. -->
+  <defs>
+    <linearGradient id="porcelain" x2=".6" y2="1">
+      <stop stop-color="#fff"/><stop offset=".54" stop-color="#f8fcff"/><stop offset="1" stop-color="#c5d5e0"/>
+    </linearGradient>
+    <linearGradient id="rim" x2=".4" y2="1">
+      <stop stop-color="#fff"/><stop offset=".42" stop-color="#c9d8de"/>
+      <stop offset=".73" stop-color="#849ba8"/><stop offset="1" stop-color="#e4eef0"/>
+    </linearGradient>
+    <linearGradient id="brass" x2=".72" y2="1">
+      <stop stop-color="#fffac2"/><stop offset=".36" stop-color="#ffdc72"/>
+      <stop offset=".53" stop-color="#fff2a1"/><stop offset="1" stop-color="#f2a635"/>
+    </linearGradient>
+    <radialGradient id="amber" cx=".28" cy=".2" r=".82">
+      <stop stop-color="#fffdd5"/><stop offset=".5" stop-color="#ffda59"/><stop offset="1" stop-color="#f79026"/>
+    </radialGradient>
+    <g id="fido">
+      <path d="M32 10Q41 16 53 17V31Q53 49 32 58Q11 49 11 31V17Q23 16 32 10" fill="#6baea0"/>
+      <path d="M32 7Q41 13 53 14V28Q53 46 32 55Q11 46 11 28V14Q23 13 32 7" fill="#fff"/>
+      <path d="M32 11Q41 16 49 17V28Q49 43 32 51Q15 43 15 28V17Q23 16 32 11" fill="#9bd1c5"/>
+      <path d="M32 13Q41 18 49 19V28Q49 43 32 51Q15 43 15 28V19Q23 18 32 13" fill="#eafff8"/>
+      <path d="M32 13Q41 18 49 19V28Q49 43 32 51" fill="#c6eee2"/>
+      <path d="M15 19Q23 18 32 13V24L16 35Q15 32 15 28Z" fill="#fff" opacity=".8"/>
+      <path d="M23 32l6 6 12-13" stroke="white" stroke-width="5.5"/>
+      <path d="M23 30l6 6 12-13" stroke="#03453e" stroke-width="5.5"/>
+      <path d="M23 31l6 6 12-13" stroke="#00856a" stroke-width="4"/>
+    </g>
+
+    <linearGradient id="glass" x2=".3" y2="1">
+      <stop stop-color="#254350"/><stop offset="1" stop-color="#07171d"/>
+    </linearGradient>
+    <g id="ssh">
+      <rect x="6" y="12" width="52" height="43" rx="8" fill="#101a22"/>
+      <rect x="6" y="10" width="52" height="43" rx="8" fill="url(#rim)"/>
+      <rect x="8" y="12" width="48" height="39" rx="6" fill="#0b151d"/>
+      <rect x="9" y="13" width="46" height="10" rx="5" fill="#485d67"/>
+      <path d="M9 18H55V22H9Z" fill="#485d67"/>
+      <path d="M9 24H55V45Q55 50 50 50H14Q9 50 9 45Z" fill="url(#glass)"/>
+      <path d="M9 24H42L12 49Q9 48 9 45Z" fill="white" opacity=".085"/>
+      <circle cx="15" cy="17.5" r="2" fill="#ff8369"/>
+      <circle cx="21.5" cy="17.5" r="2" fill="#ffd46a"/>
+      <circle cx="28" cy="17.5" r="2" fill="#6ff2ae"/>
+      <path d="M17 29l8 7-8 7" stroke="white" stroke-width="4.3"/>
+      <path d="M32 43h12" stroke="#73efb7" stroke-width="4"/>
+    </g>
+
+    <g id="totp">
+      <circle cx="32" cy="34" r="24" fill="#a74213"/>
+      <circle cx="32" cy="32" r="24" fill="#efb87a"/>
+      <circle cx="32" cy="30" r="24" fill="url(#brass)"/>
+      <circle cx="32" cy="30" r="21.5" fill="#bc752e"/>
+      <circle cx="32" cy="31" r="21" fill="#fffaf0"/>
+      <path d="M32 13v3m0 30v3M14 31h3m30 0h3" stroke="#744932" stroke-width="2.4"/>
+      <path d="M23 15.4l1.2 2.1M41 15.4l-1.2 2.1M23 46.6l1.2-2.1M41 46.6l-1.2-2.1
+               M16.4 22l2.1 1.2M47.6 22l-2.1 1.2M16.4 40l2.1-1.2M47.6 40l-2.1-1.2" stroke="#b09b7f" stroke-width="1.7"/>
+      <path d="M24 25l8 7 11-11" stroke="#e0cdc3" stroke-width="4"/>
+      <path d="M24 24l8 7 11-11" stroke="#132f32" stroke-width="4"/>
+      <path d="M32 31l4 14" stroke="#f14916" stroke-width="2"/>
+      <circle cx="32" cy="31" r="3.3" fill="#df4613"/>
+      <circle cx="31.6" cy="30.6" r="1.5" fill="#ffce73"/>
+    </g>
+
+    <g id="age">
+      <path id="key-shape" fill-rule="evenodd" d="M28 29A14.5 14.5 0 1 1 36 37L20 53H10V43H16V37H22V35ZM41 22a4.5 4.5 0 1 0 9 0 4.5 4.5 0 1 0-9 0"/>
+      <use href="#key-shape" y="3" fill="#a7631a"/>
+      <use href="#key-shape" y="1.5" fill="#d48622"/>
+      <use href="#key-shape" fill="url(#brass)" stroke="#fff1aa" stroke-width="1.4"/>
+      <path d="M17 51L32 36" stroke="#fff5c3" stroke-width="3"/>
+      <path d="M17 50L32 35" stroke="#c27a1b" stroke-width="2.5"/>
+      <path d="M29.5 23A12 12 0 0 1 44 12" stroke="#fff8d5" stroke-width="2"/>
+    </g>
+
+    <linearGradient id="ice" x2=".5" y2="1">
+      <stop stop-color="#fff"/><stop offset="1" stop-color="#c9e6ff"/>
+    </linearGradient>
+    <g id="eth">
+      <path d="M32 5L13 32 32 43 51 32Z" fill="url(#ice)"/>
+      <path d="M32 5V43L51 32Z" fill="#a4c7ff"/>
+      <path d="M32 5L42 28 51 32Z" fill="#e0f1ff"/>
+      <path d="M32 5L13 32 22 28Z" fill="white"/>
+      <path d="M13 32L32 23 51 32 32 43Z" fill="#86acf6"/>
+      <path d="M32 23V43L51 32Z" fill="#4265cd"/>
+      <path d="M13 32L32 36 51 32 32 43Z" fill="white" opacity=".32"/>
+      <path d="M13 36L32 58 51 36 32 47Z" fill="white"/>
+      <path d="M32 47V58L51 36Z" fill="#a8d1ff"/>
+    </g>
+    <g id="ethpq">
+      <path d="M32 6L12 29 32 40 52 29Z" fill="#faf6ff"/>
+      <path d="M32 6V40L52 29Z" fill="#bcadff"/>
+      <path d="M32 6L43 25 52 29Z" fill="#ebe5ff"/>
+      <path d="M12 29L32 20 52 29 32 40Z" fill="#b1a0ff"/>
+      <path d="M32 20V40L52 29Z" fill="#7959e6"/>
+      <path d="M10 33L32 45 54 33 32 52Z" fill="url(#brass)"/>
+      <path d="M32 45V52L54 33Z" fill="#f3a330"/>
+      <path d="M13 42L32 55 51 42 32 60Z" fill="#fff"/>
+      <path d="M32 55V60L51 42Z" fill="#b4a1ff"/>
+    </g>
+
+    <g id="nostr">
+      <path d="M16 11a23 23 0 0 0 0 34m32-34a23 23 0 0 1 0 34" stroke="#70278c" stroke-width="4.5"/>
+      <path d="M16 9a23 23 0 0 0 0 34m32-34a23 23 0 0 1 0 34" stroke="#efd3ff" stroke-width="4.5"/>
+      <path d="M22 16a14 14 0 0 0 0 20m20-20a14 14 0 0 1 0 20" stroke="#fff" stroke-width="4"/>
+      <path d="M21 54L32 24 43 54Z" fill="#70278c"/>
+      <path d="M21 54L32 24 43 54H38L32 37 26 54Z" fill="url(#porcelain)"/>
+      <path d="M32 24L43 54H38L32 37Z" fill="#ccbdff"/>
+      <path d="M26 48H38" stroke="#fff" stroke-width="3"/>
+      <path d="M21 54H26M38 54H43" stroke="#e4d7ff" stroke-width="4"/>
+      <circle cx="32" cy="27.5" r="7" fill="#a75230"/>
+      <circle cx="32" cy="26" r="7" fill="url(#amber)"/>
+      <circle cx="30" cy="23.5" r="1.8" fill="#fffce1"/>
+    </g>
+
+    <g id="chip">
+      <rect width="15" height="13" rx="3" fill="url(#brass)" stroke="#be7a21" stroke-width="1"/>
+      <path d="M5 0V13M10 0V13M0 4H5M0 9H5M10 4H15M10 9H15" stroke="#ad7120" stroke-width="1"/>
+    </g>
+    <g id="openpgp">
+      <g transform="rotate(-9 32 32)">
+        <rect x="7" y="16" width="50" height="36" rx="6" fill="#07405a"/>
+        <rect x="7" y="14" width="50" height="36" rx="6" fill="#84c9d4"/>
+        <rect x="7" y="12" width="50" height="36" rx="6" fill="url(#porcelain)"/>
+        <path d="M7 21H57V27H7Z" fill="#21b8b2"/>
+        <use href="#chip" x="13" y="24"/>
+        <path d="M14 42h12" stroke="#719eab" stroke-width="2.5"/>
+      </g>
+      <path d="M36 35V29a8 8 0 0 1 16 0V35" stroke="#285164" stroke-width="6"/>
+      <path d="M36 35V29a8 8 0 0 1 16 0V35" stroke="url(#rim)" stroke-width="3.5"/>
+      <rect x="31" y="33" width="26" height="22" rx="5" fill="#99511e"/>
+      <rect x="31" y="31" width="26" height="21" rx="5" fill="url(#brass)" stroke="#ffe897"/>
+      <path d="M44 41v5" stroke="#673b22" stroke-width="3.5"/>
+      <circle cx="44" cy="40" r="3.5" fill="#673b22"/>
+    </g>
+    <g id="piv">
+      <rect x="13" y="12" width="38" height="46" rx="6" fill="#1e293c"/>
+      <rect x="13" y="10" width="38" height="46" rx="6" fill="#9eb2c2"/>
+      <rect x="13" y="8" width="38" height="46" rx="6" fill="url(#porcelain)"/>
+      <path d="M13 18V14Q13 8 19 8H45Q51 8 51 14V18Z" fill="#80d7ec"/>
+      <rect x="25" y="11" width="14" height="4" rx="2" fill="#334155"/>
+      <circle cx="32" cy="26.5" r="6" fill="#405574"/>
+      <path d="M21 40Q22 33 32 33T43 40Z" fill="#405574"/>
+      <use href="#chip" transform="translate(18 42) scale(.73)"/>
+      <path d="M34 44h12m-12 5h8" stroke="#8495aa" stroke-width="2.5"/>
+    </g>
+
+    <g id="key-row">
+      <rect width="5.6" height="5.6" rx="1.2"/><rect x="7.4" width="5.6" height="5.6" rx="1.2"/>
+      <rect x="14.8" width="5.6" height="5.6" rx="1.2"/><rect x="22.2" width="5.6" height="5.6" rx="1.2"/>
+      <rect x="29.6" width="5.6" height="5.6" rx="1.2"/><rect x="37" width="5.6" height="5.6" rx="1.2"/>
+    </g>
+    <g id="keycaps">
+      <use href="#key-row" x="10.7" y="20"/>
+      <use href="#key-row" x="10.7" y="28.3"/>
+      <rect x="10.7" y="36.6" width="8" height="5.6" rx="1.5"/>
+      <rect x="45.3" y="36.6" width="8" height="5.6" rx="1.5"/>
+    </g>
+    <g id="typer">
+      <rect x="6" y="19" width="52" height="32" rx="7" fill="#733107"/>
+      <rect x="6" y="17" width="52" height="32" rx="7" fill="#e1ae76"/>
+      <rect x="6" y="15" width="52" height="32" rx="7" fill="#fff5da"/>
+      <rect x="9" y="18.5" width="46" height="26" rx="3" fill="#824016"/>
+      <use href="#keycaps" y="1.5" fill="#c58755"/>
+      <use href="#keycaps" fill="#fff4dd"/>
+      <rect x="20.5" y="38" width="23" height="5.6" rx="1.5" fill="#e36418"/>
+      <rect x="20.5" y="36.6" width="23" height="5.6" rx="1.5" fill="url(#brass)"/>
+    </g>
+
+    <radialGradient id="shell" cx=".28" cy=".25" r=".82">
+      <stop stop-color="#fff"/><stop offset=".58" stop-color="#fff2f4"/><stop offset="1" stop-color="#e4a4b9"/>
+    </radialGradient>
+    <g id="mouse">
+      <g transform="rotate(18 32 32)">
+        <rect x="17" y="11" width="30" height="46" rx="15" fill="#78113c"/>
+        <rect x="17" y="9" width="30" height="46" rx="15" fill="#bf6381"/>
+        <rect x="17" y="7" width="30" height="46" rx="15" fill="url(#shell)"/>
+        <path d="M17 27Q32 30 47 27M32 7V28" stroke="#c5859a" stroke-width="1.8"/>
+        <rect x="28" y="12" width="8" height="13" rx="4" fill="#952049"/>
+        <rect x="29.5" y="12.5" width="5" height="10" rx="2.5" fill="#ff5381"/>
+        <path d="M31 15v4" stroke="#ffbbce" stroke-width="1.6"/>
+        <path d="M20 31v6q0 7 6 10" stroke="#fff" stroke-width="2"/>
+      </g>
+    </g>
+    <g id="media">
+      <circle cx="32" cy="34" r="24" fill="#371279"/>
+      <circle cx="32" cy="32" r="24" fill="#9680dc"/>
+      <circle cx="32" cy="30" r="24" fill="url(#rim)"/>
+      <circle cx="32" cy="30" r="21.5" fill="#7e6aae"/>
+      <circle cx="32" cy="31" r="20.5" fill="url(#porcelain)"/>
+      <path d="M26 21L42 31 26 41Z" fill="#481493" stroke="#481493" stroke-width="4"/>
+      <path d="M26 23L40 32 26 41Z" fill="#8951f2" stroke="#8951f2" stroke-width="2"/>
+      <path d="M26 23L40 32 26 32Z" fill="#a977ff"/>
+    </g>
+
+    <g id="passwords">
+      <rect x="9" y="10" width="46" height="46" rx="9" fill="#10396c"/>
+      <rect x="9" y="9" width="46" height="45" rx="9" fill="#92b6d6"/>
+      <rect x="9" y="8" width="46" height="43" rx="9" fill="#f3faff"/>
+      <rect x="13" y="12" width="38" height="35" rx="6" fill="#d8e9f8" stroke="#90afce" stroke-width="1.5"/>
+      <path d="M12 19v5m0 11v5" stroke="#4878a8" stroke-width="5"/>
+      <path d="M11 18v5m0 11v5" stroke="#abcde9" stroke-width="3"/>
+      <circle cx="32" cy="31" r="15" fill="#8daecb"/>
+      <circle cx="32" cy="29.5" r="15" fill="#173955"/>
+      <path d="M32 17.5v2" transform="rotate(0 32 29.5)" stroke="#cbe2f6" stroke-width="1.5"/>
+      <path d="M32 17.5v2" transform="rotate(30 32 29.5)" stroke="#cbe2f6" stroke-width="1.5"/>
+      <path d="M32 17.5v2" transform="rotate(60 32 29.5)" stroke="#cbe2f6" stroke-width="1.5"/>
+      <path d="M32 17.5v2" transform="rotate(90 32 29.5)" stroke="#cbe2f6" stroke-width="1.5"/>
+      <path d="M32 17.5v2" transform="rotate(120 32 29.5)" stroke="#cbe2f6" stroke-width="1.5"/>
+      <path d="M32 17.5v2" transform="rotate(150 32 29.5)" stroke="#cbe2f6" stroke-width="1.5"/>
+      <path d="M32 17.5v2" transform="rotate(180 32 29.5)" stroke="#cbe2f6" stroke-width="1.5"/>
+      <path d="M32 17.5v2" transform="rotate(210 32 29.5)" stroke="#cbe2f6" stroke-width="1.5"/>
+      <path d="M32 17.5v2" transform="rotate(240 32 29.5)" stroke="#cbe2f6" stroke-width="1.5"/>
+      <path d="M32 17.5v2" transform="rotate(270 32 29.5)" stroke="#cbe2f6" stroke-width="1.5"/>
+      <path d="M32 17.5v2" transform="rotate(300 32 29.5)" stroke="#cbe2f6" stroke-width="1.5"/>
+      <path d="M32 17.5v2" transform="rotate(330 32 29.5)" stroke="#cbe2f6" stroke-width="1.5"/>
+      <circle cx="32" cy="30.5" r="8" fill="#8bb1d5"/>
+      <circle cx="32" cy="28.5" r="8" fill="#fff"/>
+      <path d="M32 28.5l4-5" stroke="#2365ac" stroke-width="2.8"/>
+    </g>
+    <g id="dice">
+      <g transform="rotate(-10 32 32)">
+        <path d="M28 8q4-2 8 0l15 8q3 1.5 3 6v20q0 3-3 5L36 56q-4 2-8 0L13 47q-3-2-3-5V22q0-4.5 3-6Z" fill="#fffaf0"/>
+        <path d="M10 21q0-3 3-1l16 9q3 1.6 3 5v23q-2 0-4-1L13 47q-3-2-3-5Z" fill="#ffe1c9"/>
+        <path d="M54 21q0-3-3-1l-16 9q-3 1.6-3 5v23q2 0 4-1l15-9q3-2 3-5Z" fill="#efb59b"/>
+        <ellipse cx="32" cy="17.5" rx="5.6" ry="3.6" fill="#d64129"/>
+        <g transform="translate(21 38) skewY(29)" fill="#b33324">
+          <ellipse cx="-5" cy="-6" rx="2.6" ry="3"/>
+          <ellipse cx="5" cy="-6" rx="2.6" ry="3"/>
+          <ellipse cx="0" cy="0" rx="2.6" ry="3"/>
+          <ellipse cx="-5" cy="6" rx="2.6" ry="3"/>
+          <ellipse cx="5" cy="6" rx="2.6" ry="3"/>
+        </g>
+        <g transform="translate(43 38) skewY(-29)" fill="#932817">
+          <ellipse cx="-5" cy="-6" rx="2.6" ry="3"/>
+          <ellipse cx="0" cy="0" rx="2.6" ry="3"/>
+          <ellipse cx="5" cy="6" rx="2.6" ry="3"/>
+        </g>
+      </g>
+    </g>
+    <g id="blackjack">
+      <g transform="rotate(-16 24 32)">
+        <rect x="10" y="12" width="29" height="41" rx="4" fill="#ddb89b"/>
+        <rect x="10" y="10" width="29" height="41" rx="4" fill="#fff4e1"/>
+        <path d="M19 16l6 9-6 9-6-9z" fill="#da3b25"/>
+      </g>
+      <g transform="rotate(13 39 34)">
+        <rect x="23" y="13" width="30" height="42" rx="4" fill="#153d32" opacity=".25"/>
+        <rect x="24" y="12" width="30" height="42" rx="4" fill="#c2d7cf"/>
+        <rect x="24" y="10" width="30" height="42" rx="4" fill="white" stroke="#d6e5de"/>
+        <path d="M28 21l2.5-7 2.5 7m-4-2h3" stroke="#172c2a" stroke-width="1.8"/>
+        <path d="M39 21c-3 5-10 8-10 14 0 5 5.5 7 9 3q-.5 4-4 6h10q-3.5-2-4-6c3.5 4 9 2 9-3 0-6-7-9-10-14Z" fill="#172c2a"/>
+      </g>
+    </g>
+    <g id="hello">
+      <path d="M10 15h44v30H33L20 54v-9H10z" fill="white" stroke="white" stroke-width="4"/>
+      <path d="M24 25v3m16-3v3m-14 7q6 6 12 0" stroke="#754c17" stroke-width="3.5"/>
+    </g>
+  </defs>
+</svg>
