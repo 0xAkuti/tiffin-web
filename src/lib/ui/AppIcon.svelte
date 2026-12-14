@@ -1,23 +1,18 @@
 <script lang="ts">
   import sheet from "./app-icons.svg?url&no-inline";
-  import { appArt } from "./appArt";
-  import { shownColor, shownIcon } from "../tiffin/icon";
+  import { appAppearance } from "./appArt";
+  import { shownIcon } from "../tiffin/icon";
 
   // `icon` and `color`: the developer's own (host.json, or an index entry), for apps without
   // Tiffin's drawings; shown only if they keep to the icon rules (tiffin/icon.ts)
   let { appId, devKey, title, size = 48, icon = null, color = null }:
     { appId: string; devKey: string; title: string; size?: number; icon?: string | null; color?: string | null } = $props();
-  const art = $derived(appArt(appId, devKey));
+  const { art, paint } = $derived(appAppearance(appId, devKey, color));
   const own = $derived(art ? null : shownIcon(icon));
   const ownSrc = $derived(own ? `data:image/svg+xml;charset=utf-8,${encodeURIComponent(own)}` : null);
-  function fallback(s: string) {
-    let n = 0;
-    for (const c of s) n = (n * 31 + c.charCodeAt(0)) >>> 0;
-    return `oklch(0.52 0.13 ${n % 360})`;
-  }
 </script>
 
-<span class="tin" style:--paint={art?.color ?? shownColor(color) ?? fallback(devKey.toLowerCase().slice(0, 16) + appId)} style:--s={size+"px"} aria-hidden="true">
+<span class="tin" style:--paint={paint} style:--s={size+"px"} aria-hidden="true">
   {#if art}
     <svg viewBox="0 0 64 64" fill="none" stroke-linecap="round" stroke-linejoin="round">
       <use href={sheet + "#" + art.name} />

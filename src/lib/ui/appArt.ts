@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { isTiffinKey } from "../tiffin/official";
+import { shownColor } from "../tiffin/icon";
 
 export const categories = ["Sign-in & keys", "Wallets & identity", "Games", "Other"] as const;
 type Art = { color: string; category: typeof categories[number] };
@@ -30,4 +31,15 @@ export function appArt(id: string | null, developer: string) {
   if (!id?.startsWith(prefix) || !isTiffinKey(developer)) return null;
   const name = id.slice(prefix.length) as keyof typeof art;
   return Object.hasOwn(art, name) ? { name, ...art[name] } : null;
+}
+
+// Keep the launcher and usage bars in sync, even when the device supplies
+// only the first eight bytes of the developer key.
+export function appAppearance(appId: string, devKey: string, color?: string | null) {
+  const art = appArt(appId, devKey);
+  const paint = art?.color ?? shownColor(color);
+  if (paint) return { art, paint };
+  let n = 0;
+  for (const c of devKey.toLowerCase().slice(0, 16) + appId) n = (n * 31 + c.charCodeAt(0)) >>> 0;
+  return { art, paint: `oklch(0.52 0.13 ${n % 360})` };
 }

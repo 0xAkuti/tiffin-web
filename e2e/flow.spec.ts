@@ -267,6 +267,11 @@ test("pair, set up, install, use apps", async ({ page }) => {
   await page.waitForTimeout(200);
   await page.getByRole("button", { name: /^Authenticator: / }).last().hover();
   await expect(page.getByRole("tooltip")).toContainText("Authenticator");
+  const paint = await page.getByRole("tooltip").locator(".tin").evaluate((el) => getComputedStyle(el).getPropertyValue("--paint"));
+  expect(paint).toBeTruthy();
+  for (const part of await page.getByRole("button", { name: /^Authenticator: / }).all()) {
+    await expect(part).toHaveCSS("--paint", paint);
+  }
   await shot(page, "11b-usage");
 
   // remove age keys: it keeps no data here, so nothing to delete

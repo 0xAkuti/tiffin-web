@@ -140,10 +140,9 @@ function hostFor(rec: prefs.InstalledRecord | undefined, identityPrefix: string,
   return h && h.identity.slice(0, 16) === identityPrefix && h.app_version === version ? h : null;
 }
 
-export interface UsageRow {
-  key: string;
-  title: string;
-  place: Place;
+export interface UsageRow extends Pick<AppView, "key" | "title" | "place" | "appId" | "devKey"> {
+  icon?: string;
+  color?: string;
   /** RAM it holds now (running), bytes */
   ram: number | null;
   /** the most RAM it may take (running, with a declared limit): the rest is kept for it */
@@ -596,6 +595,10 @@ export class Tiffin {
         key: a.key,
         title: a.title,
         place: a.place,
+        appId: a.appId,
+        devKey: a.devKey,
+        icon: a.host?.icon,
+        color: a.host?.color,
         ram: a.state === "running" ? a.ram : null,
         ramLimit: a.state === "running" ? a.ramLimit : null,
         stored: u.apps[a.key] ?? 0,

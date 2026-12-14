@@ -5,6 +5,8 @@
   // new app could be given, as the Dabao counts it.
   import type { UsageView } from "../tiffin/core";
   import { size } from "../format";
+  import AppIcon from "./AppIcon.svelte";
+  import { appAppearance } from "./appArt";
   import Icon from "./Icon.svelte";
 
   let { usage, compact = false }: { usage: UsageView; compact?: boolean } = $props();
@@ -15,14 +17,16 @@
     group: string;
     title: string;
     bytes: number;
-    tone: string;
+    tone: "fw" | "orphan" | "app";
+    app?: (typeof apps)[number];
     /** kept for it, not taken yet */
     held?: boolean;
     lines: string[];
   }
 
-  const apps = $derived(usage.rows.filter((r) => r.place !== "firmware"));
-  const tone = (key: string) => `c${apps.findIndex((r) => r.key === key) % 6}`;
+  const apps = $derived(usage.rows
+    .filter((r) => r.place !== "firmware")
+    .map((r) => ({ ...r, paint: appAppearance(r.appId, r.devKey, r.color).paint })));
   const builtIn = $derived(usage.rows.filter((r) => r.place === "firmware"));
   const builtInRam = $derived(builtIn.reduce((n, r) => n + (r.ram ?? 0), 0));
   const place = (r: (typeof apps)[number]) =>
@@ -36,23 +40,27 @@
     const room = Math.min(usage.room ?? Math.max(free - held, 0), free);
     // free pages the system keeps for itself, beyond what's kept for the apps
     const reserve = Math.max(free - held - room, 0);
+    function allocation(used: Part, reserved: number): Part[] {
+      if (!reserved) return [used];
+      return [used, { ...used, key: `${used.key}:held`, bytes: reserved, held: true }];
+    }
     const parts: Part[] = [
-      {
+      ...allocation({
         key: "fw",
         group: "fw",
         title: "Firmware",
-        bytes: usage.system + builtInRam + reserve,
+        bytes: usage.system + builtInRam,
         tone: "fw",
         lines: [
           `The system and its services ${size(usage.system)}`,
-          ...(reserve ? [`Kept free for the system ${size(reserve)}`] : []),
+          ...(reserve ? [`Reserved ${size(reserve)}`] : []),
           ...builtIn.map((r) => `${r.title} (built in) ${size(r.ram)}`),
         ],
-      },
+      }, reserve),
       ...running.flatMap((r) => {
-        const lines = [`Using ${size(r.ram)}`, ...(heldFor(r) ? [`Up to ${size(r.ramLimit)} kept for it`] : []), place(r)];
-        const used = { key: r.key, group: r.key, title: r.title, bytes: r.ram!, tone: tone(r.key), lines };
-        return heldFor(r) ? [used, { ...used, key: `${r.key}:held`, bytes: heldFor(r), held: true }] : [used];
+        const reserved = heldFor(r);
+        const lines = reserved ? [`Using ${size(r.ram)}`, `Reserved ${size(reserved)}`, place(r)] : [place(r)];
+        return allocation({ key: r.key, group: r.key, title: r.title, bytes: r.ram!, tone: "app", app: r, lines }, reserved);
       }),
     ];
     return { total, used: total - room, free: room, parts };
@@ -69,8 +77,9 @@
           group: r.key,
           title: r.title,
           bytes: r.stored + r.data,
-          tone: tone(r.key),
-          lines: [`App ${size(r.stored)}`, ...(r.data ? [`Data ${size(r.data)}`] : []), place(r)],
+          tone: "app" as const,
+          app: r,
+          lines: r.data ? [`App ${size(r.stored)}`, `Data ${size(r.data)}`, place(r)] : [place(r)],
         })),
     ];
     const left = usage.orphans.reduce((n, o) => n + o.data, 0);
@@ -82,7 +91,8 @@
 
   // the part whose details show: by bar and key
   // placed by the window (position: fixed), so the card around the bars can't clip it
-  let shown = $state<{ bar: string; key: string; group: string; x: number; y: number } | null>(null);
+  let shown = $state<{ bar: string; key: string; group: string; x: number; top: number; bottom: number } | null>(null);
+  let tipHeight = $state(0);
 
   // it would stay put while the page scrolls under it
   $effect(() => {
@@ -95,7 +105,7 @@
     const el = e.currentTarget as HTMLElement;
     const r = el.getBoundingClientRect();
     const x = Math.min(Math.max(r.left + r.width / 2, 130), window.innerWidth - 130);
-    shown = { bar, key: p.key, group: p.group, x, y: r.top };
+    shown = { bar, key: p.key, group: p.group, x, top: r.top, bottom: r.bottom };
   }
 
   const pct = (n: number, total: number) => (100 * n) / Math.max(total, 1);
@@ -111,15 +121,16 @@
       <div class="bar" role="group" aria-label="{name}: {size(b.used)} of {size(b.total)} used">
         {#each b.parts.filter((p) => p.bytes > 0) as p (p.key)}
           {#if compact}
-            <span class="part {p.tone}" class:held={p.held} style="flex-basis:{pct(p.bytes, b.total)}%"></span>
+            <span class="part {p.tone}" class:held={p.held} style:--paint={p.app?.paint} style="flex-basis:{pct(p.bytes, b.total)}%"></span>
           {:else}
           <button
             type="button"
             class="part {p.tone}"
             class:held={p.held}
-            class:on={shown?.bar === name && shown.group === p.group}
+            class:on={shown?.group === p.group}
+            style:--paint={p.app?.paint}
             style="flex-basis:{pct(p.bytes, b.total)}%"
-            aria-label="{p.title}: {p.held ? 'kept for it ' : ''}{size(p.bytes)}"
+            aria-label="{p.title}: {p.held ? 'reserved ' : ''}{size(p.bytes)}"
             onpointerenter={(e) => show(name, p, e)}
             onpointerleave={() => (shown = null)}
             onfocus={(e) => show(name, p, e)}
@@ -133,8 +144,17 @@
       {#if shown?.bar === name}
         {@const p = b.parts.find((x) => x.key === shown?.key)}
         {#if p}
-          <div class="tip" style="left:{shown.x}px; top:{shown.y}px" role="tooltip">
-            <span class="tip-title"><i class={p.tone}></i>{p.title}<span class="tip-size">{size(b.parts.filter((x) => x.group === p.group && !x.held).reduce((n, x) => n + x.bytes, 0))}</span></span>
+          {@const below = shown.top < tipHeight + 12}
+          <div class="tip" class:below bind:offsetHeight={tipHeight} style="left:{shown.x}px; top:{below ? shown.bottom : shown.top}px" role="tooltip">
+            <span class="tip-title">
+              {#if p.app}
+                <AppIcon appId={p.app.appId} devKey={p.app.devKey} title={p.title} icon={p.app.icon} color={p.app.color} size={26} />
+              {:else}
+                <i class={p.tone}></i>
+              {/if}
+              {p.title}
+              <span class="tip-size">{size(b.parts.filter((x) => x.group === p.group).reduce((n, x) => n + x.bytes, 0))}</span>
+            </span>
             {#each p.lines as l (l)}<span>{l}</span>{/each}
           </div>
         {/if}
@@ -149,8 +169,10 @@
   {#if !compact}
   <div class="legend">
     <span><i class="fw"></i>Firmware</span>
-    {#each apps as r (r.key)}<span><i class={tone(r.key)}></i>{r.title}</span>{/each}
-    {#if memory.parts.some((p) => p.held)}<span><i class="held"></i>Kept for running apps</span>{/if}
+    {#each apps as r (r.key)}
+      <span class:on={shown?.group === r.key}><i class="app" style:--paint={r.paint}></i>{r.title}</span>
+    {/each}
+    {#if memory.parts.some((p) => p.held)}<span><i class="held"></i>Reserved</span>{/if}
     {#if usage.orphans.length}<span><i class="orphan"></i>Removed apps' data</span>{/if}
     <span><i class="free"></i>Free</span>
   </div>
@@ -178,9 +200,7 @@
   .usage:not(.compact) .bar { height: 16px; }
   .usage:not(.compact) .head { font-variant-numeric: tabular-nums; gap: 4px 8px; }
   .usage:not(.compact) .part:is(button) { cursor: help; }
-  .legend span {
-    min-width: 0;
-  }
+  .legend span.on { color: var(--ink); }
   .compact { gap: 14px; padding: 0; }
   .compact .head { font-size: .82rem; gap: 3px 8px; margin-bottom: 6px; }
   .compact .bar { height: 8px; }
@@ -224,7 +244,6 @@
   .part.free {
     flex-grow: 1;
     min-width: 0;
-    background: var(--surface-3);
   }
   .part.on,
   .part:focus-visible {
@@ -235,8 +254,10 @@
     position: fixed;
     transform: translate(-50%, calc(-100% - 8px));
     z-index: 5;
-    min-width: 160px;
-    max-width: 240px;
+    width: max-content;
+    min-width: 192px;
+    max-width: min(240px, 94vw);
+    overflow-wrap: anywhere;
     padding: 8px 11px;
     border-radius: var(--r);
     background: var(--ink);
@@ -248,13 +269,16 @@
     pointer-events: none;
     box-shadow: var(--shadow-lg);
   }
+  .tip.below { transform: translate(-50%, 8px); }
   .tip-size {
+    white-space: nowrap;
     margin-left: auto;
     padding-left: 12px;
     font-weight: 500;
     opacity: 0.75;
   }
   .tip-title {
+    margin-bottom: 4px;
     font-weight: 600;
     display: flex;
     align-items: center;
@@ -268,6 +292,7 @@
     color: var(--ink-3);
   }
   .legend span {
+    min-width: 0;
     display: flex;
     align-items: center;
     gap: 6px;
@@ -279,8 +304,11 @@
     display: inline-block;
     flex: none;
   }
-  .fw {
-    background: var(--ink-3);
+  .fw { background: var(--ink-3); }
+  .app {
+    /* Keep dark tins such as SSH visible against a dark track. */
+    background: light-dark(var(--paint), color-mix(in srgb, var(--paint) 78%, white));
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 15%, transparent);
   }
   .free {
     background: var(--surface-3);
@@ -291,30 +319,9 @@
   .orphan {
     background: repeating-linear-gradient(135deg, var(--warn) 0 3px, var(--warn-soft) 3px 6px);
   }
-  /* an app's colour, striped and faint: kept for it, not taken */
-  .part.held {
-    opacity: 0.45;
-    background-image: repeating-linear-gradient(135deg, transparent 0 3px, oklch(0 0 0 / 0.4) 3px 6px);
+  /* The stripe keeps the underlying app or firmware colour visible. */
+  .part.held, i.held {
+    background-image: repeating-linear-gradient(135deg, transparent 0 3px, color-mix(in srgb, var(--surface) 72%, transparent) 3px 6px);
   }
-  i.held {
-    background: repeating-linear-gradient(135deg, var(--ink-3) 0 2px, var(--surface-3) 2px 4px);
-  }
-  .c0 {
-    background: var(--brand);
-  }
-  .c1 {
-    background: oklch(0.62 0.13 250);
-  }
-  .c2 {
-    background: oklch(0.68 0.14 150);
-  }
-  .c3 {
-    background: oklch(0.62 0.17 320);
-  }
-  .c4 {
-    background: oklch(0.72 0.14 70);
-  }
-  .c5 {
-    background: oklch(0.6 0.14 200);
-  }
+  i.held { background-color: var(--ink-3); }
 </style>
