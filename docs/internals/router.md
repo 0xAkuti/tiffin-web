@@ -31,7 +31,9 @@ until the next boot.
 
 Installs are checked against the same rules before the touch: a conflict is `UsbTaken` from the
 store, no room is the manager's `ST_USB_NO_ROOM`, so the order of the store never decides who loses
-an interface.
+an interface. The room checked is a release build's (`usbif::FREE_RELEASE`), on bench builds too:
+both run the same store, so a bench build takes what a release build takes and its console leaves
+more off (firmware 2026.12.14.1).
 
 `services/usb-bao1x/src/usbif.rs` holds the interfaces. An app reaches a HID interface or the
 Ledger channel with `UsbRecv` and `UsbSend` by its declaration index, and its applets with

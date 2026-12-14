@@ -67,7 +67,7 @@ they act on the computer as the user would. Keyboard and mouse reports also need
   given AID (or one that starts it). Installing a second one is refused.
 - **Room.** The Dabao has four endpoint numbers. The router takes one, a bench build's console two,
   each HID interface one, and the smart card reader one for all applets. An install that doesn't
-  fit is refused.
+  fit a release build is refused. A bench build takes the same apps and leaves some interfaces off.
 - **After a reconnect.** The Dabao sets up its interfaces at start. Install the app, then unplug the
   Dabao and plug it back in. An app loaded only until restart gets none.
 

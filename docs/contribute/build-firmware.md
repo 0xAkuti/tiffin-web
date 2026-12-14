@@ -49,6 +49,8 @@ bundle one.
 
    Both profiles build their USB interfaces from the installed apps' declarations. A bench build
    has room for one app interface, as its console takes two endpoints; a release build for three.
+   Installs are checked against a release build's room, so a bench build takes the same apps and
+   leaves the interfaces that don't fit off.
    Install [Ethereum](/docs/apps/ethereum/) and reconnect to test Ledger support. The console
    follows the apps' interfaces; on a bridge host install the current `bridge/99-dabao.rules`,
    which finds it under every device ID the Dabao may have.
