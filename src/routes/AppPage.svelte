@@ -4,6 +4,7 @@
   import { href, go } from "../lib/router.svelte";
 
   import { Package, linkText } from "../lib/tiffin/package";
+  import type { AppView } from "../lib/tiffin/core";
   import { AGE_APP_ID } from "../lib/tiffin/age";
   import { readFile, kib, minutes } from "../lib/format";
   import AppIcon from "../lib/ui/AppIcon.svelte";
@@ -30,7 +31,14 @@
 
   let { key }: { key: string } = $props();
 
-  const a = $derived(session.snapshot?.apps.find((x) => x.key === key) ?? null);
+  let installing = $state(false);
+  // while it's being updated the Dabao may not list it for a moment: keep showing it
+  let seen: AppView | null = null;
+  const a = $derived.by(() => {
+    const found = session.snapshot?.apps.find((x) => x.key === key) ?? null;
+    if (found) seen = found;
+    return found ?? (installing && seen?.key === key ? seen : null);
+  });
   const update = $derived(a ? catalog.updateFor(a) : undefined);
   const website = $derived(a && a.place !== "firmware" ? catalog.website(a.appId, a.devKey) : null);
   const dev = $derived(a?.devKey ? catalog.developer(a.devKey, a.host?.developer ?? "") : null);
@@ -52,7 +60,6 @@
     );
   });
   let busy = $state(false);
-  let installing = $state(false);
   let fileInput: HTMLInputElement | undefined = $state();
   let learnPkg = $state<Package | null>(null);
 
@@ -279,8 +286,9 @@
     {/snippet}
   </Dialog>
 
-  <InstallDialog bind:open={installing} entry={learnPkg ? null : (update ?? null)} pkg={learnPkg} onclose={() => (learnPkg = null)} />
 {/if}
+
+<InstallDialog bind:open={installing} entry={learnPkg ? null : (update ?? null)} pkg={learnPkg} onclose={() => (learnPkg = null)} />
 
 <style>
 

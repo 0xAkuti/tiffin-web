@@ -77,6 +77,7 @@
 
   async function install(keep: boolean) {
     if (!p || busy) return;
+    const chosen = p;
     keptIt = keep;
     try {
       if (keep && !session.snapshot?.paired) {
@@ -86,15 +87,17 @@
       phase = "installing";
       done = 0;
       total = p.image.length + (keep ? p.hostPart().length : 0);
-      await session.tiffin.install(p, {
-        keep,
-        website,
-        source: entry ? entry.name : null,
-        progress: (d, t) => {
-          done = d;
-          total = t;
-        },
-      });
+      await session.during(() =>
+        session.tiffin.install(chosen, {
+          keep,
+          website,
+          source: entry ? entry.name : null,
+          progress: (d, t) => {
+            done = d;
+            total = t;
+          },
+        }),
+      );
       session.stoppedHere.delete(hex(p.identity.slice(0, 8)));
       await session.refresh();
       phase = "done";

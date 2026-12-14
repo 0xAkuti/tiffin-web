@@ -24,6 +24,9 @@ class Session {
   /** apps this page stopped (until restart): not "starting" */
   stoppedHere = new Set<string>();
   label = $state("");
+  /** changes in progress (an install): no refresh nobody asked for until they end, since the
+   * Dabao may show an app half-replaced */
+  private busy = 0;
 
   private transport: Transport | null = null;
   private device: HIDDevice | null = null;
@@ -176,6 +179,16 @@ class Session {
     if (this.starting || (waiting && this.connected)) this.soon = setTimeout(() => this.quietRefresh(), this.starting ? 1500 : 10_000);
   }
 
+  /** Runs `f` with no quiet refresh in between. */
+  async during<T>(f: () => Promise<T>): Promise<T> {
+    this.busy++;
+    try {
+      return await f();
+    } finally {
+      this.busy--;
+    }
+  }
+
   /** An installed app that hasn't started yet, just after connecting. */
   isStarting(a: AppView): boolean {
     return this.starting && a.state === "idle" && !this.stoppedHere.has(a.key);
@@ -183,7 +196,7 @@ class Session {
 
   /** A refresh nobody asked for: only when it can't get in the way. */
   private quietRefresh() {
-    if (this.connected && !this.loading && !this.touch && document.visibilityState === "visible") void this.refresh();
+    if (this.connected && !this.loading && !this.busy && !this.touch && document.visibilityState === "visible") void this.refresh();
   }
 }
 
