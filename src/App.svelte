@@ -100,8 +100,8 @@
         </nav>
       {/if}
       <nav class="foot" aria-label="Help and settings">
-        <Appearance expanded />
         <a href={docsUrl()} target="_blank" rel="noopener"><Icon name="book" /> Docs</a>
+        <Appearance />
       </nav>
       <a class="device" href={href("dabao")} class:on={r.name === "dabao"} aria-current={r.name === "dabao" ? "page" : undefined}>
         <Illustration name="board" size={35} />
@@ -304,8 +304,7 @@
   kbd { font: 500 11px var(--mono); margin-left: auto; }
   .mobile-find { margin-left: auto; margin-right: 8px; }
   .nav,
-  .applist,
-  .foot {
+  .applist {
     display: flex;
     flex-direction: column;
     gap: 4px;
@@ -356,6 +355,9 @@
     white-space: nowrap;
   }
   .foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
     margin-top: auto;
     padding-bottom: 4px;
   }
