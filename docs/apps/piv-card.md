@@ -15,7 +15,7 @@ itself, so it works with no setup tool:
 | 9C | Signature | Signing documents and email | Before every signature |
 | 9D | Key management | Decryption (ECDH) | Once per session |
 
-Every use of a key also needs a touch of PB1. The keys come from the Dabao's recovery phrase.
+Every use of a key also needs a touch of PB1 (or an [unlock](#limits)). The keys come from the Dabao's recovery phrase.
 
 ## Before you begin
 
@@ -60,5 +60,7 @@ command YubiKeys have (`FB`) makes new keys and certificates, with the default P
 
 - P-256 only. There's no management key, so you can't generate keys or load your own certificates:
   the card's keys and certificates are its own.
-- One touch per use. The app never unlocks for 5 minutes.
+- A tap of PB1 approves one use. Holding PB1 for 2 seconds also unlocks the app for 5 minutes:
+  uses then need no touch (still the PIN). `tiffin list` shows it; `tiffin lock` or a touch of PC1
+  ends it.
 - Tested with OpenSC, OpenSSL and OpenSSH on Linux.

@@ -14,7 +14,7 @@ any other. It holds three keys, made on the Dabao:
 | Decryption | Curve25519 | `gpg --decrypt` |
 | Authentication | Ed25519 | SSH, through `gpg-agent` |
 
-Every use of a key needs the PIN and a touch of PB1. The keys come from the Dabao's recovery phrase,
+Every use of a key needs the PIN and a touch of PB1 (or an [unlock](#limits)). The keys come from the Dabao's recovery phrase,
 so a [backup](/docs/use/backup/) brings them back.
 
 ## Before you begin
@@ -76,5 +76,7 @@ makes **new** keys. The old ones don't come back, so keep what you encrypted to 
 ## Limits
 
 - No RSA or NIST curves, and no key import: the Dabao makes every key.
-- One touch per use. The app never unlocks for 5 minutes.
+- A tap of PB1 approves one use. Holding PB1 for 2 seconds also unlocks the app for 5 minutes:
+  uses then need no touch (still the PIN). `tiffin list` shows it; `tiffin lock` or a touch of PC1
+  ends it.
 - Tested with GnuPG 2.4 and OpenSSH on Linux.
