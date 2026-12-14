@@ -2,7 +2,7 @@
 title: Ethereum PQ
 description: A post-quantum leanSPHINCS key for an Ethereum smart account, used from the browser or the CLI.
 sidebar:
-  order: 7
+  order: 7.5
 ---
 
 The Ethereum PQ app (`ethpq`) holds a **leanSPHINCS** key and signs with it after a touch. leanSPHINCS
@@ -12,6 +12,11 @@ nothing but Keccak-256, so a quantum computer has nothing to break.
 The key controls a **smart account**: a contract that checks leanSPHINCS signatures, such as
 ethlabs-org/PQAI-Accounts' `SimpleSphincsAccount` (ERC-4337), on any EVM chain. The account has no
 elliptic-curve key at all.
+
+:::note
+[PQ Account](/docs/apps/pq-account/) follows the Ethereum Foundation's ethereum/lean-sphincs, with
+smaller signatures. It is the app to use for new accounts; Ethereum PQ stays for accounts made with it.
+:::
 
 :::caution[For test networks]
 The scheme is a draft, the account contract is an example, and the Dabao has no screen to show what it

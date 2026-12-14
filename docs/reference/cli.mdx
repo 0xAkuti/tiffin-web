@@ -44,6 +44,7 @@ With other programs
   ssh-agent                  an ssh-agent with the Dabao's SSH key
   nostr [ACTION]             the Nostr key: key, sign, encrypt, decrypt; signer (for Nostr apps)
   ethpq [sign HASH]          the post-quantum Ethereum key
+  leanpq [sign HASH|status]  the PQ Account key (lean-sphincs)
 
 More: index (app indexes), sync (set this computer up), dev (developers).
 SOURCE: a .tfn file, an https URL, github:OWNER/REPO, or an app name from an index.
@@ -326,6 +327,19 @@ tiffin ethpq [{key,sign}] [hash]
 | --- | --- |
 | `ACTION` | One of `key`, `sign`. |
 | `HASH` | Sign: the 32-byte hash, in hex |
+
+### `tiffin leanpq`
+
+The Dabao's PQ Account key (leanSPHINCS of ethereum/lean-sphincs).
+
+```text
+tiffin leanpq [{key,status,sign}] [hash]
+```
+
+| Argument | Description |
+| --- | --- |
+| `ACTION` | One of `key`, `status`, `sign`. |
+| `HASH` | Sign: the 32-byte hash (or 40-byte message), in hex |
 
 ### `tiffin reset`
 

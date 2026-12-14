@@ -38,4 +38,4 @@ and [tiffin-apps](https://github.com/0xAkuti/tiffin-apps).
 ## Apps
 
 The app pages under **Apps** describe each app's protocol and its security choices: age, the Security key,
-the Authenticator, Passwords, the SSH key, Ethereum, Ethereum PQ, Nostr, and Dice and Blackjack.
+the Authenticator, Passwords, the SSH key, Ethereum, the PQ Account, Ethereum PQ, Nostr, and Dice and Blackjack.

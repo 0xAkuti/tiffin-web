@@ -2,7 +2,7 @@
 title: Ethereum PQ
 description: leanSPHINCS signatures on the Dabao's SHA-3 engine and BIO cores.
 sidebar:
-  order: 7
+  order: 7.5
 ---
 
 The `ethpq` app (tiffin-apps `apps/ethpq`, `io.github.0xakuti.tiffin.ethpq`) holds a **leanSPHINCS**

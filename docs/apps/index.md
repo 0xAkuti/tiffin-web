@@ -18,7 +18,8 @@ has a page on the site under [Apps](/apps/).
 | [Passwords](/docs/apps/passwords/) | `passwords` | Logins kept on the Dabao | Manager, `tiffin pass` |
 | [age keys](/docs/apps/age/) | `age` | Decrypts age files, also post-quantum | `age`, manager |
 | [Ethereum](/docs/apps/ethereum/) | `eth` | Your phrase's Ethereum accounts, as a Ledger | Wallets, `cast`, manager |
-| [Ethereum PQ](/docs/apps/ethereum-pq/) | `ethpq` | A post-quantum key for a smart account | Manager, `tiffin ethpq` |
+| [PQ Account](/docs/apps/pq-account/) | `leanpq` | A post-quantum smart account, ethereum/lean-sphincs | Manager, `tiffin leanpq` |
+| [Ethereum PQ](/docs/apps/ethereum-pq/) | `ethpq` | A post-quantum key for a smart account, an earlier draft | Manager, `tiffin ethpq` |
 | [Nostr](/docs/apps/nostr/) | `nostr` | Your Nostr key and a remote signer | Nostr apps, manager, `tiffin nostr` |
 | [Dice](/docs/apps/dice/) | `dice` | Signed dice rolls | Manager, `tiffin dice` |
 | [Blackjack](/docs/apps/blackjack/) | `blackjack` | Blackjack from a committed deck | Manager, `tiffin blackjack` |
