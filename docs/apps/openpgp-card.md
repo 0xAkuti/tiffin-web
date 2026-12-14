@@ -40,7 +40,8 @@ gpg/card> admin
 gpg/card> generate         # answer "n" to the off-card backup: keys never leave the Dabao
 ```
 
-GnuPG asks for the Admin PIN, then the PIN, and for a name and an email. Touch PB1 when the Dabao
+GnuPG asks for the Admin PIN, then the PIN: type the defaults below, not new ones. Then it asks
+for a name and an email. Touch PB1 when the Dabao
 asks. Then change both PINs with `passwd` in `gpg --card-edit`:
 
 | PIN | Default | Used for |
