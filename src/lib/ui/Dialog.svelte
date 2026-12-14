@@ -8,6 +8,7 @@
     title,
     subtitle = "",
     wide = false,
+    busy = false,
     onclose,
     children,
     actions,
@@ -17,6 +18,7 @@
     title: string;
     subtitle?: string;
     wide?: boolean;
+    busy?: boolean;
     onclose?: () => void;
     children?: Snippet;
     actions?: Snippet;
@@ -37,7 +39,14 @@
   }
 </script>
 
-<dialog bind:this={el} class:wide onclose={closed} onclick={(e) => e.target === el && el?.close()} aria-label={title}>
+<dialog
+  bind:this={el}
+  class:wide
+  onclose={closed}
+  oncancel={(e) => { if (busy) e.preventDefault(); }}
+  onclick={(e) => !busy && e.target === el && el?.close()}
+  aria-label={title}
+>
   {#if open}
     <div class="inner">
       <header>
@@ -46,7 +55,7 @@
           <h2>{title}</h2>
           {#if subtitle}<p class="muted small">{subtitle}</p>{/if}
         </div>
-        <button class="btn quiet icon close" aria-label="Close" onclick={() => el?.close()}><Icon name="x" /></button>
+        <button class="btn quiet icon close" disabled={busy} aria-label="Close" onclick={() => el?.close()}><Icon name="x" /></button>
       </header>
       {#if children}<div class="body">{@render children()}</div>{:else}<div class="gap"></div>{/if}
       {#if actions}
@@ -114,25 +123,31 @@
   }
   header {
     display: flex;
-    align-items: flex-start;
+    align-items: center;
     gap: 12px;
-    padding: 18px 14px 6px 22px;
+    padding: 18px 16px 14px 22px;
+    flex: none;
   }
   .titles {
     flex: 1;
     min-width: 0;
-    padding-top: 5px;
+    overflow-wrap: anywhere;
     display: flex;
     flex-direction: column;
     gap: 2px;
   }
   .close {
     flex: none;
-    color: var(--ink-3);
+    color: var(--ink-2);
+    background: var(--surface-2);
+    border-radius: 50%;
+    --h: 32px;
   }
   .body {
     padding: 10px 22px 20px;
     overflow: auto;
+    overscroll-behavior: contain;
+    overflow-wrap: anywhere;
     display: flex;
     flex-direction: column;
     gap: 16px;
@@ -147,7 +162,15 @@
     gap: 8px;
     padding: 14px 22px 18px;
     border-top: 1px solid var(--line);
-    background: var(--bg-sunk);
+    flex: none;
+  }
+  footer:empty { display: none; }
+  @media (max-width: 640px) {
+    header { padding: 15px 16px 10px; }
+    .body { padding: 10px 16px 18px; }
+    footer { padding: 12px 16px 16px; }
+    footer :global(.btn) { flex: 1 1 auto; --h: 44px; }
+    .close { --h: 38px; }
   }
   @keyframes pop {
     from {

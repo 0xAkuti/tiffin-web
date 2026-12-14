@@ -23,8 +23,21 @@
     if (!pop || !btn) return;
     const r = btn.getBoundingClientRect();
     const w = pop.offsetWidth;
-    pop.style.top = `${Math.min(r.bottom + 6, innerHeight - pop.offsetHeight - 8)}px`;
+    const below = r.bottom + 6;
+    const above = r.top - 6 - pop.offsetHeight;
+    pop.style.top = `${below + pop.offsetHeight < innerHeight - 8 ? below : Math.max(8, above)}px`;
     pop.style.left = `${Math.max(8, Math.min(r.right - w, innerWidth - w - 8))}px`;
+  }
+
+  function navigate(e: KeyboardEvent) {
+    if (!pop || !["ArrowDown", "ArrowUp", "Home", "End"].includes(e.key)) return;
+    const options = Array.from(pop.querySelectorAll<HTMLButtonElement>("button:enabled"));
+    if (!options.length) return;
+    e.preventDefault();
+    const current = options.findIndex(b => b === document.activeElement);
+    const next = e.key === "Home" ? 0 : e.key === "End" ? options.length - 1
+      : (current + (e.key === "ArrowDown" ? 1 : -1) + options.length) % options.length;
+    options[next].focus();
   }
 
   function pick(it: MenuItem) {
@@ -33,10 +46,16 @@
   }
 </script>
 
-<button bind:this={btn} class="btn icon" popovertarget={id} aria-label={label} title={label}>
+<button bind:this={btn} class="btn icon" popovertarget={id} aria-haspopup="menu" aria-label={label} title={label}>
   <Icon name={icon} />
 </button>
-<div bind:this={pop} {id} popover="auto" class="menu" role="menu" ontoggle={(e) => e.newState === "open" && place()}>
+<div bind:this={pop} {id} popover="auto" class="menu" role="menu" tabindex="-1" aria-label={label}
+  onkeydown={navigate} ontoggle={(e) => {
+    if (e.newState === "open") {
+      place();
+      pop?.querySelector<HTMLButtonElement>("button:enabled")?.focus({ preventScroll: true });
+    }
+  }}>
   {#each items as it (it.label)}
     <button role="menuitem" class:danger={it.danger} disabled={it.disabled} onclick={() => pick(it)}>
       {#if it.icon}<Icon name={it.icon} size={16} />{/if}
@@ -50,7 +69,9 @@
     position: fixed;
     inset: auto;
     margin: 0;
-    min-width: 200px;
+    min-width: min(200px, 95vw);
+    max-width: calc(100vw - 16px);
+    max-height: calc(100dvh - 16px);
     padding: 5px;
     border: 1px solid var(--line);
     border-radius: var(--r);
@@ -67,7 +88,8 @@
     display: flex;
     align-items: center;
     gap: 10px;
-    height: 34px;
+    min-height: 38px;
+    flex: none;
     padding: 0 10px;
     border: 0;
     border-radius: 7px;
@@ -77,7 +99,8 @@
     text-align: left;
     cursor: pointer;
   }
-  .menu button:hover:not(:disabled) {
+  @media (pointer: coarse), (max-width: 640px) { .menu button { min-height: 46px; } }
+  .menu button:is(:hover, :focus-visible):not(:disabled) {
     background: var(--surface-2);
   }
   .menu button:disabled {
