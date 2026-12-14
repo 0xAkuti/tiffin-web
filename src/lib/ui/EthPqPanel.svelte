@@ -18,6 +18,7 @@
   import Addr from "./Addr.svelte";
   import Dialog from "./Dialog.svelte";
   import Icon from "./Icon.svelte";
+  import Loading from "./Loading.svelte";
   import Illustration from "./Illustration.svelte";
   import InfoTip from "./InfoTip.svelte";
   import PeerIcon from "./PeerIcon.svelte";
@@ -329,7 +330,7 @@
     <p class="muted">
       {#if pq.keyError}Couldn’t get the key <button class="btn sm" onclick={() => pq.loadKey()}><Icon name="refresh" size={14} /> Try again</button>
       {:else if pq.making}Making the key … {Math.round(pq.making * 100)}%
-      {:else}Loading…{/if}
+      {:else}<Loading inline kind="data" label="Loading key…" />{/if}
     </p>
   {:else}
     {#if pq.account}
@@ -393,13 +394,13 @@
 
 {#if pq.step}
   <div class="callout progress" role="status">
-    <span class="spinner"></span>
+    <Loading size={24} />
     <span>{pq.step}</span>
   </div>
 {:else if pq.progress?.hidden}
   {@const p = pq.progress}
   <div class="callout progress" role="status">
-    <span class="spinner"></span>
+    <Loading size={24} />
     <span class="grow">{pq.stepLabel(p.steps[p.at], p)}</span>
     <button class="btn sm" onclick={reopen}>Show</button>
   </div>
@@ -910,19 +911,5 @@
     font-size: 0.9rem;
     font-weight: 550;
     margin-bottom: 10px;
-  }
-  .spinner {
-    width: 14px;
-    height: 14px;
-    flex: none;
-    border-radius: 50%;
-    border: 2px solid var(--line-strong);
-    border-top-color: var(--ink);
-    animation: spin 0.7s linear infinite;
-  }
-  @keyframes spin {
-    to {
-      transform: rotate(360deg);
-    }
   }
 </style>

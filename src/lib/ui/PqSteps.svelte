@@ -3,6 +3,7 @@
   import { ethpq as pq, type Progress, type StepId } from "../ethpq.svelte";
   import { explorer } from "../tiffin/ethpq";
   import Illustration from "./Illustration.svelte";
+  import Loading from "./Loading.svelte";
 
   let { p }: { p: Progress } = $props();
 
@@ -17,7 +18,7 @@
       <span class="mark" aria-hidden="true">
         {#if state === "done"}<Illustration name="check" size={20} />
         {:else if state === "failed"}<Illustration name="x" size={20} />
-        {:else if state === "now"}<span class="spinner"></span>{/if}
+        {:else if state === "now"}<Loading size={20} />{/if}
       </span>
       <span>{label(s)}</span>
     </li>
@@ -70,21 +71,8 @@
   .done .mark, .failed .mark, .now .mark {
     border-color: transparent;
   }
-  .spinner {
-    width: 16px;
-    height: 16px;
-    border-radius: 50%;
-    border: 2px solid var(--line-strong);
-    border-top-color: var(--ink);
-    animation: spin 0.7s linear infinite;
-  }
   .error {
     margin: 0;
     color: var(--danger);
-  }
-  @keyframes spin {
-    to {
-      transform: rotate(360deg);
-    }
   }
 </style>

@@ -9,6 +9,7 @@
   import QrCode from "./QrCode.svelte";
   import CopyField from "./CopyField.svelte";
   import Icon from "./Icon.svelte";
+  import Loading from "./Loading.svelte";
   import InfoTip from "./InfoTip.svelte";
 
   let { app }: { app: AppView } = $props();
@@ -115,7 +116,7 @@
       </li>
     {/each}
     {#if loading}
-      <li class="row"><progress class="tf-progress" aria-label="Loading accounts"></progress></li>
+      <li class="row"><Loading inline kind="data" label="Loading accounts…" /></li>
     {:else if accounts.length}
       <li><button class="row more" onclick={() => load(true)}>Show {PAGE} more</button></li>
     {/if}

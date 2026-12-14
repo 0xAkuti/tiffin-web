@@ -11,6 +11,7 @@
   import Menu from "./Menu.svelte";
   import Dialog from "./Dialog.svelte";
   import Icon from "./Icon.svelte";
+  import Loading from "./Loading.svelte";
   import Illustration from "./Illustration.svelte";
   import QrScan from "./QrScan.svelte";
   import { toasts } from "./toast.svelte";
@@ -286,7 +287,7 @@
 {#if error}
   <div class="callout danger"><Icon name="alert" /><span>{error}</span></div>
 {:else if !loaded}
-  <div class="group">{#each [1, 2] as i (i)}<div class="row"><span class="sk"></span></div>{/each}</div>
+  <Loading kind="data" label="Loading {app.title}…" />
 {:else if !rows.length}
   <div class="empty">
     <Illustration name="qr" size={52} />
@@ -489,12 +490,6 @@
   }
   .empty p {
     max-width: 34ch;
-  }
-  .sk {
-    height: 14px;
-    width: 40%;
-    border-radius: 4px;
-    background: var(--surface-2);
   }
   .or {
     display: flex;

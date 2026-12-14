@@ -9,6 +9,7 @@
   import CopyField from "./CopyField.svelte";
   import Dropzone from "./Dropzone.svelte";
   import Icon from "./Icon.svelte";
+  import Loading from "./Loading.svelte";
   import Illustration from "./Illustration.svelte";
   import InfoTip from "./InfoTip.svelte";
 
@@ -138,7 +139,7 @@
       {#if app.touchLeft}<span class="badge brand"><Icon name="unlock" size={12} /> No touch needed now</span>{/if}
     </div>
     {#if busy}
-      <progress class="tf-progress" aria-label="Decrypting"></progress>
+      <Loading inline label="Decrypting…" />
     {/if}
     {#if decError}<div class="callout danger" role="alert"><Icon name="alert" /><span>{decError}</span></div>{/if}
     {#if plain}
@@ -158,8 +159,10 @@
   <div class="pane">
     {#if rec}
       <AgeEncrypt bind:busy fixed={[{ label: "This Dabao", recipient: mine }]} />
+    {:else if recError}
+      <p class="muted">{recError}</p>
     {:else}
-      <p class="muted">{recError || "Loading…"}</p>
+      <Loading kind="data" label="Loading recipient…" />
     {/if}
   </div>
 {:else}
@@ -186,8 +189,10 @@
           <span class="row-end"><Icon name="download" size={16} /></span>
         </button>
       </div>
+    {:else if recError}
+      <p class="muted">{recError}</p>
     {:else}
-      <p class="muted">{recError || "Loading…"}</p>
+      <Loading kind="data" label="Loading recipient…" />
     {/if}
   </div>
 {/if}

@@ -8,6 +8,7 @@
   import type { AppView } from "../tiffin/core";
   import CopyField from "./CopyField.svelte";
   import Icon from "./Icon.svelte";
+  import Loading from "./Loading.svelte";
   import Illustration from "./Illustration.svelte";
   import InfoTip from "./InfoTip.svelte";
   import { toasts } from "./toast.svelte";
@@ -143,7 +144,7 @@
 {:else if error}
   <div class="callout danger"><Icon name="alert" /><span>{error}</span></div>
 {:else}
-  <div class="sk"></div>
+  <Loading kind="data" label="Loading public key…" />
 {/if}
 
 {#if clients.length}
@@ -205,11 +206,6 @@
 
 <style>
   .signer .row { padding: 20px 16px; }
-  .sk {
-    height: 64px;
-    border-radius: var(--r);
-    background: var(--surface-2);
-  }
   .label {
     font-size: 0.85rem;
     color: var(--ink-3);

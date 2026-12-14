@@ -5,6 +5,7 @@
   import { fingerprint, sshKeys, type SshKeys } from "../tiffin/ssh";
   import CopyField from "./CopyField.svelte";
   import Icon from "./Icon.svelte";
+  import Loading from "./Loading.svelte";
   import Illustration from "./Illustration.svelte";
   import { toasts } from "./toast.svelte";
 
@@ -71,7 +72,7 @@
 {:else if error}
   <div class="callout danger"><Icon name="alert" /><span>{error}</span></div>
 {:else}
-  <progress class="tf-progress" aria-label="Loading public keys"></progress>
+  <Loading kind="data" label="Loading public keys…" />
 {/if}
 
 <h2 class="group-title">Sign in and sign commits</h2>

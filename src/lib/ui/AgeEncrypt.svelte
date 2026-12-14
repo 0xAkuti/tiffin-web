@@ -6,6 +6,7 @@
   import CopyField from "./CopyField.svelte";
   import Dropzone from "./Dropzone.svelte";
   import Icon from "./Icon.svelte";
+  import Loading from "./Loading.svelte";
   import { toasts } from "./toast.svelte";
 
   let {
@@ -109,7 +110,11 @@
   </div>
 
   {#if busy}
-    <progress class="tf-progress" aria-label="Encrypting" max={file?.size || 1} value={mode === "file" && file?.size ? processed : undefined}></progress>
+    {#if mode === "file" && file?.size}
+      <progress class="tf-progress" aria-label="Encrypting" max={file.size} value={processed}></progress>
+    {:else}
+      <Loading inline label="Encrypting…" />
+    {/if}
   {:else if saved}
     <div class="callout ok" role="status"><Icon name="check-circle" /><span>Encrypted and sent to downloads<br /><strong>{saved}</strong></span></div>
   {:else if armored}
