@@ -183,6 +183,6 @@
     width: calc(100% + 2 * var(--pad));
     margin: calc(-1 * var(--pad));
     background: transparent;
-    color-scheme: light dark;
+    color-scheme: inherit;
   }
 </style>

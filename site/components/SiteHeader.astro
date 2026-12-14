@@ -1,4 +1,5 @@
 ---
+import Appearance from "../../src/lib/ui/Appearance.svelte";
 import Logo from "../../src/lib/ui/Logo.svelte";
 import Icon from "../../src/lib/ui/Icon.svelte";
 const { current } = Astro.props as { current?: "home" | "apps" };
@@ -12,6 +13,7 @@ const { current } = Astro.props as { current?: "home" | "apps" };
       <a href="/docs/">Docs</a>
       <a href="https://github.com/0xAkuti/tiffin" class="gh">GitHub <Icon name="up-right" size={15} /></a>
     </nav>
-    <a class="btn primary" href="/manage/">Open manager <Icon name="up-right" size={16} /></a>
+    <Appearance client:load />
+    <a class="btn primary" href="/manage/"><span>Open manager</span><span class="short">Manager</span> <Icon name="up-right" size={16} /></a>
   </div>
 </header>

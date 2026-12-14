@@ -5,6 +5,7 @@
   import { router, href } from "./lib/router.svelte";
   import AppIcon from "./lib/ui/AppIcon.svelte";
   import Icon from "./lib/ui/Icon.svelte";
+  import Appearance from "./lib/ui/Appearance.svelte";
   import Logo from "./lib/ui/Logo.svelte";
   import Toasts from "./lib/ui/Toasts.svelte";
   import { toasts } from "./lib/ui/toast.svelte";
@@ -97,7 +98,8 @@
           {/each}
         </nav>
       {/if}
-      <nav class="foot" aria-label="Help">
+      <nav class="foot" aria-label="Help and settings">
+        <Appearance expanded />
         <a href={docsUrl()} target="_blank" rel="noopener"><Icon name="book" /> Docs</a>
       </nav>
       <a class="device" href={href("dabao")} class:on={r.name === "dabao"} aria-current={r.name === "dabao" ? "page" : undefined}>
@@ -115,6 +117,7 @@
     <header class="mbar">
       <a class="wordmark" href={href("")}><Logo size={27} /><span>Tiffin</span></a>
       <button class="btn quiet icon mobile-find" aria-label="Quick open" onclick={() => finder?.show()}><Icon name="search" /></button>
+      <Appearance />
       <HelpLink page="" label="Docs" />
     </header>
 
@@ -146,7 +149,8 @@
     <header class="pbar">
       <a class="wordmark" href={href("")}><Logo /><span>Tiffin</span></a>
       <span class="pbar-end">
-        <a class="btn sm quiet" href={docsUrl()} target="_blank" rel="noopener"><Icon name="book" size={15} /> Docs</a>
+        <Appearance />
+        <a class="btn sm quiet" aria-label="Docs" href={docsUrl()} target="_blank" rel="noopener"><Icon name="book" size={15} /> <span>Docs</span></a>
         {#if open && session.status !== "unsupported"}
           <button class="btn sm" onclick={() => session.connect()}><Icon name="usb" size={15} /> Connect</button>
         {/if}
@@ -427,6 +431,8 @@
     .pbar {
       height: calc(62px + env(safe-area-inset-top, 0px));
     }
+    .pbar-end a span { display: none; }
+    .pbar-end a { padding-inline: 5px; }
     .pbar .wordmark, .mbar .wordmark {
       font-size: 1.2rem;
       gap: 6px;
