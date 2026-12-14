@@ -11,16 +11,17 @@
   let {
     fixed = [],
     extra = $bindable(""),
+    busy = $bindable(false),
   }: {
     /** recipients always used, with a short label */
     fixed?: { label: string; recipient: string }[];
     extra?: string;
+    busy?: boolean;
   } = $props();
 
   let mode = $state<"file" | "text">("file");
   let file = $state<File | null>(null);
   let text = $state("");
-  let busy = $state(false);
   let armored = $state("");
   let saved = $state("");
   let processed = $state(0);

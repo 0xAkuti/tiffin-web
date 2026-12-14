@@ -156,7 +156,7 @@
 {:else if tab === "encrypt"}
   <div class="pane">
     {#if rec}
-      <AgeEncrypt fixed={[{ label: "This Dabao", recipient: mine }]} />
+      <AgeEncrypt bind:busy fixed={[{ label: "This Dabao", recipient: mine }]} />
     {:else}
       <p class="muted">{recError || "Loading…"}</p>
     {/if}
