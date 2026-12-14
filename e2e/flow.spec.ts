@@ -327,7 +327,8 @@ test("pair, set up, install, use apps", async ({ page }) => {
   await expect(pw.getByText("No logins yet")).toBeVisible();
   await pw.getByRole("button", { name: "New login" }).click();
   await pw.getByLabel("Name", { exact: true }).fill("GitHub");
-  await pw.getByLabel("Username").fill("akuti");
+  const username = "lengthy.user+forty.characters@domain.org";
+  await pw.getByLabel("Username").fill(username);
   await pw.getByRole("button", { name: "Save" }).click();
   await expect(pw.getByText("Login saved")).toBeVisible();
   await expect(pw.locator(".made code")).toHaveText(/^\S{20}$/);
@@ -342,6 +343,14 @@ test("pair, set up, install, use apps", async ({ page }) => {
   // Older packages put all actions on the row. New pages keep only Copy there.
   const details = pw.getByRole("button", { name: "Details for Mail" });
   if (await details.count()) {
+    const desktop = page.viewportSize()!;
+    await page.setViewportSize({ width: 320, height: 710 });
+    await pw.getByRole("button", { name: "Details for GitHub" }).click();
+    const user = pw.getByText(username);
+    await expect(user).toBeVisible();
+    expect(await user.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+    await shot(page, "13c-passwords-narrow");
+    await page.setViewportSize(desktop);
     await pw.getByRole("searchbox").fill("mail");
     await expect(pw.getByRole("button", { name: "Copy GitHub password" })).toHaveCount(0);
     await pw.getByRole("searchbox").clear();
@@ -372,6 +381,15 @@ test("pair, set up, install, use apps", async ({ page }) => {
   await expect(dice.locator(".group .row")).toHaveCount(2);
   await expect(dice.getByText("Not signed")).toHaveCount(0);
   await shot(page, "14-dice");
+  if (await dice.getByText("How rolls are verified").count()) {
+    const desktop = page.viewportSize()!;
+    await page.setViewportSize({ width: 320, height: 710 });
+    for (const name of ["d4", "d100"]) {
+      await expect(dice.getByRole("tab", { name, exact: true })).toBeInViewport({ ratio: 1 });
+    }
+    await shot(page, "14b-dice-narrow");
+    await page.setViewportSize(desktop);
+  }
 
   // Blackjack from a stacked deck: 10 and 6 against 9 and 7, a hit of 4, the dealer busts on a king
   await page.goto("/?relay#/get/blackjack");
