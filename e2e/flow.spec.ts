@@ -378,6 +378,12 @@ test("pair, set up, install, use apps", async ({ page }) => {
   const dice = page.frameLocator("iframe.app-frame");
   await dice.getByRole("tab", { name: "d20" }).click();
   await dice.getByRole("button", { name: "One die more" }).click();
+  // The sandbox should pick up changes without resetting the chosen dice.
+  const appearance = page.getByRole("combobox", { name: "Appearance" });
+  await appearance.selectOption("dark");
+  await expect(dice.locator("html")).toHaveCSS("color-scheme", "dark");
+  await appearance.selectOption("system");
+  await expect(dice.locator("html")).toHaveCSS("color-scheme", "light dark");
   await dice.getByRole("button", { name: "Roll 3d20" }).click();
   await expect(dice.getByText("Signed by your Dabao")).toBeVisible();
   await dice.getByRole("tab", { name: "d6" }).click();

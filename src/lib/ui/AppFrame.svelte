@@ -5,7 +5,7 @@
   // through this component: requests go to its own app (the target is built here, never from the
   // page), a touch prompt is Tiffin's own, and copying shows Tiffin's toast. A page that
   // navigates its frame away is taken down.
-  import { untrack } from "svelte";
+  import { onMount, untrack } from "svelte";
   import { session, message } from "../session.svelte";
   import type { AppView } from "../tiffin/core";
   import { MAX_PAYLOAD } from "../tiffin/frames";
@@ -70,6 +70,17 @@
     });
   }
 
+  // Sandboxed pages may still see the OS scheme when the manager has an override.
+  // Update Tiffin's colors in place so the app keeps its current state.
+  function syncAppearance() {
+    port?.postMessage({ op: "appearance", mode: document.documentElement.dataset.appearance });
+  }
+
+  onMount(() => {
+    window.addEventListener("appearancechange", syncAppearance);
+    return () => window.removeEventListener("appearancechange", syncAppearance);
+  });
+
   function onhello(e: MessageEvent) {
     const win = frame?.contentWindow;
     if (greeted || !win || e.source !== win || e.data?.tiffin !== "hello") return;
@@ -78,6 +89,7 @@
     port = ch.port1;
     port.onmessage = handle;
     win.postMessage({ tiffin: 1 }, "*", [ch.port2]);
+    syncAppearance();
     given(port);
   }
 

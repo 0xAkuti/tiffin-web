@@ -78,6 +78,8 @@ function bridge(): void {
         else p.fail(new Error(String(d.error)));
       } else if (d && d.op === "ping") {
         port!.postMessage({ op: "pong" });
+      } else if (d && d.op === "appearance") {
+        document.documentElement.style.colorScheme = d.mode === "light" || d.mode === "dark" ? d.mode : "";
       } else if (d && d.op === "app") {
         Object.assign(app, d.app);
         listeners.forEach((f) => f({ ...app }));
