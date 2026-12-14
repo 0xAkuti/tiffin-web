@@ -182,6 +182,10 @@ export interface InstallPlan {
   blocked: string | null;
   /** warnings that need the person's explicit go-ahead (developer changes) */
   needsForce: boolean;
+  /** the version on the Dabao, for an update or reinstall */
+  from?: string;
+  /** an update or reinstall that can do nothing the installed version can't */
+  same?: boolean;
 }
 
 /** Where this browser's owner key lives (IndexedDB; tests: memory). */
@@ -476,7 +480,9 @@ export class Tiffin {
         needsForce,
       };
     const what = !same.length && !stored.length ? "Install" : p.appVersion === newest ? "Reinstall" : "Update";
-    return { what, warnings, blocked: null, needsForce };
+    if (what === "Install") return { what, warnings, blocked: null, needsForce };
+    const sameRights = !(await dev.installNeedsHold(this.t, p.manifestBytes));
+    return { what, warnings, blocked: null, needsForce, from: semver(newest), same: sameRights };
   }
 
   /** Installs a checked package (`plan` first). `keep`: kept in the Dabao's store, started at

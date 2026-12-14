@@ -142,6 +142,8 @@
   const verb = $derived(plan?.what ?? "Install");
   // an update ends with a message: the app is open already, or a tap away
   const updated = $derived(plan?.what === "Update");
+  // an update or reinstall that can do nothing new: the version is all there is to say
+  const simple = $derived(!!plan?.same && !plan.blocked && !plan.warnings.length && !plan.needsForce);
 </script>
 
 <Dialog bind:open {busy} {onclose} title={title} subtitle={p ? `Version ${p.version}` : ""}>
@@ -154,7 +156,16 @@
   {:else if phase === "error"}
     <div class="callout danger" role="alert"><Icon name="alert" /><span>{error}</span></div>
   {:else if p && plan}
-    {#if phase === "review"}
+    {#if phase === "review" && simple}
+      <div class="same">
+        {#if plan.what === "Update"}
+          <p class="change">{plan.from} <Icon name="arrow" size={16} /> <strong>{p.version}</strong></p>
+        {:else}
+          <p class="change"><strong>{p.version}</strong>, installed again</p>
+        {/if}
+        <p class="muted small">No new permissions</p>
+      </div>
+    {:else if phase === "review"}
       {#if plan.blocked}
         <div class="callout danger" role="alert"><Icon name="alert" /><span>{plan.blocked}</span></div>
       {:else}
@@ -245,6 +256,9 @@
   h3 { font-size: .9rem; margin-bottom: 8px; }
   .transfer { display: flex; justify-content: space-between; font-variant-numeric: tabular-nums; }
   .open { width: 100%; }
+  .same { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 0 4px; text-align: center; }
+  .same p { margin: 0; }
+  .change { display: flex; align-items: center; gap: 8px; font-size: 1.05rem; font-variant-numeric: tabular-nums; }
   .signed {
     display: flex;
     flex-wrap: wrap;

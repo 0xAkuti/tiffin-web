@@ -184,6 +184,13 @@ export async function touchNeeded(t: Transport, request: Uint8Array): Promise<nu
   return r.length === 2 && r[0] === 0 ? r[1] : 0;
 }
 
+/** Whether keeping `manifest`'s app would need a hold of PB1: an app the Dabao doesn't have, or an
+ *  update that adds a permission, wallet path or USB device. The Dabao reads only the manifest of
+ *  the install request it's asked about. */
+export async function installNeedsHold(t: Transport, manifest: Uint8Array): Promise<boolean> {
+  return (await touchNeeded(t, bytes([MGR_PERSIST_STREAM], new Uint8Array(128), manifest, u32(0), u32(0)))) === 2;
+}
+
 /** Called before a request the Dabao waits for a touch on (`hold`: a hold of PB1), and with
  * null once it has its answer. */
 export type TouchFirst = (hold: boolean | null) => void;

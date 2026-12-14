@@ -73,6 +73,24 @@ describe.skipIf(!HAVE_APPS || !HAVE_TIFFIN)("the core against the fake Dabao", (
     expect((await tf.snapshot()).apps).toEqual([]);
   });
 
+  it("says when an update or reinstall can do nothing the installed version can't", async () => {
+    await tf.pair();
+    const p = pkg("tiffin-hello");
+    await tf.install(p, { keep: true, source: "hello" });
+    expect(await tf.plan(p)).toMatchObject({ what: "Reinstall", from: p.version, same: true });
+    // the stored version without permissions: the same package now adds them, and the Dabao
+    // would want a hold for it
+    const st = JSON.parse(readFileSync(state, "utf8"));
+    for (const e of st.store) {
+      if (!e) continue;
+      const m = Buffer.from(e.manifest, "hex");
+      m.writeUInt32LE(m.readUInt32LE(8) & 0xffff0000, 8);
+      e.manifest = m.toString("hex");
+    }
+    writeFileSync(state, JSON.stringify(st));
+    expect(await tf.plan(p)).toMatchObject({ what: "Reinstall", same: false });
+  });
+
   it("names computers, removes an app with its data or keeps it, and says what uses the Dabao", async () => {
     await tf.pair("Work laptop");
     let s = await tf.snapshot();
