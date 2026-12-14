@@ -2,6 +2,7 @@
   import { session, RELAY } from "../lib/session.svelte";
   import { href } from "../lib/router.svelte";
   import Icon from "../lib/ui/Icon.svelte";
+  import Illustration from "../lib/ui/Illustration.svelte";
   import Board from "../lib/ui/Board.svelte";
   import CopyField from "../lib/ui/CopyField.svelte";
   import { isLinux, UDEV_COMMAND } from "../lib/platform";
@@ -71,19 +72,19 @@
 
   <nav class="links" aria-label="More options">
     {#if session.status !== "unsupported"}
-      <button class="card install" onclick={() => firmwareFlow.start(true)}>
-        <span class="ico"><Icon name="download" size={20} /></span>
+      <button class="card" onclick={() => firmwareFlow.start(true)}>
+        <Illustration name="firmware" size={42} />
         <span><strong>Install Tiffin on a Dabao</strong><span class="muted">Set up a new board</span></span>
         <Icon name="next" size={18} />
       </button>
     {/if}
     <a class="card" href={href("get")}>
-      <span class="ico"><Icon name="grid" size={20} /></span>
+      <Illustration name="grid" size={42} />
       <span><strong>Browse apps</strong><span class="muted">Explore the app catalog</span></span>
       <Icon name="next" size={18} />
     </a>
-    <a class="card encrypt" href={href("encrypt")}>
-      <span class="ico"><Icon name="lock" size={20} /></span>
+    <a class="card" href={href("encrypt")}>
+      <Illustration name="lock" size={42} />
       <span><strong>Encrypt a file</strong><span class="muted">Use a recipient’s public key</span></span>
       <Icon name="next" size={18} />
     </a>
@@ -190,28 +191,10 @@
     letter-spacing: -0.02em;
     font-weight: 620;
   }
-  .links .ico {
-    display: grid;
-    place-items: center;
-    width: 42px;
-    height: 42px;
-    flex: none;
-    border-radius: var(--r);
-    background: var(--brand-soft);
-    color: var(--brand);
-  }
-  .links > :is(a, button) > :global(svg) {
+  .links > :is(a, button) > :global(svg:last-child) {
     margin-left: auto;
     flex: none;
     color: var(--ink-3);
-  }
-  .install .ico {
-    background: color-mix(in srgb, var(--signal) 12%, var(--surface));
-    color: var(--signal-ink);
-  }
-  .encrypt .ico {
-    background: light-dark(#ebe9fd, #302a48);
-    color: light-dark(#5145a4, #c1b6ff);
   }
   @media (max-width: 950px) {
     .links { grid-auto-flow: row; gap: 12px; }

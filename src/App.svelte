@@ -5,6 +5,7 @@
   import { router, href } from "./lib/router.svelte";
   import AppIcon from "./lib/ui/AppIcon.svelte";
   import Icon from "./lib/ui/Icon.svelte";
+  import Illustration from "./lib/ui/Illustration.svelte";
   import Appearance from "./lib/ui/Appearance.svelte";
   import Logo from "./lib/ui/Logo.svelte";
   import Toasts from "./lib/ui/Toasts.svelte";
@@ -80,8 +81,8 @@
         <Icon name="search" size={17} /> Quick open <kbd>{(/Mac|iPhone|iPad/.test(navigator.platform)) ? "⌘" : "Ctrl"} K</kbd>
       </button>
       <nav class="nav" aria-label="Main">
-        <a href={href("")} class:on={r.name === "apps"} aria-current={r.name === "apps" ? "page" : undefined}><Icon name="grid" /> Apps</a>
-        <a href={href("get")} class:on={r.name === "get"} aria-current={r.name === "get" ? "page" : undefined}><Icon name="bag" /> Get apps</a>
+        <a href={href("")} class:on={r.name === "apps"} aria-current={r.name === "apps" ? "page" : undefined}><Illustration name="grid" size={22} /> Apps</a>
+        <a href={href("get")} class:on={r.name === "get"} aria-current={r.name === "get" ? "page" : undefined}><Illustration name="bag" size={22} /> Get apps</a>
       </nav>
       {#if apps.length}
         <p class="label">Installed</p>
@@ -103,7 +104,7 @@
         <a href={docsUrl()} target="_blank" rel="noopener"><Icon name="book" /> Docs</a>
       </nav>
       <a class="device" href={href("dabao")} class:on={r.name === "dabao"} aria-current={r.name === "dabao" ? "page" : undefined}>
-        <span class="dev-ico"><Icon name="board" /></span>
+        <Illustration name="board" size={35} />
         <span class="dev-text">
           <strong>Dabao</strong>
           <span class="faint small">
@@ -138,7 +139,7 @@
     <nav class="tabs" aria-label="Main">
       {#each tabs as t (t.name)}
         <a href={href(t.path)} class:on={tab === t.name} aria-current={tab === t.name ? "page" : undefined}>
-          <span class="ti"><Icon name={t.icon} size={22} />{#if t.name === "dabao" && attention}<span class="pip warn"></span>{/if}</span>
+          <span class="ti"><Illustration name={t.icon} size={25} />{#if t.name === "dabao" && attention}<span class="pip warn"></span>{/if}</span>
           <span>{t.label}</span>
         </a>
       {/each}
@@ -159,7 +160,7 @@
     <main class="main" style="view-transition-name: main">
       {#if session.status === "lost" && !open}
         <div class="lost">
-          <Icon name="plug" size={28} />
+          <Illustration name="usb" size={48} />
           <h1>Dabao disconnected</h1>
           {#if firmwareFlow.bootloader}
             <p class="muted">It’s waiting in its bootloader.</p>
@@ -247,6 +248,7 @@
   .tabs a.on {
     color: var(--brand);
   }
+  .tabs a:not(.on) .ti :global(svg) { filter: grayscale(1); opacity: .78; }
   .ti {
     position: relative;
     display: flex;
@@ -363,15 +365,6 @@
     border: 1px solid var(--line);
     border-radius: var(--r);
     background: var(--surface);
-  }
-  .dev-ico {
-    display: grid;
-    place-items: center;
-    width: 32px;
-    height: 32px;
-    border-radius: 9px;
-    background: var(--surface-3);
-    color: var(--ink-2);
   }
   .dev-text {
     flex: 1;

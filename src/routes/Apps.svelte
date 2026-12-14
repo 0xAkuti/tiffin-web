@@ -8,6 +8,7 @@
   import { minutes, kib } from "../lib/format";
   import AppIcon from "../lib/ui/AppIcon.svelte";
   import Icon from "../lib/ui/Icon.svelte";
+  import Illustration from "../lib/ui/Illustration.svelte";
   import Notice from "../lib/ui/Notice.svelte";
   import { toasts } from "../lib/ui/toast.svelte";
 
@@ -68,14 +69,14 @@
       <div class="group onboarding">
         {#if !s.paired}
           <div class="row">
-            <span class="row-ico"><Icon name="laptop" /></span>
+            <Illustration name="pair" />
             <span class="row-text"><span>Pair this browser</span><span class="sub">Allow it to install apps and change settings.</span></span>
             <button class="btn sm primary" onclick={pair} disabled={pairing}>{pairing ? "Pairing…" : "Pair"}</button>
           </div>
         {/if}
         {#if s.origin === 0}
           <a class="row" href={href("dabao?setup")}>
-            <span class="row-ico"><Icon name="words" /></span>
+            <Illustration name="words" />
             <span class="row-text"><span>Set up your Dabao</span><span class="sub">Create or restore a recovery phrase for your keys.</span></span>
             <Icon name="next" size={17} />
           </a>
@@ -163,8 +164,6 @@
     animation: spin 0.8s linear infinite;
   }
   .onboarding .row { padding: 14px; }
-  .onboarding .row-ico { color: var(--brand); background: var(--brand-soft); }
-  .onboarding a .row-ico { color: var(--signal-ink); background: var(--accent-soft); }
   .onboarding .btn { --h: 40px; }
   .notices {
     display: flex;

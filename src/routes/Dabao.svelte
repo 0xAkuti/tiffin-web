@@ -9,6 +9,7 @@
   import { isNewer, latest, loadFirmware, type FirmwareRelease } from "../lib/tiffin/firmware";
   import Dialog from "../lib/ui/Dialog.svelte";
   import Icon from "../lib/ui/Icon.svelte";
+  import Illustration from "../lib/ui/Illustration.svelte";
   import InfoTip from "../lib/ui/InfoTip.svelte";
   import PageHeader from "../lib/ui/PageHeader.svelte";
   import HelpLink from "../lib/ui/HelpLink.svelte";
@@ -148,7 +149,7 @@
 </script>
 
 <PageHeader title="Dabao" subtitle={s ? `Connected · ${session.label}` : session.label}>
-  {#snippet lead()}<span class="device"><Icon name="board" size={27} /></span>{/snippet}
+  {#snippet lead()}<Illustration name="board" size={48} />{/snippet}
   {#snippet actions()}
     <button class="btn" aria-label="Disconnect" onclick={() => session.disconnect()}><Icon name="logout" size={16} /><span class="hide-sm">Disconnect</span></button>
   {/snippet}
@@ -173,7 +174,7 @@
       <div class="group orphans">
         {#each usage.orphans as o (o.identity)}
           <div class="row">
-            <span class="row-ico"><Icon name="database" /></span>
+            <Illustration name="database" />
             <span class="row-text">
               <span>Data of a removed app</span>
               <span class="sub">{size(o.data)} · Returns if you reinstall the app</span>
@@ -186,7 +187,7 @@
   {:else}
     <div class="group">
       <div class="row">
-        <span class="row-ico"><Icon name="memory" /></span>
+        <Illustration name="memory" />
         <span class="row-text"><span>Memory free</span>{#if usageError}<span class="sub">Update the firmware to see more</span>{/if}</span>
         <span class="row-end">{kib(s.ramRoom)}</span>
       </div>
@@ -198,7 +199,7 @@
       <h2 class="group-title">Access and recovery<HelpLink kind="inline" page="use/set-up/" label="Help: recovery phrase and pairing" /></h2>
       <div class="group">
         <div class="row">
-          <span class="row-ico"><Icon name="laptop" /></span>
+          <Illustration name={s.paired ? "paired" : "pair"} />
           <span class="row-text">
             <span>{s.paired ? "This browser" : "Pair this browser"}</span>
             <span class="sub">{s.paired ? `Paired as “${nameOf(s.thisComputer)}”` : "Pair to manage apps and settings"}</span>
@@ -208,7 +209,7 @@
           {/if}
         </div>
         <div class="row">
-          <span class="row-ico" class:ready={s.origin !== 0}><Icon name="words" /></span>
+          <Illustration name="words" />
           <span class="row-text">
             <span>Recovery phrase</span>
             <span class="sub">{s.origin === 0 ? "Apps need it for their keys" : "Set up"}</span>
@@ -222,7 +223,7 @@
           </span>
         </div>
         <button class="row" onclick={() => (computers = true)}>
-          <span class="row-ico"><Icon name="users" /></span>
+          <Illustration name="users" />
           <span class="row-text">
             <span>Paired computers</span>
             <span class="sub">{s.computers.length ? s.computers.map(nameOf).join(", ") : "None yet"} · {s.computers.length} of 4</span>
@@ -230,7 +231,7 @@
           <span class="row-end"><Icon name="next" size={16} /></span>
         </button>
         <button class="row" onclick={lock} disabled={busy}>
-          <span class="row-ico"><Icon name="lock" /></span>
+          <Illustration name="lock" />
           <span class="row-text"><span>Lock now</span><span class="sub">Apps ask for a touch again</span></span>
         </button>
       </div>
@@ -238,7 +239,7 @@
       <h2 class="group-title">Backups<HelpLink kind="inline" page="use/backup/" label="Help: back up and restore" /></h2>
       <div class="group">
         <button class="row" onclick={backup} disabled={busy || !s.paired || s.origin === 0}>
-          <span class="row-ico"><Icon name="download" /></span>
+          <Illustration name="backup" />
           <span class="row-text">
             <span>{backupPct !== null ? `Backing up… ${backupPct}%` : "Back up"}</span>
             <span class="sub">Passkeys, PIN and authenticator accounts</span>
@@ -246,17 +247,17 @@
           </span>
         </button>
         <button class="row" onclick={() => restoreInput?.click()} disabled={busy || !s.paired}>
-          <span class="row-ico"><Icon name="restore" /></span>
+          <Illustration name="restore" />
           <span class="row-text"><span>Restore</span><span class="sub">From a .tfb backup</span></span>
         </button>
       </div>
       <input bind:this={restoreInput} type="file" accept=".tfb" hidden onchange={(e) => { void pickRestore(e.currentTarget.files?.[0]); e.currentTarget.value = ""; }} />
     </section>
-    <section class="hardware">
+    <section>
       <h2 class="group-title">Firmware<HelpLink kind="inline" page="use/install-firmware/" label="Help: firmware" /></h2>
       <div class="group">
         <div class="row">
-          <span class="row-ico"><Icon name="board" /></span>
+          <Illustration name="firmware" />
           <span class="row-text">
             <span>Tiffin {s.release?.version ?? ""}</span>
             <span class="sub">
@@ -275,7 +276,7 @@
           </span>
         </div>
         <label class="row" class:disabled={s.bootWait === null || !s.paired || busy}>
-          <span class="row-ico"><Icon name="power" /></span>
+          <Illustration name="power" />
           <span class="row-text">
             <span>
               Start Tiffin straight away
@@ -304,7 +305,7 @@
         <div class="group">
           {#each usb.rows as d (d.what)}
             <div class="row">
-              <span class="row-ico"><Icon name={d.icon} /></span>
+              <Illustration name={d.icon} />
               <span class="row-text">
                 <span>{d.title}</span>
                 <span class="sub">
@@ -315,7 +316,7 @@
           {/each}
           {#each usb.off as o, i (i)}
             <div class="row">
-              <span class="row-ico"><Icon name="alert" /></span>
+              <Illustration name="alert" />
               <span class="row-text">
                 <span>{@render usbApp(o.app)}</span>
                 <span class="sub">Not connected · {o.why}</span>
@@ -329,7 +330,7 @@
 
   <div class="group danger-group">
     <button class="row danger" onclick={() => (erasing = true)} disabled={busy || !s.paired}>
-      <span class="row-ico"><Icon name="trash" /></span>
+      <Illustration name="trash" />
       <span class="row-text"><span>Erase Dabao</span><span class="sub">Keys and app data</span></span>
     </button>
   </div>
@@ -349,7 +350,7 @@
     {#each s?.computers ?? [] as k (k)}
       {@const mine = k === s?.thisComputer}
       <div class="row">
-        <span class="row-ico"><Icon name={mine ? "globe" : "laptop"} /></span>
+        <Illustration name={mine ? "globe" : "paired"} />
         <span class="row-text">
           <span>{nameOf(k)}{#if mine} <span class="badge brand">This browser</span>{/if}</span>
           <span class="sub mono">{shortKey(k)}</span>
@@ -412,16 +413,6 @@
 </Dialog>
 
 <style>
-  .device {
-    display: grid;
-    place-items: center;
-    width: 52px;
-    height: 52px;
-    flex: none;
-    border-radius: 16px;
-    color: var(--brand);
-    background: var(--brand-soft);
-  }
   .capacity {
     display: flex;
     flex-wrap: wrap;
@@ -439,9 +430,6 @@
     margin-top: 24px;
   }
   .settings .row { min-height: 68px; gap: 10px; }
-  .settings .row-ico { color: var(--brand); background: var(--brand-soft); }
-  .hardware .row-ico { color: light-dark(#375d95, #b0cdf9); background: light-dark(#e9f0fd, #253449); }
-  .settings .ready { background: var(--ok-soft); color: var(--ok); }
   .settings .row-text { overflow-wrap: anywhere; }
   .settings .row-end { flex-wrap: wrap; justify-content: end; }
   .settings .btn.sm { --h: 38px; }
@@ -450,7 +438,6 @@
   @media (max-width: 430px) {
     .settings .row { padding: 12px 10px; }
     .settings .btn.sm { --h: 42px; }
-    .device { width: 42px; height: 42px; border-radius: 12px; }
   }
   label.row.disabled {
     opacity: 0.6;

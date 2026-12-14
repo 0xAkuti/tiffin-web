@@ -3,7 +3,7 @@
   import { href } from "../router.svelte";
   import type { AppView } from "../tiffin/core";
   import Dialog from "./Dialog.svelte";
-  import Icon from "./Icon.svelte";
+  import Illustration from "./Illustration.svelte";
   import AppIcon from "./AppIcon.svelte";
 
   let { apps }: { apps: AppView[] } = $props();
@@ -65,7 +65,7 @@
         {#if "app" in item}
           <AppIcon appId={item.app.appId} devKey={item.app.devKey} title={item.title} icon={item.app.host?.icon} color={item.app.host?.color} size={26} />
         {:else}
-          <span><Icon name={item.icon} size={19} /></span>
+          <Illustration name={item.icon} size={26} />
         {/if}
         {item.title}
       </button>
@@ -78,7 +78,6 @@
   input { width: 100%; padding: 12px; font: inherit; border: 1px solid var(--line); border-radius: var(--r); color: var(--ink); background: var(--bg); }
   #matches { display: grid; margin-top: 12px; overflow-y: auto; max-height: 46dvh; }
   button { display: flex; align-items: center; gap: 12px; border: 0; background: none; padding: 10px; text-align: left; font: inherit; font-weight: 550; color: var(--ink); cursor: pointer; border-radius: var(--r-sm); overflow-wrap: anywhere; }
-  span { width: 26px; display: grid; place-items: center; }
   button:hover { background: var(--surface-2); }
   [aria-selected=true] { background: var(--brand-soft); color: var(--brand); }
 </style>
