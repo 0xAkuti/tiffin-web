@@ -49,8 +49,6 @@ export function latest(releases: FirmwareRelease[]): FirmwareRelease | null {
   return [...releases].sort((a, b) => compareVersions(b.version, a.version))[0] ?? null;
 }
 
-export const appUsb = (version: string) => compareVersions(version, "2026.12.13.2") >= 0;
-
 /** Whether `r` is newer than what the Dabao runs (`null`: firmware that doesn't say: older). */
 export const isNewer = (r: FirmwareRelease, running: string | null): boolean => !running || compareVersions(r.version, running) > 0;
 

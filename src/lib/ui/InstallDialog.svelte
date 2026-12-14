@@ -164,9 +164,6 @@
         <h3>Permissions</h3>
         <Permissions bits={p.permissions} wallets={p.wallets} usb={p.usb} />
       </section>
-      {#if session.snapshot?.usb && p.usb.length}
-        <p class="small">Install this app and reconnect to use its USB devices. Temporary apps get none.</p>
-      {/if}
       <dl class="facts">
         {#if fp}
           <div><dt><Icon name="memory" size={15} /> Memory</dt><dd>{kib(fp.keptRam)}</dd></div>

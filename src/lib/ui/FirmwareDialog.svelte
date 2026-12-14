@@ -9,7 +9,7 @@
   import { session, message } from "../session.svelte";
   import { size } from "../format";
   import { defaultStart, openBoot1, type Boot1, type Boot1Audit } from "../tiffin/boot1";
-  import { downloadFirmware, appUsb, isNewer, latest, loadFirmware, type FirmwareRelease } from "../tiffin/firmware";
+  import { downloadFirmware, isNewer, latest, loadFirmware, type FirmwareRelease } from "../tiffin/firmware";
   import { isLinux, UDEV_COMMAND } from "../platform";
   import CopyField from "./CopyField.svelte";
   import Dialog from "./Dialog.svelte";
@@ -194,9 +194,6 @@
         {:else}{running?.version ?? "Older version"} → {release.version}{/if}
         <span class="muted">Your apps, data and keys stay.</span>
       </p>
-    {/if}
-    {#if appUsb(release.version)}
-      <p class="small">Installed apps choose the USB connection. With Ethereum installed, your computer sees a Ledger. You may need to select your Dabao again.</p>
     {/if}
     {#if straightKnown}{@render straightAway()}{/if}
     <p class="faint small">{size(release.size)}</p>
