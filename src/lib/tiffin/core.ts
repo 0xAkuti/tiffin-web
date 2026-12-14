@@ -60,28 +60,42 @@ export interface UsbDevice {
   what: string;
   title: string;
   icon: string;
-  apps: string[];
+  apps: UsbApp[];
+}
+
+/** An app behind a USB device: `key` for an app with its own page, null for a built-in or unknown one. */
+export interface UsbApp {
+  title: string;
+  key: string | null;
 }
 
 const USB_OFF_TEXT: Record<string, string> = { "no-room": "No room left", conflict: "Another app has the same one" };
 
 /** The USB devices for an overview, from the firmware's list and the apps' titles (by identity
- * prefix): one row each, the smart card's applets on one row (they share a reader), and the
- * apps' devices the Dabao left off. */
-export function usbDevices(usb: dev.UsbStatus, apps: { key: string; title: string }[]): { rows: UsbDevice[]; off: { app: string; why: string }[] } {
-  const names = new Map(apps.map((a) => [a.key, a.title]));
-  const name = (identity: string) => names.get(identity) ?? "Unknown app";
+ * prefix; `builtIn` apps have no page of their own): one row each, the smart card's applets on one
+ * row (they share a reader), and the apps' devices the Dabao left off. */
+export function usbDevices(
+  usb: dev.UsbStatus,
+  apps: { key: string; title: string }[],
+  builtIn: { key: string; title: string }[] = [],
+): { rows: UsbDevice[]; off: { app: UsbApp; why: string }[] } {
+  const names = new Map<string, UsbApp>([
+    ...builtIn.map((a): [string, UsbApp] => [a.key, { title: a.title, key: null }]),
+    ...apps.map((a): [string, UsbApp] => [a.key, { title: a.title, key: a.key }]),
+  ]);
+  const app = (identity: string) => names.get(identity) ?? { title: "Unknown app", key: null };
   const rows: UsbDevice[] = [{ what: "tiffin", title: "Tiffin", icon: "board", apps: [] }];
   for (const i of [...usb.interfaces].sort((a, b) => a.interface - b.interface)) {
     const shared = i.what === "smart-card" ? rows.find((r) => r.what === i.what) : undefined;
     if (shared) {
-      if (!shared.apps.includes(name(i.identity))) shared.apps.push(name(i.identity));
+      const a = app(i.identity);
+      if (!shared.apps.some((x) => x.title === a.title && x.key === a.key)) shared.apps.push(a);
     } else {
       const info = USB_INFO[i.what as UsbKind];
-      rows.push({ what: i.what, title: info?.title ?? i.what, icon: info?.icon ?? "usb", apps: [name(i.identity)] });
+      rows.push({ what: i.what, title: info?.title ?? i.what, icon: info?.icon ?? "usb", apps: [app(i.identity)] });
     }
   }
-  return { rows, off: usb.off.map((o) => ({ app: name(o.identity), why: USB_OFF_TEXT[o.why] ?? o.why })) };
+  return { rows, off: usb.off.map((o) => ({ app: app(o.identity), why: USB_OFF_TEXT[o.why] ?? o.why })) };
 }
 
 export interface Snapshot {

@@ -12,11 +12,15 @@ describe("USB devices", () => {
                    { interface: 1, what: "keyboard", identity: "ab".repeat(8), index: 0, aid: null }],
       off: [{ identity: "12".repeat(8), index: 0, why: "no-room" }],
     };
-    const apps = [{ key: "cd".repeat(8), title: "PIV card" }, { key: "ce".repeat(8), title: "OpenPGP card" },
-                  { key: "12".repeat(8), title: "Media keys" }];
-    const { rows, off } = usbDevices(usb, apps);
+    const apps = [{ key: "cd".repeat(8), title: "PIV card" }, { key: "12".repeat(8), title: "Media keys" }];
+    const builtIn = [{ key: "ce".repeat(8), title: "OpenPGP card" }];
+    const { rows, off } = usbDevices(usb, apps, builtIn);
+    // installed apps link to their page; built-in and unknown ones don't
     expect(rows.map((r) => [r.title, r.apps])).toEqual([
-      ["Tiffin", []], ["Keyboard", ["Unknown app"]], ["Smart card", ["PIV card", "OpenPGP card"]]]);
-    expect(off).toEqual([{ app: "Media keys", why: "No room left" }]);
+      ["Tiffin", []],
+      ["Keyboard", [{ title: "Unknown app", key: null }]],
+      ["Smart card", [{ title: "PIV card", key: "cd".repeat(8) }, { title: "OpenPGP card", key: null }]],
+    ]);
+    expect(off).toEqual([{ app: { title: "Media keys", key: "12".repeat(8) }, why: "No room left" }]);
   });
 });
