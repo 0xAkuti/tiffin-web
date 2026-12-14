@@ -60,6 +60,9 @@ function bridge(): void {
   const app = { ...(__TIFFIN_APP__ as PageApp) };
   const pending = new Map<number, { ok: (v: unknown) => void; fail: (e: Error) => void }>();
   const listeners = new Set<(a: PageApp) => void>();
+  // the submit handlers of open forms
+  const forms = new Map<number, (values: Record<string, string>) => unknown>();
+  let formSeq = 0;
   let port: MessagePort | null = null;
   let seq = 0;
   let opened = () => {};
@@ -76,6 +79,21 @@ function bridge(): void {
         pending.delete(d.id);
         if (d.ok) p.ok(d.value);
         else p.fail(new Error(String(d.error)));
+      } else if (d && d.op === "submit") {
+        const h = forms.get(d.form);
+        const reply = (r: Record<string, unknown>) => {
+          try {
+            port!.postMessage({ op: "submitted", sid: d.sid, ...r });
+          } catch (e) {
+            port!.postMessage({ op: "submitted", sid: d.sid, ok: false, error: "The form's result isn't plain data" });
+          }
+        };
+        Promise.resolve()
+          .then(() => (h ? h({ ...d.values }) : undefined))
+          .then(
+            (r) => reply({ ok: true, result: r === undefined ? null : r }),
+            (e) => reply({ ok: false, error: String((e && e.message) || e) }),
+          );
       } else if (d && d.op === "ping") {
         port!.postMessage({ op: "pong" });
       } else if (d && d.op === "appearance") {
@@ -118,6 +136,12 @@ function bridge(): void {
     },
     save(name: string, text: string): Promise<void> {
       return call("save", { name: String(name), text: String(text) }) as Promise<void>;
+    },
+    form(spec: unknown, onsubmit?: (values: Record<string, string>) => unknown): Promise<Record<string, string> | null> {
+      const id = ++formSeq;
+      const handled = typeof onsubmit === "function";
+      if (handled) forms.set(id, onsubmit!);
+      return (call("form", { spec, form: id, handled }) as Promise<Record<string, string> | null>).finally(() => forms.delete(id));
     },
     onapp(f: (a: PageApp) => void): () => void {
       listeners.add(f);
