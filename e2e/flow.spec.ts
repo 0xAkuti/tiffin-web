@@ -214,6 +214,21 @@ test("pair, set up, install, use apps", async ({ page }) => {
   await expect(page.locator("code", { hasText: /^age1[a-z0-9]{58}$/ })).toBeVisible();
   await shot(page, "09-age-recipients");
   await page.getByRole("tab", { name: "Encrypt" }).click();
+  await page.locator('.enc input[type="file"]').setInputFiles({
+    name: "sample.txt", mimeType: "text/plain", buffer: Buffer.from("File round trip"),
+  });
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Encrypt and save" }).click();
+  const file = await download;
+  expect(file.suggestedFilename()).toBe("sample.txt.age");
+  await expect(page.getByText("Encrypted and sent to downloads")).toBeVisible();
+  await page.getByRole("tab", { name: "Decrypt" }).click();
+  await page.locator('.pane input[type="file"]').setInputFiles({
+    name: file.suggestedFilename(), mimeType: "application/octet-stream", buffer: readFileSync(await file.path()),
+  });
+  await page.getByRole("button", { name: "Decrypt", exact: true }).click();
+  await expect(page.locator("pre.plain")).toHaveText("File round trip");
+  await page.getByRole("tab", { name: "Encrypt" }).click();
   await page.getByRole("tab", { name: "Message" }).click();
   await page.getByLabel("Message").fill("Meet at the usual place at nine.");
   await page.getByRole("button", { name: "Encrypt", exact: true }).click();
@@ -324,6 +339,14 @@ test("pair, set up, install, use apps", async ({ page }) => {
   await pw.getByLabel("Password", { exact: true }).fill("hunter2");
   await pw.getByRole("button", { name: "Save" }).click();
   await expect(pw.getByText("Mail saved")).toBeVisible();
+  // Older packages put all actions on the row. New pages keep only Copy there.
+  const details = pw.getByRole("button", { name: "Details for Mail" });
+  if (await details.count()) {
+    await pw.getByRole("searchbox").fill("mail");
+    await expect(pw.getByRole("button", { name: "Copy GitHub password" })).toHaveCount(0);
+    await pw.getByRole("searchbox").clear();
+    await details.click();
+  }
   await pw.getByRole("button", { name: "Show Mail password" }).click();
   await expect(pw.locator("code.secret")).toHaveText("hunter2");
   await shot(page, "13b-passwords");
@@ -332,8 +355,8 @@ test("pair, set up, install, use apps", async ({ page }) => {
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("hunter2");
   await pw.getByRole("button", { name: "Remove Mail" }).click();
   await pw.getByRole("button", { name: "Remove", exact: true }).click();
-  await expect(pw.getByRole("button", { name: "Show Mail password" })).toHaveCount(0);
-  await expect(pw.getByRole("button", { name: "Show GitHub password" })).toBeVisible();
+  await expect(pw.getByRole("button", { name: "Copy Mail password" })).toHaveCount(0);
+  await expect(pw.getByRole("button", { name: "Copy GitHub password" })).toBeVisible();
 
   // Dice, on its own page: every roll signed by the Dabao
   await page.goto("/?relay#/get/dice");

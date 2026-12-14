@@ -7,6 +7,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { unzipSync } from "fflate";
 
 const EVIL = `<!doctype html>
 <html><body>
@@ -86,7 +87,10 @@ test("a page for an app another browser installed: from its link, else an index,
   const stateFile = join(process.cwd(), ".dev-state", "state.json");
   const before = existsSync(stateFile) ? readFileSync(stateFile) : null;
   rmSync(stateFile, { force: true });
-  const html = readFileSync(join(process.cwd(), "..", "tiffin-apps", "apps", "dice", "page.html"));
+  // The checked-out page can be newer than the signed version in the local catalog.
+  const catalog = join(process.cwd(), "public", "catalog");
+  const diceEntry = JSON.parse(readFileSync(join(catalog, "index.json"), "utf8")).apps.find((a: { name: string }) => a.name === "dice");
+  const html = Buffer.from(unzipSync(readFileSync(join(catalog, diceEntry.url)))["page.html"]);
   try {
     // one browser pairs and installs Dice, to stay on the Dabao
     await page.goto("/?relay");
@@ -146,6 +150,8 @@ test("the dice app's page rolls on a real Dabao (TIFFIN_RELAY=board, the dice ap
   await dice.getByRole("tab", { name: "d20" }).click();
   await dice.getByRole("button", { name: "Roll 3d20" }).click();
   await expect(dice.locator(".group .row")).toHaveCount(2, { timeout: 180_000 });
+  const verification = dice.getByText("How rolls are verified");
+  if (await verification.count()) await verification.click();
   await expect(dice.getByText(/Key [0-9A-F]{4} [0-9A-F]{4} [0-9A-F]{4}$/)).toBeVisible();
   await expect(dice.getByText("Not signed")).toHaveCount(0);
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/board-dice.png`, fullPage: true });
