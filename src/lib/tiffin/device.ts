@@ -184,14 +184,19 @@ export async function touchNeeded(t: Transport, request: Uint8Array): Promise<nu
   return r.length === 2 && r[0] === 0 ? r[1] : 0;
 }
 
-/** Called before a request the Dabao waits for a touch on (`hold`: a hold of PB1). */
-export type TouchFirst = (hold: boolean) => void;
+/** Called before a request the Dabao waits for a touch on (`hold`: a hold of PB1), and with
+ * null once it has its answer. */
+export type TouchFirst = (hold: boolean | null) => void;
 
-/** Tells `touch` if the Dabao will wait for a touch before `request`; the timeout for it. */
-async function touchFirst(t: Transport, request: Uint8Array, touch?: TouchFirst): Promise<number> {
+/** Sends `request`, telling `touch` first if the Dabao will wait for a touch, and when it's done. */
+async function touched(t: Transport, request: Uint8Array, touch?: TouchFirst): Promise<Uint8Array> {
   const need = touch ? await touchNeeded(t, request) : 0;
   if (need) touch!(need === 2);
-  return need ? TOUCH_TIMEOUT : TIMEOUT;
+  try {
+    return await t.request(ROUTER, request, need ? TOUCH_TIMEOUT : TIMEOUT);
+  } finally {
+    if (need) touch!(null);
+  }
 }
 
 /** Starts a kept app that isn't running (firmware 2026.12.03.3 on): its whole identity (32).
@@ -437,7 +442,7 @@ export async function uploadKept(
   const digest = sha512(bytes(manifest, data));
   const sig = await sign(ownerMessage(OWNER_PERSIST, c, digest));
   const req = bytes([MGR_PERSIST_STREAM], sig, digest, manifest, u32(data.length), u32(image.length));
-  storeReply(await t.request(ROUTER, req, await touchFirst(t, req, touch)));
+  storeReply(await touched(t, req, touch));
   await sendChunks(t, data, storeReply, progress);
 }
 
@@ -448,7 +453,7 @@ export async function startUploaded(
   touch?: TouchFirst,
 ): Promise<{ pid: number; identity: Bytes }> {
   const req = bytes([MGR_COMMIT], manifest);
-  const r = mgrReply(await t.request(ROUTER, req, await touchFirst(t, req, touch)));
+  const r = mgrReply(await touched(t, req, touch));
   return { pid: r[0], identity: r.slice(1, 33) };
 }
 
@@ -457,7 +462,7 @@ export async function forgetApp(t: Transport, identity: Uint8Array, sign: Signer
   const c = await challenge(t);
   const sig = await sign(ownerMessage(OWNER_REMOVE, c, sha512(identity)));
   const req = bytes([MGR_FORGET], identity, sig);
-  await store(t, req, await touchFirst(t, req, touch));
+  storeReply(await touched(t, req, touch));
 }
 
 export interface StoredApp {

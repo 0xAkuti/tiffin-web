@@ -492,7 +492,7 @@ export class Tiffin {
     // the old version stops; the new one starts with the same identity and keys
     for (const a of table.apps) if (a.appId === p.appId && a.identity === ident && a.runtime) await dev.unloadApp(this.t, a.pid);
     // a new app, or new rights: the Dabao waits for a hold (it says so first, `touchNeeded`)
-    const hold: dev.TouchFirst = (h) => this.onTouch({ what: `Install ${p.title}`, hold: h });
+    const hold: dev.TouchFirst = (h) => this.onTouch(h === null ? null : { what: `Install ${p.title}`, hold: h });
     try {
       if (key) await dev.uploadKept(this.t, p.image, p.manifestBytes, key.sign, p.hostPart(), opts.progress, hold);
       else await dev.upload(this.t, p.image, opts.progress);
@@ -553,7 +553,7 @@ export class Tiffin {
     const title = prefs.installed()[appId]?.host?.title ?? appId;
     try {
       for (const s of stored)
-        await dev.forgetApp(this.t, s.identity, key!.sign, (h) => this.onTouch({ what: `Remove ${title}`, hold: h }));
+        await dev.forgetApp(this.t, s.identity, key!.sign, (h) => this.onTouch(h === null ? null : { what: `Remove ${title}`, hold: h }));
     } finally {
       this.onTouch(null);
     }

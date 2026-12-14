@@ -133,14 +133,15 @@ describe.skipIf(!HAVE_APPS || !HAVE_TIFFIN)("the core against the fake Dabao", (
     const eth = pkg("tiffin-eth");
     touches = [];
     await tf.install(eth, { keep: true, source: null });
-    expect(touches).toEqual([{ what: `Install ${eth.title}`, hold: true }, null, null]);
+    // the prompt closes once the Dabao has its answer (first null), before the upload goes on
+    expect(touches).toEqual([{ what: `Install ${eth.title}`, hold: true }, null, null, null]);
     // the same app again, nothing new: no touch
     touches = [];
     await tf.install(eth, { keep: true, source: null });
     expect(touches.filter((t) => t)).toEqual([]);
     touches = [];
     await tf.remove(eth.appId, true);
-    expect(touches).toEqual([{ what: `Remove ${eth.title}`, hold: true }, null]);
+    expect(touches).toEqual([{ what: `Remove ${eth.title}`, hold: true }, null, null]);
   });
 
   it("says when the firmware is a bench build", async () => {
