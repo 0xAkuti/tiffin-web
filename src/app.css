@@ -50,6 +50,14 @@
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
+/* Keep overrides in CSS so Lightning CSS also generates the matching light-dark() fallbacks. */
+:root[data-appearance="light"] {
+  color-scheme: light;
+}
+:root[data-appearance="dark"] {
+  color-scheme: dark;
+}
+
 *,
 *::before,
 *::after {

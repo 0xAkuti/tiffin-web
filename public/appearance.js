@@ -5,7 +5,6 @@
   const colors = Array.from(document.querySelectorAll('meta[name="theme-color"]'), meta => [meta, meta.media]);
   const apply = value => {
     const mode = value === "dark" || value === "light" ? value : "system";
-    document.documentElement.style.colorScheme = mode === "system" ? "" : mode;
     document.documentElement.dataset.appearance = mode;
     for (const [meta, original] of colors) {
       meta.media = mode === "system" ? original : original.includes(mode) ? "all" : "not all";

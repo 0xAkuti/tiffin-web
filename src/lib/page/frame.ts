@@ -79,7 +79,7 @@ function bridge(): void {
       } else if (d && d.op === "ping") {
         port!.postMessage({ op: "pong" });
       } else if (d && d.op === "appearance") {
-        document.documentElement.style.colorScheme = d.mode === "light" || d.mode === "dark" ? d.mode : "";
+        document.documentElement.dataset.appearance = d.mode === "light" || d.mode === "dark" ? d.mode : "system";
       } else if (d && d.op === "app") {
         Object.assign(app, d.app);
         listeners.forEach((f) => f({ ...app }));
