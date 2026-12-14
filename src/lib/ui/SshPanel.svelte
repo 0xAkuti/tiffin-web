@@ -5,6 +5,7 @@
   import { fingerprint, sshKeys, type SshKeys } from "../tiffin/ssh";
   import CopyField from "./CopyField.svelte";
   import Icon from "./Icon.svelte";
+  import Illustration from "./Illustration.svelte";
   import { toasts } from "./toast.svelte";
 
   let { app }: { app: AppView } = $props();
@@ -45,7 +46,7 @@
       {/if}
     </div>
     <div class="identity">
-      <span class="row-ico"><Icon name="key" size={22} /></span>
+      <Illustration name="key" size={44} />
       <div>
         <strong>{key.split(" ")[0]}</strong>
         <code aria-label="Key fingerprint">{fingerprint(key)}</code>
@@ -84,7 +85,6 @@
   .identity { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
   .identity > div { flex: 1 1 170px; min-width: 0; overflow-wrap: anywhere; }
   .identity .btn { flex: 1 1 auto; max-width: 16rem; }
-  .row-ico { width: 44px; height: 44px; background: var(--primary); color: var(--primary-ink); }
   .identity code, .full { display: block; font-size: .84rem; margin-top: 5px; user-select: all; }
   .identity code { color: var(--ink-2); }
   .tf-disclosure { border: 0; padding: 10px 0 0; border-top: 1px solid var(--line); border-radius: 0; }

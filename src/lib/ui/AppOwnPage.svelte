@@ -11,6 +11,7 @@
   import { readFile } from "../format";
   import AppFrame from "./AppFrame.svelte";
   import Icon from "./Icon.svelte";
+  import Illustration from "./Illustration.svelte";
 
   let { app, host }: { app: AppView; host: Host & { page: NonNullable<Host["page"]> } } = $props();
 
@@ -95,7 +96,7 @@
   <div class="callout"><span class="spinner"></span><span>Opening {app.title}…</span></div>
 {:else}
   <div class="empty card">
-    <Icon name="package" size={28} />
+    <Illustration name="package" size={48} />
     <h2>Open its package to use it here</h2>
     <p class="muted">Its page comes with the package.</p>
     {#if error}<p class="small danger-text">{error}</p>{/if}

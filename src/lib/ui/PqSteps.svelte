@@ -2,7 +2,7 @@
   // How sending or signing goes, step by step, in the dialog it started from (ethpq.svelte.ts' progress).
   import { ethpq as pq, type Progress, type StepId } from "../ethpq.svelte";
   import { explorer } from "../tiffin/ethpq";
-  import Icon from "./Icon.svelte";
+  import Illustration from "./Illustration.svelte";
 
   let { p }: { p: Progress } = $props();
 
@@ -15,8 +15,8 @@
     {@const state = i < p.at ? "done" : i === p.at ? (p.error ? "failed" : "now") : "todo"}
     <li class={state} aria-current={state === "now" ? "step" : undefined}>
       <span class="mark" aria-hidden="true">
-        {#if state === "done"}<Icon name="check" size={13} />
-        {:else if state === "failed"}<Icon name="x" size={13} />
+        {#if state === "done"}<Illustration name="check" size={20} />
+        {:else if state === "failed"}<Illustration name="x" size={20} />
         {:else if state === "now"}<span class="spinner"></span>{/if}
       </span>
       <span>{label(s)}</span>
@@ -27,7 +27,7 @@
   <p class="error small" role="alert">{p.error}</p>
 {:else if p.done}
   <div class="callout ok" role="status">
-    <Icon name="check-circle" />
+    <Illustration name="check" size={22} />
     <span>
       {p.done}
       {#if link}· <a class="link" href={link} target="_blank" rel="noopener">View transaction</a>{/if}
@@ -67,17 +67,7 @@
     border-radius: 50%;
     border: 1.5px solid var(--line-strong);
   }
-  .done .mark {
-    border-color: transparent;
-    background: var(--ok, oklch(0.62 0.14 150));
-    color: white;
-  }
-  .failed .mark {
-    border-color: transparent;
-    background: var(--danger);
-    color: white;
-  }
-  .now .mark {
+  .done .mark, .failed .mark, .now .mark {
     border-color: transparent;
   }
   .spinner {

@@ -9,6 +9,7 @@
   import { readFile, kib, minutes } from "../lib/format";
   import AppIcon from "../lib/ui/AppIcon.svelte";
   import Icon from "../lib/ui/Icon.svelte";
+  import Illustration from "../lib/ui/Illustration.svelte";
   import Dialog from "../lib/ui/Dialog.svelte";
   import Menu, { type MenuItem } from "../lib/ui/Menu.svelte";
   import PageHeader from "../lib/ui/PageHeader.svelte";
@@ -217,7 +218,7 @@
     <Commands app={a} host={a.host} />
   {:else if kind === "unknown"}
     <div class="empty card">
-      <Icon name="package" size={28} />
+      <Illustration name="package" size={48} />
       <h2>Open its package to use it here</h2>
       <p class="muted">It was installed from another computer.</p>
       <button class="btn" onclick={() => fileInput?.click()}><Icon name="file" size={16} /> Open .tfn file</button>

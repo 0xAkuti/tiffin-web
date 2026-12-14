@@ -139,7 +139,7 @@
     {/each}
     <li>
       <a class="tile add" href={href("get")}>
-        <span class="icon plus"><Icon name="plus" size={32} /></span>
+        <span class="icon"><Illustration name="bag" size={64} /></span>
         <span class="title">Get apps</span>
       </a>
     </li>
@@ -286,11 +286,7 @@
     overflow-wrap: anywhere;
   }
   .warning { color: var(--warn); }
-  .plus {
-    color: var(--brand);
-    background: linear-gradient(160deg, var(--brand-soft), color-mix(in srgb, var(--brand-soft), var(--brand) 13%));
-    box-shadow: inset 0 1px 1px #ffffff38, inset 0 -2px 2px #10171618, var(--shadow-sm);
-  }
+  .add .icon :global(svg) { width: 100%; height: 100%; }
   .add .title { color: var(--brand); }
   .sk {
     display: block;

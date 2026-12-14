@@ -1,5 +1,5 @@
 <script lang="ts">
-  import Icon from "./Icon.svelte";
+  import Illustration from "./Illustration.svelte";
 
   let {
     file = $bindable(null),
@@ -35,11 +35,11 @@
   onclick={() => input?.click()}
 >
   {#if file}
-    <span class="fi"><Icon name="file" size={20} /></span>
+    <Illustration name="file" size={44} />
     <span class="txt"><strong>{file.name}</strong><span class="faint small">{size(file.size)}</span></span>
     <span class="change faint small">Change</span>
   {:else}
-    <span class="upload"><Icon name="upload" size={24} /></span>
+    <Illustration name="upload" size={52} />
     <span><strong>{label}</strong> <span class="faint">or drop it here</span></span>
   {/if}
 </button>
@@ -69,16 +69,6 @@
     background-image: radial-gradient(circle, var(--line) .8px, transparent 1px);
     background-size: 15px 15px;
   }
-  .upload {
-    display: grid;
-    place-items: center;
-    width: 52px;
-    height: 52px;
-    border-radius: 16px;
-    background: light-dark(#ebe6ff, #3a2a57);
-    color: light-dark(#6032b0, #c8b3ff);
-    box-shadow: var(--shadow);
-  }
   .dz:not(.has):hover,
   .dz.over:not(.has) {
     border-color: var(--brand);
@@ -93,17 +83,6 @@
     background: var(--surface);
     color: var(--ink);
     text-align: left;
-  }
-  .fi {
-    display: grid;
-    place-items: center;
-    flex: none;
-    width: 44px;
-    height: 50px;
-    border-radius: 10px;
-    color: var(--brand);
-    background: var(--brand-soft);
-    color: var(--ink-2);
   }
   .txt {
     flex: 1;

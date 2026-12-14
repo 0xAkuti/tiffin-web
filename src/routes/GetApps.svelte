@@ -9,6 +9,7 @@
   import CatalogGrid from "../lib/ui/CatalogGrid.svelte";
   import Dialog from "../lib/ui/Dialog.svelte";
   import Icon from "../lib/ui/Icon.svelte";
+  import Illustration from "../lib/ui/Illustration.svelte";
   import InstallDialog from "../lib/ui/InstallDialog.svelte";
   import Menu from "../lib/ui/Menu.svelte";
   import PageHeader from "../lib/ui/PageHeader.svelte";
@@ -124,7 +125,7 @@
 {/if}
 
 {#if dragging}
-  <div class="dropping" aria-hidden="true"><Icon name="upload" size={28} /><span>Drop a .tfn file to install it</span></div>
+  <div class="dropping" aria-hidden="true"><Illustration name="upload" size={44} /><span>Drop a .tfn file to install it</span></div>
 {/if}
 
 <InstallDialog bind:open={dialog} {entry} {pkg} onclose={closed} />

@@ -11,6 +11,7 @@
   import Menu from "./Menu.svelte";
   import Dialog from "./Dialog.svelte";
   import Icon from "./Icon.svelte";
+  import Illustration from "./Illustration.svelte";
   import QrScan from "./QrScan.svelte";
   import { toasts } from "./toast.svelte";
 
@@ -288,7 +289,7 @@
   <div class="group">{#each [1, 2] as i (i)}<div class="row"><span class="sk"></span></div>{/each}</div>
 {:else if !rows.length}
   <div class="empty">
-    <span class="eico"><Icon name="qr" size={26} /></span>
+    <Illustration name="qr" size={52} />
     <p>{screen.empty || listCmd.reply?.empty || "Nothing here yet."}</p>
     {#if addCmd}<button class="btn primary" onclick={() => (adding = true)}><Icon name="plus" size={16} /> {addCmd.label ?? "Add"}</button>{/if}
   </div>
@@ -488,15 +489,6 @@
   }
   .empty p {
     max-width: 34ch;
-  }
-  .eico {
-    display: grid;
-    place-items: center;
-    width: 52px;
-    height: 52px;
-    border-radius: 15px;
-    background: color-mix(in srgb, var(--signal) 12%, var(--surface));
-    color: var(--signal-ink);
   }
   .sk {
     height: 14px;

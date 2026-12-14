@@ -18,6 +18,7 @@
   import Addr from "./Addr.svelte";
   import Dialog from "./Dialog.svelte";
   import Icon from "./Icon.svelte";
+  import Illustration from "./Illustration.svelte";
   import InfoTip from "./InfoTip.svelte";
   import PeerIcon from "./PeerIcon.svelte";
   import PqSteps from "./PqSteps.svelte";
@@ -414,7 +415,7 @@
       {#each pq.tokens as h (h.token.address)}
         <div class="row token">
           <button class="row-main" onclick={() => sendToken(h.token.address)} aria-label="Send {h.token.symbol}">
-            <span class="row-ico coin" aria-hidden="true">{h.token.symbol.slice(0, 1)}</span>
+            <span class="coin" aria-hidden="true">{h.token.symbol.slice(0, 1)}</span>
             <span class="row-text"><span>{h.token.symbol}</span>{#if h.token.name !== h.token.symbol}<span class="sub">{h.token.name}</span>{/if}</span>
             <span class="amount">{h.balance === null ? "…" : formatUnits(h.balance, h.token.decimals)}</span>
           </button>
@@ -440,7 +441,7 @@
   <div class="group">
     {#each pq.sessions as x (x.topic)}
       <div class="row">
-        <span class="row-ico"><PeerIcon name={x.peer.name} url={x.peer.url} icons={x.peer.icons} size={24} /></span>
+        <PeerIcon name={x.peer.name} url={x.peer.url} icons={x.peer.icons} />
         <span class="row-text"><span>{x.peer.name}</span><span class="sub">{host(x.peer.url)}{pq.wcUp ? "" : " · connecting…"}</span></span>
         <span class="row-end">
           <button class="btn sm quiet" onclick={() => pq.disconnectApp(x.topic)} aria-label="Disconnect {x.peer.name}"><Icon name="logout" size={14} /></button>
@@ -675,7 +676,7 @@
   <summary>Details</summary>
   <div class="group">
     <div class="row">
-      <span class="row-ico"><Icon name="key" /></span>
+      <Illustration name="key" />
       <span class="row-text">
         <span>
           Post-quantum key
@@ -687,7 +688,7 @@
     </div>
     {#if pq.address}
       <div class="row">
-        <span class="row-ico"><Icon name="shield" /></span>
+        <Illustration name="shield" />
         <span class="row-text"><span>Account</span><code class="sub addr">{pq.address}</code></span>
         <span class="row-end">
           {@render copyButton(pq.address, "the account's address")}
@@ -811,6 +812,7 @@
     cursor: pointer;
   }
   .coin {
+    flex: none;
     width: 28px;
     height: 28px;
     border-radius: 50%;

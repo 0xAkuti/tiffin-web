@@ -8,6 +8,7 @@
   import type { AppView } from "../tiffin/core";
   import CopyField from "./CopyField.svelte";
   import Icon from "./Icon.svelte";
+  import Illustration from "./Illustration.svelte";
   import InfoTip from "./InfoTip.svelte";
   import { toasts } from "./toast.svelte";
   import { attention } from "../attention.svelte";
@@ -86,7 +87,7 @@
 
 <div class="group signer">
   <div class="row">
-    <span class="row-ico"><Icon name="broadcast" /></span>
+    <Illustration name="broadcast" size={44} />
     <span class="row-text">
       <span>
         Remote signer
@@ -150,7 +151,7 @@
   <div class="group">
     {#each clients as [key, c] (key)}
       <div class="row">
-        <span class="row-ico"><Icon name="link" /></span>
+        <Illustration name="link" />
         <span class="row-text">
           <span>{c.name ?? `App ${key.slice(0, 8)}`}</span>
           <span class="sub">Connected {new Date(c.since * 1000).toLocaleDateString()}</span>
@@ -166,7 +167,7 @@
   <div class="group">
     {#each ns.activity as a (a.at + a.method + a.client)}
       <div class="row">
-        <span class="row-ico" class:bad={!a.ok}><Icon name={a.ok ? "check" : "x"} /></span>
+        <Illustration name={a.ok ? "check" : "x"} />
         <span class="row-text">
           <span>{a.ok ? what(a) : `${what(a)}: ${a.error}`}</span>
           <span class="sub">{ns.clients[a.client]?.name ?? `App ${a.client.slice(0, 8)}`} · {ago(a.at)}</span>
@@ -204,13 +205,6 @@
 
 <style>
   .signer .row { padding: 20px 16px; }
-  .signer .row-ico {
-    width: 44px;
-    height: 44px;
-    border-radius: 50%;
-    color: light-dark(#812790, #e1a3ef);
-    background: light-dark(#f5e5fb, #40234c);
-  }
   .sk {
     height: 64px;
     border-radius: var(--r);
@@ -245,9 +239,6 @@
   }
   .dot.up {
     background: var(--ok);
-  }
-  .bad {
-    color: var(--danger);
   }
   .more {
     margin-top: 22px;

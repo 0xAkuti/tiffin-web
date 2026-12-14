@@ -9,6 +9,7 @@
   import CopyField from "./CopyField.svelte";
   import Dropzone from "./Dropzone.svelte";
   import Icon from "./Icon.svelte";
+  import Illustration from "./Illustration.svelte";
   import InfoTip from "./InfoTip.svelte";
 
   let { app }: { app: AppView } = $props();
@@ -144,7 +145,7 @@
       <div class="result">
         <div class="rhead">
           <div role="status">
-            <span class="okline"><Icon name="check-circle" size={16} /> Decrypted{approval?.how === "opened" ? " · unlocked for 5 min" : ""}</span>
+            <span class="okline"><Illustration name="check" size={20} /> Decrypted{approval?.how === "opened" ? " · unlocked for 5 min" : ""}</span>
             <strong>{plain.name}</strong>
           </div>
           <button class="btn sm" onclick={() => plain && save(plain.bytes, plain.name)}><Icon name="download" size={14} /> Save</button>
@@ -180,7 +181,7 @@
       </div>
       <div class="group">
         <button class="row" onclick={() => rec && save(identityFile(rec), "tiffin.txt", "text/plain")}>
-          <span class="row-ico"><Icon name="terminal" /></span>
+          <Illustration name="terminal" />
           <span class="row-text"><span>Identity file</span><span class="sub">For the <code>age</code> command line</span></span>
           <span class="row-end"><Icon name="download" size={16} /></span>
         </button>
