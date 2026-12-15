@@ -70,5 +70,5 @@ ends alone; before Tiffin, it could stop the whole board with a kernel panic. Se
 
 ## Tested
 
-A malicious app tried 40 attacks against these rules on a real Dabao, and all were stopped. See
+A malicious app tried 42 attacks against these rules on a real Dabao, and all were stopped. See
 [Malicious app](/docs/concepts/malicious-app/).
