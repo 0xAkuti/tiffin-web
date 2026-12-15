@@ -118,8 +118,14 @@ Measured with the benchmark app on the board, from 2,304 ms a signature:
 | Kept nodes at height 2 instead of 4 (done; at 3, 1 or 0: -118, -194, -199 ms) | -174 ms | app data 5 KB instead of 1.25 (10 and 20 KB at 1 and 0); as much RAM in the key |
 | Chains of 20-byte nodes in the firmware (done) | -256 ms | firmware 2026.12.15.1; security-critical, reviewed line by line |
 | Batches of 256 or 512 | none | 25 or 75 KB more RAM |
-| FORS secrets through the service | at most -45 ms | a rewrite of FORS: 17 sponges in step, smaller batches |
+| FORS secrets through the service | at most -16 ms (17 sponges side by side: 87 ms, on the CPU 103) | a rewrite of FORS that streams 17 trees at once |
+| A firmware op for one-hash jobs: one state, each job XORed into a window of its lanes (tried for tree nodes, counters, the randomizer) | about -20 ms (21 µs a hash, batches 20.5-22) | another firmware op to review; 12 KiB more app code |
+| The firmware's Keccak service built for speed (opt-level 3, not "s") | not measured | doesn't fit: the service's crate grows by 63 KB, the image has 13 KB to spare |
 | Prepared signatures, as Ethereum PQ's | slower | 1.6 KB of app data for each prepared top leaf, and a much longer randomizer search |
+
+The one-hash op shows where the chain ops' gain comes from: a chain of four stays on one unit, with no round
+trip and less of the app's work for each hash. One-hash jobs save only sending fewer lanes to the BIO cores.
+The app's own hashing crates are already built at opt-level 3.
 
 Prepared signatures can't pay off here: the profile already spends the search on landing among 2^10 of 2^20
 top leaves, so landing on one of P prepared ones takes 2^20 / P tries at about 22 µs each. It breaks even at
