@@ -80,7 +80,8 @@ export function catalogApps(): CatalogApp[] {
   const indexFile = resolve(CATALOG, "index.json");
   if (!existsSync(indexFile)) throw new Error("No app catalog: run `npm run catalog` first (public/catalog/index.json)");
   const index = JSON.parse(readFileSync(indexFile, "utf8")) as { apps: IndexEntry[] };
-  const apps = index.apps.map((e): CatalogApp => {
+  // an app the index lists before a release has its package isn't shown yet
+  const apps = index.apps.filter((e) => e.url).map((e): CatalogApp => {
     const data = readFileSync(resolve(CATALOG, e.url));
     const p = new Package(new Uint8Array(data), e.url);
     const fp = footprint(p.image, p.ram, p.hostPart().length);
