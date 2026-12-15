@@ -28,7 +28,7 @@ to show what it signs. Use test networks such as Sepolia.
 tiffin install leanpq
 ```
 
-The first time it starts, the app makes its key, which takes about 15 seconds.
+The first time it starts, the app makes its key, which takes about 11 seconds.
 
 ## Use it in the browser
 
@@ -55,7 +55,7 @@ tiffin leanpq sign 0x<hash>    # tap PB1; a 6,772-byte signature
 
 ## Speed
 
-A signature takes about 2.2 seconds.
+A signature takes about 1.9 seconds, with firmware 2026.12.15.1 or later.
 
 ## How many signatures
 

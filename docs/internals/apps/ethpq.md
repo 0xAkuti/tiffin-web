@@ -146,7 +146,8 @@ work, and hundreds of hashes fit in RAM at once. The app uses up to 172 KiB.
 The chip's hash engine takes 68 µs for a permutation, longer than the CPU's 40, so it only pays next
 to it. A server in bao1x-hal-service (`servers/keccak.rs`) takes a batch of states, gives the engine one at a
 time and does the others itself meanwhile. Most of a signature is chains of hashes, each of the one before: the
-server does up to four of them as one job, so states and results needn't go back and forth. Any app can use it (`tiffin_app::Keccak`, tiffin-sdk
+server does up to four of them as one job, so states and results needn't go back and forth (16-byte nodes as
+here, or 20-byte ones for the [PQ Account](/docs/internals/apps/leanpq/)). Any app can use it (`tiffin_app::Keccak`, tiffin-sdk
 [App ABI](/docs/reference/app-abi/)); on older firmware the app hashes by itself.
 
 Security-critical, review line by line:

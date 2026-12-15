@@ -27,7 +27,7 @@ account; Ethereum PQ is to be retired once this one has been used for a while.
 | Scheme | EthLib's draft | ethereum/lean-sphincs b8baf1b |
 | Public key, signature | 32 bytes, 7,740 | 40 bytes, 6,772 |
 | Signatures a key may make | 2^30 | 130,687, counted on the Dabao |
-| A signature on the board | 1.5-5 s | 2.1-2.3 s |
+| A signature on the board | 1.5-5 s | 1.7-2.0 s |
 | Gas, send that makes the account, next (local chain) | 510,076, 339,130 | 449,613, 300,550 |
 
 ## The scheme
@@ -81,50 +81,52 @@ refuses. On the board (2026-12-14), on a local chain: 449,613 gas for the send t
 ## How fast
 
 A signature is about 95,000 Keccak permutations, and making the key about 630,000. The app hands them to
-the firmware's Keccak service 128 at a time (`tiffin_app::Keccak::permute`, the SHA-3 engine, the BIO cores
-and the CPU together, as for [Ethereum PQ](/docs/internals/apps/ethpq/#the-sha-3-engine)); it needs no
-firmware change.
+the firmware's Keccak service (the SHA-3 engine, the BIO cores and the CPU together, as for
+[Ethereum PQ](/docs/internals/apps/ethpq/#the-sha-3-engine)). The one-time keys' chains go up to four hashes at a time, and the FORS
+leaves one at a time, as chains of 20-byte nodes (`tiffin_app::Keccak::run20`,
+[opcode 2](/docs/reference/app-abi/#keccak), firmware 2026.12.15.1 on). The other hashes go 128 at a time
+(`permute`). Older firmware hasn't opcode 2, and the app does those chains on the CPU, more slowly.
 
 | | Board |
 | --- | --- |
-| Making the key, once | 14.1-14.9 s |
-| A signature | 2.1-2.3 s |
+| Making the key, once | 11.2 s |
+| A signature | 1.7-2.0 s |
 
 Where a signature's time goes (tiffin-apps `apps/leanpq-bench`, a test app with a fixed key; 10 signatures,
-2026-12-14, the other apps stopped):
+2026-12-15, the other apps stopped):
 
 | Phase | ms | Permutations |
 | --- | --- | --- |
-| One-time keys of the two lower layers (64): chains | 841 | 38,400 |
-| FORS: 17 trees of 1,024 leaves | 798 | 34,799 |
-| Top layer: the 16 leaves under the kept node, made again | 221 | 9,696 |
-| WOTS+C counters, three searches | 134 | 5,862 |
-| FORS secrets, SHAKE256 on the CPU | 119 | 2,567 on the CPU |
-| The rest: randomizer search, public keys, Merkle trees | 70 | about 1,500 |
-| **All** | **2,183** | |
+| FORS: 17 trees of 1,024 leaves | 795 | 34,799 |
+| One-time keys of the two lower layers (64): chains | 661 | 38,400 |
+| WOTS+C counters, three searches | 140 | 5,862 |
+| FORS secrets, SHAKE256 on the CPU | 118 | 2,567 on the CPU |
+| Top layer: the 4 leaves under the kept node, made again | 48 | 2,424 |
+| The rest: randomizer search, public keys, Merkle trees | 75 | about 1,600 |
+| **All** | **1,837** | |
 
-The Keccak service takes 20.6 µs a permutation in batches of 128 (the CPU alone: 40); the app gets 22-23
-with its own work on each state.
+The service takes 20.6 µs a permutation in batches of 128 and 16.4 in chains of four (the CPU alone: 40).
+With its own work on each state, the app gets 22-23 µs and 17.2 µs.
 
-### What else would help
+### What was done, and what else would help
 
-Measured with the benchmark app, and for the chain op estimated from Ethereum PQ's, on the board:
+Measured with the benchmark app on the board, from 2,304 ms a signature:
 
 | Change | Signature | Costs |
 | --- | --- | --- |
 | Batch states filled without clearing whole blocks (done) | -121 ms | nothing |
-| Kept nodes at height 3, 2, 1, 0 instead of 4 | -118, -174, -194, -199 ms | app data 2.5, 5, 10, 20 KB (now 1.25); as much RAM in the key |
-| A firmware op for chains of 20-byte nodes, as Ethereum PQ's for 16-byte ones (16.1 µs a permutation in jobs of 4 steps, 18.6 for one) | about -310 ms (estimate) | new firmware, security-critical, reviewed line by line |
+| Kept nodes at height 2 instead of 4 (done; at 3, 1 or 0: -118, -194, -199 ms) | -174 ms | app data 5 KB instead of 1.25 (10 and 20 KB at 1 and 0); as much RAM in the key |
+| Chains of 20-byte nodes in the firmware (done) | -256 ms | firmware 2026.12.15.1; security-critical, reviewed line by line |
 | Batches of 256 or 512 | none | 25 or 75 KB more RAM |
 | FORS secrets through the service | at most -45 ms | a rewrite of FORS: 17 sponges in step, smaller batches |
 | Prepared signatures, as Ethereum PQ's | slower | 1.6 KB of app data for each prepared top leaf, and a much longer randomizer search |
 
-Both of the first two together: 2,023 ms. Prepared signatures can't pay off here: the profile already spends
-the search on landing among 2^10 of 2^20 top leaves, so landing on one of P prepared ones takes 2^20 / P tries
-at about 22 µs each. It breaks even at about 45 prepared leaves (74 KB), more than all apps' data together.
+Prepared signatures can't pay off here: the profile already spends the search on landing among 2^10 of 2^20
+top leaves, so landing on one of P prepared ones takes 2^20 / P tries at about 22 µs each. It breaks even at
+about 45 prepared leaves (74 KB), more than all apps' data together.
 
-The key keeps the top tree's 64 nodes at height 4 (1,280 bytes, public) in app data, not the 1,024 leaves:
-app data is 64 KiB for all apps together. A signature makes the 16 leaves under its node again and checks them
+The key keeps the top tree's 256 nodes at height 2 (5,120 bytes, public) in app data, not the 1,024 leaves:
+app data is 64 KiB for all apps together. A signature makes the 4 leaves under its node again and checks them
 against the kept node, and the kept nodes against the public key. The app uses up to 204 KiB of its 240.
 
 ## The count
