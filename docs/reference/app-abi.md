@@ -219,6 +219,21 @@ lanes 6 and 7 the first two of the result before. Put no secret into lanes 25-45
 keeps longer. The last result's first two lanes replace the job's
 first two; everything else stays as it was. `valid` comes back as with opcode 0.
 
+Opcode 2 (firmware 2026.12.15.1 on) does the same for hashes of a 20-byte node from byte 42 on, after a 20-byte
+key and a 22-byte address (SPHINCS+'s with compressed addresses):
+
+| Lanes | What |
+| --- | --- |
+| 0-24 | the first hash's state |
+| 25-29, 30-34, 35-39 | lanes 3 to 7 of the second, third and fourth hash's state; the rest is the first's |
+| 40-63 | not used |
+| 64 and on | 6 for each chain, its job |
+
+A job's first five lanes are XORed into lanes 3 to 7 of its first hash's state. In a later hash, lanes 3 and 4
+get the job's first two, and bytes 42 to 61 the first 20 bytes of the result before. The last result's 20 bytes
+replace the job's lanes 2 to 4 as they would be XORed into lanes 5 to 7: from byte 2 of lane 2 on, the rest
+zero. Put no secret into lanes 25-39.
+
 ## Manifest and identity
 
 The manifest, the code hash and the identity are on the [App manifest](/docs/reference/manifest/) page.

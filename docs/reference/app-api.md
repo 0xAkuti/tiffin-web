@@ -33,7 +33,7 @@ Apps reach the Dabao through the [`tiffin-app`](https://crates.io/crates/tiffin-
 | `app.listen()`, `app.reply(req, bytes)`, `app.reply_err(req)` | `usb-frames` | One request at a time |
 | `app.usb_recv(index, ms)`, `app.usb_send(index, &report)` | A [USB table](#usb-interfaces) | Reports on a declared HID interface or the Ledger channel |
 | `app.apdu_recv(ms)`, `app.apdu_reply(&response)` | A `smart-card` table | Command APDUs for the app's applets, and their responses |
-| `Keccak::new(states)` | | Keccak-f permutations on the hash engine and BIO cores |
+| `Keccak::new(states)` | | Keccak-f permutations, and chains of them (`run`, `run20`), on the hash engine and BIO cores |
 | `tiffin_app::HEAP.trim(0)` | | Gives free heap back to the Dabao |
 
 Purposes are 1 to 32 characters of `[a-z0-9._-]`. Paths use `tiffin_app::h(i)` for hardened steps.
