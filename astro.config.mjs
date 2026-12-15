@@ -5,9 +5,10 @@ import { defineConfig } from "astro/config";
 import starlight from "@astrojs/starlight";
 import svelte from "@astrojs/svelte";
 import { sidebar } from "./site/sidebar.mjs";
+import { site, socialTags } from "./site/lib/social.mjs";
 
 export default defineConfig({
-  site: "https://tiffin.akuti.xyz",
+  site,
   srcDir: "./site",
   publicDir: "./site/public",
   outDir: "./dist",
@@ -19,6 +20,7 @@ export default defineConfig({
       description: "An open platform for isolated security apps on the Dabao.",
       logo: { src: "./site/assets/logo.svg" },
       favicon: "/favicon.svg",
+      head: socialTags,
       social: [{ icon: "github", label: "GitHub", href: "https://github.com/0xAkuti/tiffin" }],
       editLink: { baseUrl: "https://github.com/0xAkuti/tiffin-web/edit/main/" },
       lastUpdated: true,

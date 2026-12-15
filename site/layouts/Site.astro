@@ -4,6 +4,7 @@ import "../../src/app.css";
 import "../styles/site.css";
 import SiteHeader from "../components/SiteHeader.astro";
 import SiteFooter from "../components/SiteFooter.astro";
+import { socialTags } from "../lib/social.mjs";
 import appearanceUrl from "../../public/appearance.js?url&no-inline";
 
 interface Props {
@@ -26,6 +27,7 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
     <meta property="og:description" content={description} />
     <meta property="og:type" content="website" />
     <meta property="og:url" content={canonical} />
+    {socialTags.map(({ attrs }) => <meta {...attrs} />)}
     <meta name="theme-color" content="#f8f7f2" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#141817" media="(prefers-color-scheme: dark)" />
     <meta name="color-scheme" content="light dark" />
